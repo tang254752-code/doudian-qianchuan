@@ -6,7 +6,7 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.36"
+      "version": "1.4.37"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -53,16 +53,16 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "fb1d4b2b06e665575c9ffd5791a9ce8ea5ca32ac1b41bcf68ba89d3e9ca2f2cb",
-      "note": "1.0.38 (qianchuan 1.4.36): auto-uncheck rows as soon as status leaves queued (paint + storage.onChanged + draft restore)"
+      "sha256": "a269f1b0694462a9e0bacc4472ecbb3d377e1487ff49e6dc156894b9e6639eda",
+      "note": "1.0.40 (qianchuan 1.4.37): bump moduleVersion to 1.4.37"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "304539a37ba6734cbde5711bf27cf13ef01edcf35201cea64c39efa7aae35a96",
-      "note": "1.0.38 (qianchuan 1.4.36): bump version to 1.4.36"
+      "sha256": "21e91fdd1520c8ab36ce599b7cb2a63d676bebc39a3948008ad25d872fe78f71",
+      "note": "1.0.40 (qianchuan 1.4.37): bump version to 1.4.37"
     },
     "qianchuan/background.js": {
       "sha256": "8a8432d5e8ea8f712bc878e79dee3815b28964581645acf6ad79152763cd3e65",
