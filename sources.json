@@ -6,7 +6,7 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.40"
+      "version": "1.4.41"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -53,24 +53,24 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "9d39c712ca4029fdb73449916bf4924136154eb9ebae51662cf3f5fe6776f656",
-      "note": "1.0.43 (qianchuan 1.4.40): bump moduleVersion to 1.4.40"
+      "sha256": "e936321ada487c5f1a177f3d6ae91e9b9d6bf29ba3b252a3a8c02bde4951670e",
+      "note": "1.0.44 (qianchuan 1.4.41): bump moduleVersion to 1.4.41"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "1608c2d037975ca907a2bb1387aa702b8a1de5a83b256d933a8ce26a9279f50b",
-      "note": "1.0.43 (qianchuan 1.4.40): fallback nextButton/confirm lookup to document when footer is in a sibling portal"
+      "sha256": "5e7fb84b2b4e53983dd8e4315aea6823690788c6f6347d927b2d93a682ebc793",
+      "note": "1.0.44 (qianchuan 1.4.41): re-query materialDrawer & douyinPanel live inside confirm poll, fallback to document, 15s wait + confirmButtons diagnostic"
     },
     "qianchuan/background.js": {
       "sha256": "ebfe524a6ad80a64eb279267a42d400d697dd567d8891cecb069deedf8ca7a30",
       "note": "1.0.42 (qianchuan 1.4.39): add SW SLEEP handler to avoid Chrome background-tab 1000ms timer throttling"
     },
     "qianchuan/product-picker.js": {
-      "sha256": "467648b39c94737adae721f2e3030a2c992f0ab795c457d0e628c4b5bfba96ba",
-      "note": "1.0.43 (qianchuan 1.4.40): support portal-split drawer where search body and 下一步 footer only share an ancestor with main ROI form"
+      "sha256": "f03bc2b934392cb5c6e23e062212845e0a844e69edbb52db29bf7f219cd8ce79",
+      "note": "1.0.44 (qianchuan 1.4.41): raise materialDrawer climb depth from 12 to 18"
     },
     "qianchuan/title-fill.js": {
       "sha256": "c2518c8ebf0d1a9d323ed0e8dc2af065d6aa8230888771a65cdd08e69a418344",

@@ -1,3 +1,12 @@
+Izumi Konata 1.0.44（千川 1.4.41 · 修复「添加自选素材」保存按钮偶发不可用）
+
+1. 修复 `-04` / `-07` 在 `7/8 保存“添加自选素材”抽屉` 报错「右下角确定按钮不可用」（`qianchuan/content.js`）：
+   - 原代码在 `poll()` 外缓存了旧抽屉 DOM 引用，React 填完第 10 条标题后若重建抽屉节点，轮询一直查询失效节点直到超时；
+   - 改为在每次 `poll` 迭代内实时重查 `materialDrawer()`（并支持回退到文档内唯一可见「确定」按钮），超时上限放宽到 15s；若仍失败则写入 `confirmButtons` 诊断详情（`disabled`/`ariaDisabled`/`class`）。
+   - `selectDouyinAccount()` 确认按钮轮询同步改为实时重查抽屉，`materialDrawer()` 查找深度提高到 18 层。
+
+------ 以下为 1.0.43 说明 ------
+
 Izumi Konata 1.0.43（千川 1.4.40 · 修复抽屉主体与底部「下一步」分离渲染导致漏识别）
 
 1. 根据 `pickerTrace`（`directSearchCount: 1`、`visibleNextCount: 1`、`visibleMainRoiInput: true`、`douyinHeadingVisible: false`）彻底定位根因：千川商品抽屉的主体（含搜索框与表格）与底部操作栏（「下一步/取消」）有时被渲染在分离的容器/Portal 中，仅在包含主表单 ROI 输入框的更外层才汇合，旧逻辑因此直接放弃返回 `null`。

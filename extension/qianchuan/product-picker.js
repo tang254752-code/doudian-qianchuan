@@ -96,7 +96,7 @@
  function materialDrawer(doc,visible){
    const seeds=[...doc.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],[class*="modal" i],[class*="drawer" i],[class*="dialog" i]')].filter(visible);
    for(const node of [...doc.querySelectorAll('h1,h2,h3,h4,div,span,p')].filter(e=>visible(e)&&norm(e.textContent)==='添加自选素材')){
-     for(let p=node.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<12;p=p.parentElement,n++){if(confirm(p,visible,true)&&/添加视频/.test(p.textContent)&&/添加标题/.test(p.textContent)&&!/投放日预算|综合营销roi/.test(norm(p.textContent))){seeds.push(p);break;}}
+     for(let p=node.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<18;p=p.parentElement,n++){if(confirm(p,visible,true)&&/添加视频/.test(p.textContent)&&/添加标题/.test(p.textContent)&&!/投放日预算|综合营销roi/.test(norm(p.textContent))){seeds.push(p);break;}}
    }
    const candidates=[...new Set(seeds)].filter(e=>{if(!visible(e)||!/添加自选素材/.test(norm(e.textContent))||!/添加视频/.test(e.textContent)||!/添加标题/.test(e.textContent)||/投放日预算|综合营销roi/.test(norm(e.textContent))||!confirm(e,visible,true))return false;const r=e.getBoundingClientRect();return r.width>=300&&r.height>=200;});
    const leaf=candidates.filter(e=>!candidates.some(x=>x!==e&&e.contains(x)));return leaf.length===1?leaf[0]:null;
