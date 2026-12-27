@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Izumi Konata</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="manager.css">
+  <script src="theme.js"></script>
+</head>
+<body class="shell">
+  <aside class="suite-sidebar">
+    <div class="brand">
+      <img class="brand-avatar" src="icons/icon-48.png" alt="Izumi Konata">
+      <div class="brand-text">
+        <strong>Izumi Konata</strong>
+        <span>电商工作台</span>
+      </div>
+    </div>
+    <nav class="tool-tabs" role="tablist" aria-orientation="vertical" aria-label="工具切换">
+      <button type="button" id="tab-clean" class="tool-tab" role="tab" aria-controls="panel-clean" aria-selected="false" data-tool="clean">千川一键清理</button>
+      <button type="button" id="tab-qianchuan" class="tool-tab" role="tab" aria-controls="panel-qianchuan" aria-selected="false" data-tool="qianchuan">千川批量计划</button>
+      <button type="button" id="tab-doudian" class="tool-tab" role="tab" aria-controls="panel-doudian" aria-selected="false" data-tool="doudian">抖店相似品</button>
+    </nav>
+    <div class="sidebar-footer">
+      <span class="theme-label">明暗外观</span>
+      <button type="button" class="icon-btn theme-toggle" data-theme-toggle title="切换深色/浅色模式" aria-label="切换深色/浅色模式">☀</button>
+    </div>
+  </aside>
+  <main id="panels" class="panels"></main>
+  <script src="suite-core.js"></script>
+  <script src="manager.js"></script>
+</body>
+</html>

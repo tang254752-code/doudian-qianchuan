@@ -1,0 +1,115 @@
+(function(root){
+ 'use strict';
+ const norm=s=>String(s||'').replace(/[\s：:*＊]/g,'').toLowerCase();
+ const exactId=(s,id)=>String(s||'').split(/[^0-9]+/).includes(String(id));
+ const choiceSelector='input[type=checkbox],input[type=radio],[role=checkbox],[role=radio]';
+ const enabled=e=>!e.disabled&&e.getAttribute('aria-disabled')!=='true'&&!/(?:^|[-_\s])disabled(?:$|[-_\s])/i.test(typeof e.className==='string'?e.className:'');
+ const isOn=e=>e.checked===true||e.getAttribute('aria-checked')==='true'||e.getAttribute('aria-selected')==='true'||e.getAttribute('data-checked')==='true'||/(?:^|[-_\s])(?:is-?)?(checked|selected)(?:$|[-_\s])/i.test(typeof e.className==='string'?e.className:'');
+ function textInputs(scope,visible){return [...scope.querySelectorAll('input:not([type=hidden]):not([type=password]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=number]):not([type=date]):not([type=submit]):not([type=button])')].filter(e=>visible(e)&&enabled(e)&&!e.readOnly);}
+ function named(scope,names,visible,includeDisabled=false){const labels=names.map(norm);return [...scope.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a')].filter(e=>visible(e)&&(includeDisabled||enabled(e))&&[e.textContent,e.getAttribute('aria-label'),e.getAttribute('title'),e.tagName==='INPUT'?e.value:''].some(t=>labels.includes(norm(t))));}
+ function confirm(scope,visible,includeDisabled=false){const a=[...scope.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(e=>visible(e)&&(includeDisabled||enabled(e))&&[e.textContent,e.getAttribute('aria-label'),e.tagName==='INPUT'?e.value:''].some(t=>/^(确定|确认|完成|确认选择|确定添加|添加所选商品)(?:\d+|[（(][\d/个已选择商品项]+[）)])?$/.test(norm(t))));return a.length===1?a[0]:null;}
+ function nextButton(scope,visible,includeDisabled=false){const a=[...scope.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(e=>visible(e)&&(includeDisabled||enabled(e))&&[e.textContent,e.getAttribute('aria-label'),e.tagName==='INPUT'?e.value:''].some(t=>/^下一步$/.test(norm(t))));return a.length===1?a[0]:null;}
+ function panel(doc,visible){
+   const seeds=[...doc.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],[class*="modal" i],[class*="drawer" i],[class*="dialog" i]')].filter(visible);
+   // Custom drawers may have no ARIA role and hashed class names. Derive their
+   // boundary from a live search field and a visible selection-confirm or next-step button.
+   for(const input of textInputs(doc,visible)){for(let p=input.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<12;p=p.parentElement,n++){if((confirm(p,visible,true)||nextButton(p,visible,true))&&/商品|货品/.test(p.textContent)&&!/为商品添加抖音号|添加自选素材/.test(p.textContent)){seeds.push(p);break;}}}
+   const candidates=[...new Set(seeds)].filter(e=>{if(!visible(e)||!/商品|货品/.test(e.textContent)||/为商品添加抖音号|添加自选素材/.test(e.textContent)||!textInputs(e,visible).length||!(confirm(e,visible,true)||nextButton(e,visible,true)))return false;const r=e.getBoundingClientRect();return r.width>=240&&r.height>=100;});
+   const leaf=candidates.filter(e=>!candidates.some(x=>x!==e&&e.contains(x)));return leaf.length===1?leaf[0]:null;
+ }
+ function douyinPanel(doc,visible){
+   const seeds=[...doc.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],[class*="modal" i],[class*="drawer" i],[class*="dialog" i]')].filter(visible);
+   for(const node of [...doc.querySelectorAll('h1,h2,h3,h4,div,span,p')].filter(e=>visible(e)&&norm(e.textContent)==='为商品添加抖音号')){
+     for(let p=node.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<12;p=p.parentElement,n++){if(confirm(p,visible,true)&&!/投放日预算|综合营销roi/.test(norm(p.textContent))){seeds.push(p);break;}}
+   }
+   const candidates=[...new Set(seeds)].filter(e=>{if(!visible(e)||!/为商品添加抖音号/.test(norm(e.textContent))||/投放日预算|综合营销roi/.test(norm(e.textContent))||!confirm(e,visible,true))return false;const r=e.getBoundingClientRect();return r.width>=260&&r.height>=150;});
+   const leaf=candidates.filter(e=>!candidates.some(x=>x!==e&&e.contains(x)));return leaf.length===1?leaf[0]:null;
+ }
+ function douyinRows(scope,visible){
+   if(!scope)return [];
+   const raw=[...scope.querySelectorAll('tr,[role=row]')].filter(e=>visible(e)&&!e.closest('thead')&&!e.querySelector('th,[role=columnheader]')&&/(?:抖音号\s*)?ID\s*[:：]\s*\d{5,30}/i.test(e.textContent||''));
+   const rows=raw.filter(e=>!raw.some(x=>x!==e&&e.contains(x)));
+   const out=[];
+   for(const row of rows){
+     const c=choices(row,visible);if(c.length!==1)continue;
+     const t=row.textContent||'';
+     out.push({row,choice:c[0],isOfficial:/官方/.test(t),isActive:/授权生效/.test(t),text:t.trim().slice(0,120)});
+   }
+   return out;
+ }
+ function materialDrawer(doc,visible){
+   const seeds=[...doc.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],[class*="modal" i],[class*="drawer" i],[class*="dialog" i]')].filter(visible);
+   for(const node of [...doc.querySelectorAll('h1,h2,h3,h4,div,span,p')].filter(e=>visible(e)&&norm(e.textContent)==='添加自选素材')){
+     for(let p=node.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<12;p=p.parentElement,n++){if(confirm(p,visible,true)&&/添加视频/.test(p.textContent)&&/添加标题/.test(p.textContent)&&!/投放日预算|综合营销roi/.test(norm(p.textContent))){seeds.push(p);break;}}
+   }
+   const candidates=[...new Set(seeds)].filter(e=>{if(!visible(e)||!/添加自选素材/.test(norm(e.textContent))||!/添加视频/.test(e.textContent)||!/添加标题/.test(e.textContent)||/投放日预算|综合营销roi/.test(norm(e.textContent))||!confirm(e,visible,true))return false;const r=e.getBoundingClientRect();return r.width>=300&&r.height>=200;});
+   const leaf=candidates.filter(e=>!candidates.some(x=>x!==e&&e.contains(x)));return leaf.length===1?leaf[0]:null;
+ }
+ function productRowScopes(doc,id,visible){
+   const modal=douyinPanel(doc,visible)||materialDrawer(doc,visible)||panel(doc,visible);
+   const anchors=[...doc.querySelectorAll('span,div,p,small,td,a')].filter(e=>visible(e)&&!modal?.contains(e)&&e.textContent.length<200&&exactId(e.textContent,id));
+   const leaves=anchors.filter(e=>!anchors.some(x=>x!==e&&e.contains(x)));
+   const scopes=[];
+   for(const a of leaves){
+     for(let p=a.parentElement,n=0;p&&p!==doc.body&&n<8;p=p.parentElement,n++){
+       if(p.matches('table,tbody,[role=table],[role=grid]')||/投放日预算|综合营销roi/.test(norm(p.textContent)))break;
+       const ids=[...p.textContent.matchAll(/(?:商品\s*)?ID\s*[:：]\s*(\d{15,40})/gi)].map(m=>m[1]);
+       if(ids.some(other=>other!==id))break;
+       if(p.matches('tr,[role=row]')||/自选素材|添加抖音号/.test(p.textContent)){scopes.push(p);break;}
+     }
+   }
+   return [...new Set(scopes)];
+ }
+ function openDouyinButton(doc,id,visible){
+   const btns=[];
+   for(const p of productRowScopes(doc,id,visible)){
+     const found=[...p.querySelectorAll('button,a,[role=button],span,div')].filter(e=>visible(e)&&enabled(e)&&/^(?:添加|选择)抖音号$/.test(norm(e.textContent)));
+     const leaf=found.filter(e=>!found.some(x=>x!==e&&e.contains(x)));
+     if(leaf.length===1)btns.push(leaf[0]);
+   }
+   const unique=[...new Set(btns)];return unique.length===1?unique[0]:null;
+ }
+ function needsDouyinWarning(doc,id,visible){
+   return productRowScopes(doc,id,visible).some(p=>/请?选择要投放的抖音号/.test(norm(p.textContent)));
+ }
+ function openMaterialButton(doc,id,visible){
+   if(openDouyinButton(doc,id,visible)||needsDouyinWarning(doc,id,visible))return null;
+   const btns=[];
+   for(const p of productRowScopes(doc,id,visible)){
+     const found=[...p.querySelectorAll('button,a,[role=button],span,div')].filter(e=>visible(e)&&enabled(e)&&/^(?:添加|编辑|管理|补充)自选素材$/.test(norm(e.textContent)));
+     const leaf=found.filter(e=>!found.some(x=>x!==e&&e.contains(x)));
+     if(leaf.length===1)btns.push(leaf[0]);
+   }
+   const unique=[...new Set(btns)];return unique.length===1?unique[0]:null;
+ }
+ function searchInput(scope,visible){
+   const a=textInputs(scope,visible),ranked=a.map(e=>{const t=[e.getAttribute('placeholder'),e.getAttribute('aria-label'),...(e.labels?[...e.labels].map(x=>x.textContent):[])].filter(Boolean).join('|');let score=/商品\s*ID|商品id|货品\s*ID|商品编号/i.test(t)?100:0;if(e.type==='search')score=Math.max(score,70);if(/搜索|查询|查找/.test(t))score=Math.max(score,60);if(/价格|金额|库存|数量|SKU|规格/i.test(t))score=0;return {e,score};}).sort((a,b)=>b.score-a.score);
+   if(ranked[0]?.score>0&&ranked[0].score!==ranked[1]?.score)return ranked[0].e;
+   // A sole editable text box inside a verified product picker is its search
+   // input; readonly search-mode dropdowns and numeric filters are excluded.
+   return a.length===1?a[0]:null;
+ }
+ function mode(scope,visible){const a=[...scope.querySelectorAll('select,[role=combobox],button,[class*="select" i]')].filter(e=>visible(e)&&enabled(e)&&norm(e.tagName==='SELECT'?e.selectedOptions[0]?.textContent:e.textContent)==='商品名称');const leaf=a.filter(e=>!a.some(x=>x!==e&&e.contains(x)));return leaf.length===1?leaf[0]:null;}
+ function modeIdOptions(doc,visible){const a=[...doc.querySelectorAll('[role=option],li,span,div')].filter(e=>visible(e)&&norm(e.textContent)==='商品id');return a.filter(e=>!a.some(x=>x!==e&&e.contains(x)));}
+ function modeIdOption(doc,visible,excluded=new Set()){const a=modeIdOptions(doc,visible).filter(e=>!excluded.has(e)&&!e.closest('th,td,thead,[role=columnheader]'));const options=a.filter(e=>e.matches('[role=option]')||e.closest('[role=listbox],[role=menu],[class*="dropdown" i],[class*="select-popup" i]'));const pool=options.length?options:a;return pool.length===1?pool[0]:null;}
+ function searchAction(scope,input,visible){
+   const labels=named(scope,['搜索','查询','查找','搜索商品','search'],visible);if(labels.length===1)return labels[0];
+   const r=input.getBoundingClientRect();const raw=[...scope.querySelectorAll('button,[role=button],[class*="search" i],[data-icon*="search" i],svg[aria-label*="search" i],svg[aria-label*="搜索"]')].filter(e=>{if(!visible(e)||!enabled(e)||e===input||e.contains(input)||e.querySelector('input'))return false;const b=e.getBoundingClientRect(),dy=Math.abs((b.top+b.bottom-r.top-r.bottom)/2);return b.width>0&&b.width<=74&&b.height>0&&b.height<=74&&b.left>=r.right-64&&b.left<=r.right+80&&dy<=30;});
+   const controls=[...new Set(raw.map(e=>e.closest('button,[role=button]')||(e instanceof HTMLElement?e:e.parentElement)))];const leaf=controls.filter(e=>!controls.some(x=>x!==e&&e.contains(x)));const searchMarked=leaf.filter(e=>/search|搜索|查询/i.test((typeof e.className==='string'?e.className:'')+' '+e.getAttribute('aria-label')+' '+e.getAttribute('title')+' '+(e.querySelector('[class*="search" i],[data-icon*="search" i]')?'search':'')));const pool=searchMarked.length?searchMarked:leaf;return pool.length===1?pool[0]:null;
+ }
+ function choices(row,visible){const all=[...(row.matches(choiceSelector)?[row]:[]),...row.querySelectorAll(choiceSelector)];
+   const native=all.filter(e=>e.tagName==='INPUT'&&enabled(e));const entries=[];
+   for(const e of native){let target=visible(e)?e:null;const wrappers=[];for(let p=e.parentElement,n=0;p&&p!==row.parentElement&&n<5;p=p.parentElement,n++){if(p.querySelectorAll('input[type=checkbox],input[type=radio]').length>1)break;if(p.tagName==='LABEL'||p.matches('[role=checkbox],[role=radio],[class*="checkbox" i],[class*="radio" i]')){wrappers.push(p);if(!target&&visible(p))target=p;}}if(target&&enabled(target))entries.push({control:e,target,checked:()=>isOn(e)||isOn(target)||wrappers.some(isOn)});}
+   for(const e of all.filter(e=>e.tagName!=='INPUT'&&visible(e)&&enabled(e)&&!e.querySelector('input[type=checkbox],input[type=radio]')))entries.push({control:e,target:e,checked:()=>isOn(e)});
+   if(!entries.length&&!all.some(e=>e.tagName==='INPUT')){const a=[...(row.matches('[class*="checkbox" i]')?[row]:[]),...row.querySelectorAll('[class*="checkbox" i]')].filter(e=>visible(e)&&enabled(e));const leaf=a.filter(e=>!a.some(x=>x!==e&&e.contains(x)));if(leaf.length===1)entries.push({control:leaf[0],target:leaf[0],checked:()=>isOn(leaf[0])});}
+   return entries;
+ }
+ function result(scope,id,visible){
+   const anchors=[...scope.querySelectorAll('span,div,p,small,td,a')].filter(e=>visible(e)&&e.textContent.length<350&&exactId(e.textContent,id));const leaves=anchors.filter(e=>!anchors.some(x=>x!==e&&e.contains(x)));const found=[];
+   for(const a of leaves){for(let p=a,n=0;p&&p!==scope&&n<10;p=p.parentElement,n++){if(textInputs(p,visible).length)break;const ids=[...p.textContent.matchAll(/(?:商品\s*)?ID\s*[:：]\s*(\d{5,40})/gi)].map(m=>m[1]);if(ids.some(other=>other!==id))break;const c=choices(p,visible);if(c.length===1){found.push(p);break;}if(c.length>1)break;}}
+   const unique=[...new Set(found)],minimal=unique.filter(e=>!unique.some(x=>x!==e&&e.contains(x)));return minimal.length===1?minimal[0]:null;
+ }
+ function checked(scope,id,visible){const row=result(scope,id,visible);const a=row?choices(row,visible):[];return a.length===1&&a[0].checked();}
+ function diagnostic(doc,visible){const p=panel(doc,visible),dp=douyinPanel(doc,visible),md=materialDrawer(doc,visible);const scope=p||dp||md||doc;return {panelFound:Boolean(p),douyinPanelFound:Boolean(dp),materialDrawerFound:Boolean(md),inputs:textInputs(scope,visible).slice(0,15).map(e=>({tag:e.tagName,type:e.type,placeholder:e.getAttribute('placeholder')||'',label:e.getAttribute('aria-label')||''})),buttons:[...scope.querySelectorAll('button,[role=button]')].filter(visible).slice(0,25).map(e=>({text:(e.textContent||'').trim().slice(0,50),label:e.getAttribute('aria-label')||'',title:e.getAttribute('title')||''})),confirmationFound:Boolean(p&&(confirm(p,visible)||nextButton(p,visible)))};}
+ root.QCProductPicker={panel,douyinPanel,douyinRows,materialDrawer,openDouyinButton,needsDouyinWarning,openMaterialButton,nextButton,searchInput,searchAction,mode,modeIdOption,modeIdOptions,result,choices,checked,confirm,diagnostic,exactId};
+})(globalThis);

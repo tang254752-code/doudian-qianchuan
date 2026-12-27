@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>千川一键清理</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="manager.css">
+  <script src="theme.js"></script>
+</head>
+<body class="clean-page">
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="topbar-title">千川一键清理</span>
+      <span class="badge">v1.5.1</span>
+    </div>
+    <div class="topbar-right">
+      <a class="text-link" href="https://qianchuan.jinritemai.com/" target="_blank" rel="noreferrer">打开巨量千川 ↗</a>
+      <button id="cleanHelpBtn" type="button" class="icon-btn" title="操作说明" aria-label="操作说明">?</button>
+      <button type="button" class="icon-btn" data-theme-toggle title="切换深色/浅色模式" aria-label="切换深色/浅色模式">☀</button>
+    </div>
+  </header>
+
+  <main class="clean-container">
+    <section class="clean-card">
+      <div class="clean-card-head">
+        <h2><label for="targetTab">选择已打开的千川网页</label></h2>
+      </div>
+      <div class="select-row">
+        <select id="targetTab"><option value="">正在读取网页…</option></select>
+        <button id="refresh" class="btn-secondary" type="button">刷新列表</button>
+        <button id="start" class="primary" type="button" disabled>打开清理面板</button>
+      </div>
+      <p id="targetUrl" class="url-preview"></p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <dialog id="cleanHelpDialog" aria-labelledby="cleanHelpTitle">
+    <div class="dialog-head">
+      <h2 id="cleanHelpTitle">千川一键清理说明</h2>
+      <button id="cleanHelpClose" type="button" class="icon-btn" aria-label="关闭">×</button>
+    </div>
+    <ol class="help-list">
+      <li><strong>打开目标账户：</strong>先登录巨量千川并进入需要处理的计划页面，再从下拉框选择对应网页。</li>
+      <li><strong>扫描标记计划：</strong>点击「打开清理面板」切换至该网页，将带“限”或“审核建议”的计划扫描到队列。</li>
+      <li><strong>按队列逐条清理：</strong>在页面浮窗核对并启动清理，保留原有跳过规则、暂停与结果检查；切换工具箱页签不会中断面板。</li>
+    </ol>
+    <p class="help-note">首次使用整合版，请停用旧版独立插件并刷新业务网页，避免重复注入运行。</p>
+  </dialog>
+
+  <script src="clean.js"></script>
+</body>
+</html>

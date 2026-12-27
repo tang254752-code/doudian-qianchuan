@@ -1,0 +1,10 @@
+# Local OS / editor / temporary artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+*.bak
+*.swp
+*.zip
+node_modules/
