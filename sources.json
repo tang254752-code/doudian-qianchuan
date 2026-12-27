@@ -2,7 +2,7 @@
   "sources": {
     "doudian": {
       "name": "抖店相似品填写助手",
-      "version": "0.3.25"
+      "version": "0.3.26"
     },
     "qianchuan": {
       "name": "千川批量计划助手",
@@ -25,8 +25,8 @@
   },
   "patched": {
     "doudian/adapter.js": {
-      "sha256": "6ba8b35a3213009cb9c52bb90bd15e073f352be3e961c9ab034138e2ac0c30f5",
-      "note": "1.0.32 (doudian 0.3.21): safe bounded publish retry (max 3, 2.5s interval) when page signature unchanged, no modal/alert/categoryBusy/loading"
+      "sha256": "4e73e52d079788e4a7648be1a08eef9bd454737e7e6c32531b63e9ac81565025",
+      "note": "1.0.39 (doudian 0.3.26): handle duplicate-image toast & settled unchanged src after upload; fail immediately on real upload error"
     },
     "doudian/workflow.js": {
       "sha256": "589e21ec0af8b8b29fe97f481cf3abf7a0e596eb77e8df5499eaf249fca8b1e6",
@@ -41,8 +41,8 @@
       "note": "1.0.19 (doudian 0.3.16): never fall back to historical pre-batch records when publish window is present"
     },
     "doudian/manager.js": {
-      "sha256": "876fabb42e7321c88ec38f09ba8a14eddbb453601b543b0e261870dd65f906a3",
-      "note": "1.0.36 (doudian 0.3.25): replace process log drawer with structured current-batch JSON snapshot copy"
+      "sha256": "7ccabdc21131ecb1f380335686091e03df1f6f88dd7b369a9ed80286697f90be",
+      "note": "1.0.39 (doudian 0.3.26): bump moduleVersion to 0.3.26"
     },
     "doudian/floating.js": {
       "sha256": "46e13c5f4e33c7c98d7d5263685f05ee7b3435afff7040f9a1b60e18bc8469ac",
@@ -97,8 +97,8 @@
       "note": "1.0.20 (qianchuan 1.4.27): Linear/Vercel minimal UI refactor (ellipsis menu + icon row remove + concise labels)"
     },
     "doudian/images.js": {
-      "sha256": "271410316e6ac75013dea0fbc653c58db0ec635b2dfb673e2c6dd4ab6a246a25",
-      "note": "1.0.30 (doudian 0.3.19): normalized 64x64 MAE visual match tolerant to CDN resize/recompression + protocol-relative URLs"
+      "sha256": "1504485e7d2713ab3d80712dbb09751fd20bf13829962cfbb1482ab5cb8b4c75",
+      "note": "1.0.39 (doudian 0.3.26): relax pixel MAE/closeRatio (7.5/0.90/ch22) + omit/include credential fallback for CDN"
     }
   }
 }

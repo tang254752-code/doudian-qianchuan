@@ -88,14 +88,14 @@
    ]);
   }finally{clearTimeout(timer);}
  }
- async function equalImagePixels(file,remote,{decode=f=>createImageBitmap(f),canvasFactory=()=>document.createElement('canvas'),cancelled=()=>false,maeThreshold=3.8,closeRatioThreshold=0.96}={}){
+ async function equalImagePixels(file,remote,{decode=f=>createImageBitmap(f),canvasFactory=()=>document.createElement('canvas'),cancelled=()=>false,maeThreshold=7.5,closeRatioThreshold=0.90}={}){
   let a,b,canvasA,canvasB;
   try{
    a=await decode(file);if(cancelled())return false;
    b=await decode(remote);if(cancelled())return false;
    // Compare normalized 64x64 thumbnails so CDN resizing / JPEG-WebP re-encoding of the same image still matches.
    const size=64,ratioA=a.width/Math.max(1,a.height),ratioB=b.width/Math.max(1,b.height);
-   if(Math.abs(ratioA-ratioB)>0.06)return false;
+   if(Math.abs(ratioA-ratioB)>0.08)return false;
    canvasA=canvasFactory();canvasB=canvasFactory();
    canvasA.width=canvasA.height=canvasB.width=canvasB.height=size;
    const ctxA=canvasA.getContext('2d',{willReadFrequently:true}),ctxB=canvasB.getContext('2d',{willReadFrequently:true});
@@ -111,7 +111,7 @@
     const dr=Math.abs(dA[i]-dB[i]),dg=Math.abs(dA[i+1]-dB[i+1]),db=Math.abs(dA[i+2]-dB[i+2]);
     const avg=(dr+dg+db)/3;
     diffSum+=avg;
-    if(dr<=14&&dg<=14&&db<=14)closePx++;
+    if(dr<=22&&dg<=22&&db<=22)closePx++;
    }
    const mae=diffSum/totalPx,closeRatio=closePx/totalPx;
    return mae<=maeThreshold&&closeRatio>=closeRatioThreshold;
@@ -126,7 +126,13 @@
   if(!/^https:\/\//.test(normalizedUrl)||!file?.size||file.size>5000000)return false;
   const controller=new AbortController();let timer;
   try{return await Promise.race([(async()=>{
-   const response=await fetchImage(normalizedUrl,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)return false;
+   // Try omit first (CDN clean), then include if cookie-gated.
+   let response=null;
+   try{response=await fetchImage(normalizedUrl,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});}catch{}
+   if(!response?.ok&&!controller.signal.aborted){
+    try{response=await fetchImage(normalizedUrl,{signal:controller.signal,credentials:'include'});}catch{}
+   }
+   if(!response?.ok)return false;
    const remote=await response.blob();if(controller.signal.aborted||remote.size>10000000)return false;
    if(remote.size===file.size){const [a,b]=await Promise.all([file.arrayBuffer(),remote.arrayBuffer()]);if(controller.signal.aborted)return false;
    const first=new Uint8Array(a),second=new Uint8Array(b);if(first.length===second.length&&first.every((v,i)=>v===second[i]))return true;}

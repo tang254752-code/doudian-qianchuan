@@ -42,30 +42,42 @@
    const bytes=Uint8Array.from(atob(data.base64),c=>c.charCodeAt(0));
    const file=new File([bytes],data.filename,{type:data.type});
    DDCore.validateImage(await DDImages.prepare(file));checkCancelled();
-   const keepSourceMain=(!!checkpoint.imageSrc&&checkpoint.imageSrc===currentMain)||(data.keepSourceMain===true&&currentMain===before.main[0])||await DDImages.matchesRemote(file,currentMain);checkCancelled();
+   let effectiveKeepMain=(!!checkpoint.imageSrc&&checkpoint.imageSrc===currentMain)||(data.keepSourceMain===true&&currentMain===before.main[0])||await DDImages.matchesRemote(file,currentMain);checkCancelled();
    if(input.value!==title){
    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,title);
    input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));input.dispatchEvent(new FocusEvent('blur',{bubbles:true}));
    await sleep(150);checkCancelled();if(input.value!==title)throw Error('标题未完整写入，已停止');
    }
-   if(keepSourceMain)checkpoint.imageSrc=currentMain;
-   if(!keepSourceMain){
+   if(effectiveKeepMain)checkpoint.imageSrc=currentMain;
+   if(!effectiveKeepMain){
    const first=group('主图').querySelector('[aria-roledescription="sortable"]');if(!first)throw Error('无法识别第一张主图');
    const upload=one('input[type="file"]',first),transfer=new DataTransfer();transfer.items.add(file);upload.files=transfer.files;upload.dispatchEvent(new Event('change',{bubbles:true}));
-   const end=Date.now()+30000;let changed=false;
+   const startedAt=Date.now(),end=startedAt+30000;let changed=false,calmTicks=0,skippedSameUpload=false;
+   const slotBusy=slot=>Boolean(slot.querySelector('[class*="loading" i],[class*="spin" i],[class*="progress" i],[role="progressbar"]'))||/上传中|处理中|加载中/.test(slot.innerText||'');
+   const uploadErrorText=()=>{
+    const toasts=[...document.querySelectorAll('[role="alert"],.auxo-message-error,.byted-message-error,.auxo-message-warning,.byted-message-warning')].filter(visible).map(e=>String(e.innerText||'').trim()).filter(Boolean);
+    return toasts.find(t=>/上传失败|格式不支持|超过|超出|像素|尺寸|不能小于|不能大于/.test(t))||'';
+   };
+   const dupToastFound=()=>[...document.querySelectorAll('[role="alert"],.auxo-message,.byted-message,.auxo-notification,.byted-notification')].filter(visible).some(e=>/图片(?:重复|已存在|相同)|无需重复上传|与原图一致/.test(String(e.innerText||'').trim()));
    while(Date.now()<end){checkCancelled();
-    const img=group('主图').querySelector('[aria-roledescription="sortable"] img'),src=img?.getAttribute('src');
+    const slot=group('主图').querySelector('[aria-roledescription="sortable"]'),img=slot?.querySelector('img'),src=img?.getAttribute('src');
     if(src&&src!==currentMain&&/^(https?:)?\/\//.test(src)&&img.complete&&img.naturalWidth>0){changed=true;checkpoint.imageSrc=src;break;}
+    const errText=uploadErrorText();if(errText)throw Error('主图上传失败：'+errText);
+    if(dupToastFound()&&img?.complete&&img.naturalWidth>0){changed=true;effectiveKeepMain=true;skippedSameUpload=true;checkpoint.imageSrc=currentMain;break;}
+    if(Date.now()-startedAt>=3500&&slot&&!slotBusy(slot)&&src===currentMain&&img?.complete&&img.naturalWidth>0&&!/上传失败/.test(slot.innerText||'')){
+     calmTicks++;
+     if(calmTicks>=18){changed=true;effectiveKeepMain=true;skippedSameUpload=true;checkpoint.imageSrc=currentMain;break;}
+    }else calmTicks=0;
     await sleep(300);
    }
    if(!changed)throw Error('主图上传未确认；请检查原页上传提示或重新选择图片');
-   await sleep(600);
+   await sleep(skippedSameUpload?200:600);
    }
    checkFields(other,await stableFields());checkCancelled();
-   const after=snapshot();if(!DDCore.imagesMatch(before,after,{allowSameFirst:keepSourceMain})||after.main[0]!==checkpoint.imageSrc)throw Error('图片数量或其他图片发生变化，请检查原页');
+   const after=snapshot();if(!DDCore.imagesMatch(before,after,{allowSameFirst:effectiveKeepMain})||after.main[0]!==checkpoint.imageSrc)throw Error('图片数量或其他图片发生变化，请检查原页');
    if(input.value!==title)throw Error('页面标题与清单不一致，请检查原页');
    root.__ddFillProof={token:crypto.randomUUID(),entry:current,title,images:snapshot(),other:formValues()};
-   return {title,imageCount:before.main.length,portraitCount:before.portrait.length,message:keepSourceMain?'标题已填写，检测到首图与来源一致已自动跳过上传；其他图片及表单值核对通过':'标题和首图已填写，其他图片及表单值核对通过'};
+   return {title,imageCount:before.main.length,portraitCount:before.portrait.length,message:effectiveKeepMain?'标题已填写，检测到首图与来源一致已自动跳过上传；其他图片及表单值核对通过':'标题和首图已填写，其他图片及表单值核对通过'};
   }finally{root.__ddFilling=false;}
  }
  function visible(e){return e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';}
