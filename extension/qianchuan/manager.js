@@ -196,7 +196,7 @@ function formatQcBatchJson(s=state){
  const payload={
   tool:'qianchuan',
   version:ver,
-  moduleVersion:'1.4.37',
+  moduleVersion:'1.4.38',
   exportedAt:new Date().toISOString(),
   accountId:accountIdFromUrl(entryUrl)||null,
   entryUrl:entryUrl||null,
@@ -233,9 +233,11 @@ function formatQcBatchJson(s=state){
  };
  return JSON.stringify(payload,null,2);
 }
-function renderQcBatchSnapshot(s){
- const json=formatQcBatchJson(s),rows=currentBatchRows(s);
+function renderQcBatchSnapshot(s,force=false){
+ const rows=currentBatchRows(s),drawer=$('logsDrawer');
  if($('logsTitle'))$('logsTitle').textContent=`本批运行代码 (${rows.length})`;
+ if(!force&&drawer&&!drawer.open)return;
+ const json=formatQcBatchJson(s);
  if($('logs'))$('logs').textContent=rows.length?json:'暂无本批数据。';
 }
 function paint(s,replace=true,selection=null){state=s;$('followPages').checked=s.followPages===true;if(replace){deletedRows=null;$('rows').replaceChildren();s.rows.forEach((r,i)=>{const shouldCheck=r.status==='queued'&&(selection?selection.includes(i):s.running&&Array.isArray(s.batchIds)?s.batchIds.includes(r.id):true);addRow(r,shouldCheck);});if(!s.rows.length)addRow();setShared(s.shared|| (s.rows.length?QCCore.inferShared(s.rows):{}));$('entryUrl').value=canonical(s.entryUrl);$('dailyCap').value=s.dailyCap||'';dirty=false;accounts();}else{const doneIds=new Set((s.rows||[]).filter(r=>r&&r.status!=='queued').map(r=>r.id));for(const tr of trs())if(doneIds.has(tr.dataset.rowId)){const c=tr.querySelector('[data-select]');if(c)c.checked=false;}}refresh();renderQcBatchSnapshot(s);$('history').hidden=!(s.historyRows||[]).length;$('historyRows').replaceChildren();for(const r of (s.historyRows||[]).slice(-50).reverse()){const e=document.createElement('div'),b=document.createElement('button');e.textContent=r.planName+' · '+(QCCore.statusLabels[r.status]||r.status);b.textContent='打开原页';b.onclick=run(()=>send('FOCUS',{id:r.id}));e.append(b);$('historyRows').append(e);}}
@@ -327,6 +329,7 @@ $('followPages').onchange=run(async()=>{const res=await send('SET_FOLLOW_PAGES',
 $('save').onclick=run(()=>save(false));$('start').onclick=run(()=>save(true));$('newBatch').onclick=run(()=>save(true,true));$('stop').onclick=run(async()=>{paint(await send('STOP'));msg('已停止，原标签页保留。请在原页面继续。');});
 $('export').onclick=()=>{closePlanMore();download('千川公共参数与商品清单.json',JSON.stringify({shared:shared(),rows:pairs(),entryUrl:$('entryUrl').value,dailyCap:$('dailyCap').value},null,2),'application/json;charset=utf-8');};
 $('results').onclick=()=>{closePlanMore();download('千川填写进度.json',JSON.stringify(state,null,2),'application/json;charset=utf-8');};
+if($('logsDrawer'))$('logsDrawer').addEventListener('toggle',()=>{if($('logsDrawer').open)renderQcBatchSnapshot(state,true);});
 if($('copyLogs'))$('copyLogs').onclick=async e=>{
  e.preventDefault();e.stopPropagation();
  const text=formatQcBatchJson(state),btn=$('copyLogs');

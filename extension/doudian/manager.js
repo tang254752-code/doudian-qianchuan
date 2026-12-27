@@ -18,7 +18,7 @@ function formatDdBatchJson(){
  const payload={
   tool:'doudian',
   version:ver,
-  moduleVersion:'0.3.26',
+  moduleVersion:'0.3.27',
   exportedAt:new Date().toISOString(),
   batchStartedAt:model.batchStartedAt?new Date(model.batchStartedAt).toISOString():null,
   template:tpl?{shop:tpl.shop||'',productId:tpl.productId||'',categoryId:tpl.categoryId||'',imageCount:tpl.imageCount||0,portraitCount:tpl.portraitCount||0}:null,
@@ -50,10 +50,11 @@ function formatDdBatchJson(){
  };
  return JSON.stringify(payload,null,2);
 }
-function renderLogs(){
- const title=$('logsTitle'),box=$('logs'),rows=currentDdBatchRows();
+function renderLogs(force=false){
+ const title=$('logsTitle'),box=$('logs'),drawer=$('logsDrawer'),rows=currentDdBatchRows();
  if(title)title.textContent=`本批运行代码 (${rows.length})`;
  if(!box)return;
+ if(!force&&drawer&&!drawer.open)return;
  box.textContent=rows.length?formatDdBatchJson():'暂无本批数据。';
 }
 function addLog(){}
@@ -837,6 +838,7 @@ $('openSnapshots').onclick=()=>{closeMenus();renderSnapshotDialog();$('snapshotD
 $('snapshotClose').onclick=()=>$('snapshotDialog').close();
 $('snapshotDialog').addEventListener('click',e=>{if(e.target===$('snapshotDialog'))$('snapshotDialog').close();});
 $('pasteCloseFooter').onclick=()=>$('pasteDialog').close();
+if($('logsDrawer'))$('logsDrawer').addEventListener('toggle',()=>{if($('logsDrawer').open)renderLogs(true);});
 if($('copyLogs'))$('copyLogs').onclick=async e=>{
  e.preventDefault();e.stopPropagation();
  const text=formatDdBatchJson(),btn=$('copyLogs');

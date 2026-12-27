@@ -2,11 +2,11 @@
   "sources": {
     "doudian": {
       "name": "抖店相似品填写助手",
-      "version": "0.3.26"
+      "version": "0.3.27"
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.37"
+      "version": "1.4.38"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -41,8 +41,8 @@
       "note": "1.0.19 (doudian 0.3.16): never fall back to historical pre-batch records when publish window is present"
     },
     "doudian/manager.js": {
-      "sha256": "7ccabdc21131ecb1f380335686091e03df1f6f88dd7b369a9ed80286697f90be",
-      "note": "1.0.39 (doudian 0.3.26): bump moduleVersion to 0.3.26"
+      "sha256": "cc7f72bc6d1fd7d0ce3224cd5d5e708ba660ce2c084e5f0f678d36643b20fcd1",
+      "note": "1.0.41 (doudian 0.3.27): lazy-render JSON snapshot only when drawer is open"
     },
     "doudian/floating.js": {
       "sha256": "46e13c5f4e33c7c98d7d5263685f05ee7b3435afff7040f9a1b60e18bc8469ac",
@@ -53,16 +53,16 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "a269f1b0694462a9e0bacc4472ecbb3d377e1487ff49e6dc156894b9e6639eda",
-      "note": "1.0.40 (qianchuan 1.4.37): bump moduleVersion to 1.4.37"
+      "sha256": "9bba2d1df7b0878986d8e50479fd5b1ea9b4e2a74da36b063ee192eee90752c3",
+      "note": "1.0.41 (qianchuan 1.4.38): lazy-render JSON snapshot only when drawer is open"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "21e91fdd1520c8ab36ce599b7cb2a63d676bebc39a3948008ad25d872fe78f71",
-      "note": "1.0.40 (qianchuan 1.4.37): bump version to 1.4.37"
+      "sha256": "36c163e24a5176c56aef7b046b99ec74c8f91d2f11ce047b26d935a8a2408333",
+      "note": "1.0.41 (qianchuan 1.4.38): bump version to 1.4.38"
     },
     "qianchuan/background.js": {
       "sha256": "8a8432d5e8ea8f712bc878e79dee3815b28964581645acf6ad79152763cd3e65",

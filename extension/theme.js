@@ -28,39 +28,50 @@
   }
   apply(readTheme(),false);
 
-  // NapCat-style dual-layer cursor-following aurora gradient with smooth inertia.
+  // GPU-composited dual-layer cursor-following aurora orbs (translate3d only: zero :root style recalc / zero repaint).
+  let orb1=null,orb2=null;
   let tx=(window.innerWidth||1280)*0.5,ty=(window.innerHeight||800)*0.35;
   let cx=tx,cy=ty,cx2=tx,cy2=ty,rafId=0;
   function commitPositions(){
-    root.style.setProperty('--mx',`${cx.toFixed(1)}px`);
-    root.style.setProperty('--my',`${cy.toFixed(1)}px`);
-    root.style.setProperty('--mx2',`${cx2.toFixed(1)}px`);
-    root.style.setProperty('--my2',`${cy2.toFixed(1)}px`);
+    if(orb1)orb1.style.transform=`translate3d(${(cx-340).toFixed(1)}px,${(cy-340).toFixed(1)}px,0)`;
+    if(orb2)orb2.style.transform=`translate3d(${(cx2-410).toFixed(1)}px,${(cy2-410).toFixed(1)}px,0)`;
   }
   function step(){
     rafId=0;
-    cx+=(tx-cx)*0.14;
-    cy+=(ty-cy)*0.14;
-    cx2+=(tx-cx2)*0.075;
-    cy2+=(ty-cy2)*0.075;
+    cx+=(tx-cx)*0.15;
+    cy+=(ty-cy)*0.15;
+    cx2+=(tx-cx2)*0.08;
+    cy2+=(ty-cy2)*0.08;
     commitPositions();
-    if(Math.abs(tx-cx)>0.5||Math.abs(ty-cy)>0.5||Math.abs(tx-cx2)>0.5||Math.abs(ty-cy2)>0.5){
+    if(Math.abs(tx-cx)>0.8||Math.abs(ty-cy)>0.8||Math.abs(tx-cx2)>0.8||Math.abs(ty-cy2)>0.8){
       rafId=window.requestAnimationFrame(step);
     }
   }
   function moveTo(x,y){
+    if(Math.abs(x-tx)<2&&Math.abs(y-ty)<2)return;
     tx=x;ty=y;
     if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
       cx=cx2=x;cy=cy2=y;commitPositions();return;
     }
     if(!rafId)rafId=window.requestAnimationFrame(step);
   }
-  commitPositions();
+  function mountOrbs(){
+    if(orb1||!document.body)return;
+    const layer=document.createElement('div');
+    layer.className='aurora-layer';
+    layer.setAttribute('aria-hidden','true');
+    orb1=document.createElement('div');orb1.className='aurora-orb aurora-orb-1';
+    orb2=document.createElement('div');orb2.className='aurora-orb aurora-orb-2';
+    layer.append(orb2,orb1);
+    document.body.prepend(layer);
+    commitPositions();
+  }
   window.addEventListener('pointermove',e=>{
     if(Number.isFinite(e.clientX)&&Number.isFinite(e.clientY))moveTo(e.clientX,e.clientY);
   },{passive:true});
 
   document.addEventListener('DOMContentLoaded',()=>{
+    mountOrbs();
     apply(readTheme(),false);
     document.addEventListener('click',e=>{
       const btn=e.target.closest('[data-theme-toggle]');
