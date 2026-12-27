@@ -1,3 +1,13 @@
+Izumi Konata 1.0.48（千川 1.4.45 · 彻底修复后台窗口最小化导致抽屉尺寸被拒、动画冻结与失焦校验不触发）
+
+1. 根据 `1.4.44` 导出 JSON 定位 `-09`（`visibleDrawers` 已看见 `.ovui-drawer--right` 却报 `materialDrawerFound: false`）与 `-08`（抽屉「确定」按钮 `disabled: true`）根因并修复：
+   - **后台窗口不再强制最小化**（`qianchuan/background.js`）：原先每开一条都设 `state: 'minimized'`，Windows 最小化窗口会把视口压扁到 `<300×200`，导致 `materialDrawer` / `douyinPanel` / `panel` 的桌面像素宽高阈值直接拒认已打开的抽屉；现改为 `focused: false` 非聚焦正常尺寸窗口（`1280×860`），静默留在底层不抢焦点，且不再把已展开窗口重新最小化；
+   - **视口自适应抽屉尺寸判断 + 真实 `<button>` 可用性检查**（`qianchuan/product-picker.js`）：新增 `boxSizeOk()`，即使手动最小化窗口也不再因 `300×200` 阈值误拒；`openMaterialButton` / `openDouyinButton` 统一向上解析到真实 `<button>` 再判断 `enabled()`，杜绝点中禁用按钮内 `<span>` 被静默吞掉，且 `3.5s` 未开自动补点一次；
+   - **后台帧动画兜底**（`qianchuan/raf-bg.js`）：仅在 `document.hidden` 时用定时器接管 `requestAnimationFrame`，页面切回前台立即交还原生 `rAF`，确保后台标签/遮挡窗口下 Vue 抽屉过渡不卡死；
+   - **非聚焦窗口失焦校验补发**（`qianchuan/content.js`）：后台窗口 `!document.hasFocus()` 时原生 `.focus()/.blur()` 不派发 `FocusEvent`，现自动补发 `focus/focusin` 与 `blur/focusout`，并在 `7/8` 保存素材抽屉若 1.5s 后「确定」仍禁用时主动对内联标题框补发失焦校验、等待放宽至 20s。
+
+------ 以下为 1.0.47 说明 ------
+
 Izumi Konata 1.0.47（千川 1.4.44 · 实测修复素材抽屉与背景弹窗确定按钮冲突）
 
 1. 在真实千川乘方页面实测打开「添加自选素材」抽屉后发现（`qianchuan/product-picker.js`、`qianchuan/content.js`）：

@@ -15,11 +15,11 @@ async function openWorkerTab(s,url){
     let win=null;
     if(Number.isInteger(s.workerWindowId))win=await chrome.windows.get(s.workerWindowId).catch(()=>null);
     if(win){
-      if(win.state!=='minimized')await chrome.windows.update(win.id,{state:'minimized'}).catch(()=>{});
+      if(win.state==='minimized')await chrome.windows.update(win.id,{state:'normal',focused:false}).catch(()=>{});
       tab=await chrome.tabs.create({windowId:win.id,url:targetUrl,active:true});
     }else{
       let created=null;
-      try{created=await chrome.windows.create({url:targetUrl,state:'minimized'});}catch{created=await chrome.windows.create({url:targetUrl,focused:false});}
+      try{created=await chrome.windows.create({url:targetUrl,focused:false,width:1280,height:860});}catch{created=await chrome.windows.create({url:targetUrl,focused:false});}
       s.workerWindowId=created.id;
       tab=created.tabs?.[0]||null;
       if(!tab)throw Error('未能创建独立后台任务窗口');

@@ -25,6 +25,14 @@
  function hasMainRoiOrBudgetInput(scope,visible){
    return textInputs(scope,visible).some(i=>/综合营销ROI|投放日预算/i.test(i.getAttribute('aria-label')||i.getAttribute('placeholder')||''));
  }
+ function boxSizeOk(doc,r,minW,minH){
+   if(r.width>=minW&&r.height>=minH)return true;
+   if(r.width<=0||r.height<=0)return false;
+   const w=doc?.defaultView,vw=Number(w?.innerWidth)||0,vh=Number(w?.innerHeight)||0;
+   // Windows minimized or collapsed background windows shrink innerWidth/innerHeight (e.g. 160x28),
+   // shrinking fixed drawers with them; do not reject valid drawers solely on desktop pixel thresholds.
+   return Boolean((vw>0&&vw<minW+40)||(vh>0&&vh<minH+40)||doc?.hidden);
+ }
  function panel(doc,visible){
    const hasFooterBtn=e=>Boolean(confirm(e,visible,true)||nextButton(e,visible,true));
    const isDirectAnchorPicker=e=>{
@@ -34,7 +42,7 @@
      if(!/商品|货品/.test(txt))return false;
      if(hasVisibleHeading(e,['为商品添加抖音号','添加自选素材'],visible))return false;
      const r=e.getBoundingClientRect();
-     return r.width>=240&&r.height>=100;
+     return boxSizeOk(doc,r,240,100);
    };
    // Fast path: anchor directly on the unmistakable product search input (请输入商品名称/ID搜索)
    // and climb to the smallest container that also holds 下一步 / 确定.
@@ -57,7 +65,7 @@
          if(!visible(p)||hasMainRoiOrBudgetInput(p,visible))break;
          const txt=p.textContent||'';
          const r=p.getBoundingClientRect();
-         if(r.width>=240&&r.height>=150&&(/只看可投商品|共\s*\d+\s*条记录|已选\s*\d+\s*\/\s*\d+|商品信息/.test(txt))){
+         if(boxSizeOk(doc,r,240,150)&&(/只看可投商品|共\s*\d+\s*条记录|已选\s*\d+\s*\/\s*\d+|商品信息/.test(txt))){
            bestBody=p;
            if(/共\s*\d+\s*条记录|已选\s*\d+\s*\/\s*\d+/.test(txt))break;
          }
@@ -72,7 +80,7 @@
      if(hasMainRoiOrBudgetInput(e,visible))return false;
      if(hasVisibleHeading(e,['为商品添加抖音号','添加自选素材'],visible))return false;
      const r=e.getBoundingClientRect();
-     return r.width>=240&&r.height>=100;
+     return boxSizeOk(doc,r,240,100);
    };
    const seeds=[...doc.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],[class*="modal" i],[class*="drawer" i],[class*="dialog" i]')].filter(visible);
    for(const input of textInputs(doc,visible)){for(let p=input.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<22;p=p.parentElement,n++){if(isPicker(p)){seeds.push(p);break;}}}
@@ -84,7 +92,7 @@
    for(const node of [...doc.querySelectorAll('h1,h2,h3,h4,div,span,p')].filter(e=>visible(e)&&norm(e.textContent)==='为商品添加抖音号')){
      for(let p=node.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<22;p=p.parentElement,n++){if(confirm(p,visible,true)&&!hasMainRoiOrBudgetInput(p,visible)){seeds.push(p);break;}}
    }
-   const candidates=[...new Set(seeds)].filter(e=>{if(!visible(e)||!/为商品添加抖音号/.test(norm(e.textContent))||hasMainRoiOrBudgetInput(e,visible)||!confirm(e,visible,true))return false;const r=e.getBoundingClientRect();return r.width>=260&&r.height>=150;});
+   const candidates=[...new Set(seeds)].filter(e=>{if(!visible(e)||!/为商品添加抖音号/.test(norm(e.textContent))||hasMainRoiOrBudgetInput(e,visible)||!confirm(e,visible,true))return false;const r=e.getBoundingClientRect();return boxSizeOk(doc,r,260,150);});
    const leaf=candidates.filter(e=>!candidates.some(x=>x!==e&&e.contains(x)));
    if(leaf.length===1)return leaf[0];
    // Portal-split fallback: drawer body (holding 抖音号 search input & rows) and footer (确定)
@@ -95,7 +103,7 @@
      for(let p=dySearch[0].parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<22;p=p.parentElement,n++){
        if(!visible(p)||hasMainRoiOrBudgetInput(p,visible))break;
        const r=p.getBoundingClientRect(),t=p.textContent||'';
-       if(r.width>=260&&r.height>=150&&/授权类型|授权状态|共\s*\d+\s*条记录|抖音号/.test(t)){
+       if(boxSizeOk(doc,r,260,150)&&/授权类型|授权状态|共\s*\d+\s*条记录|抖音号/.test(t)){
          best=p;
          if(/授权类型|共\s*\d+\s*条记录/.test(t)&&douyinRows(p,visible).length>0)break;
        }
@@ -122,7 +130,7 @@
      const t=e.textContent||'';
      if(!/添加视频/.test(t)||!/添加标题/.test(t))return false;
      const r=e.getBoundingClientRect();
-     return r.width>=300&&r.height>=200;
+     return boxSizeOk(doc,r,300,200);
    };
    const seeds=[...doc.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],.ovui-drawer,[class*="modal" i],[class*="drawer" i],[class*="dialog" i]')].filter(visible);
    const headingNodes=[...doc.querySelectorAll('h1,h2,h3,h4,div,span,p')].filter(e=>visible(e)&&e.children.length===0&&!e.closest('button,a,[role=button],tr,td,[role=row]')&&norm(e.textContent)==='添加自选素材');
@@ -164,9 +172,10 @@
  function openDouyinButtonInScopes(scopes,visible){
    const btns=[];
    for(const p of scopes){
-     const found=[...p.querySelectorAll('button,a,[role=button],span,div')].filter(e=>visible(e)&&enabled(e)&&/^(?:手动添加|添加|选择)抖音号$/.test(norm(e.textContent)));
-     const leaf=found.filter(e=>!found.some(x=>x!==e&&e.contains(x)));
-     if(leaf.length===1)btns.push(leaf[0]);
+     const raw=[...p.querySelectorAll('button,a,[role=button],span,div')].filter(e=>visible(e)&&/^(?:手动添加|添加|选择)抖音号$/.test(norm(e.textContent)));
+     const leaf=raw.filter(e=>!raw.some(x=>x!==e&&e.contains(x)));
+     const resolved=[...new Set(leaf.map(e=>e.closest('button,a,[role=button]')||e))].filter(e=>p.contains(e)&&visible(e)&&enabled(e));
+     if(resolved.length===1)btns.push(resolved[0]);
    }
    const unique=[...new Set(btns)];return unique.length===1?unique[0]:null;
  }
@@ -191,9 +200,10 @@
    if(openDouyinButtonInScopes(scopes,visible)||needsDouyinWarningInScopes(scopes,id,visible))return null;
    const btns=[];
    for(const p of scopes){
-     const found=[...p.querySelectorAll('button,a,[role=button],span,div')].filter(e=>visible(e)&&enabled(e)&&/^(?:添加|编辑|管理|补充)自选素材$/.test(norm(e.textContent)));
-     const leaf=found.filter(e=>!found.some(x=>x!==e&&e.contains(x)));
-     if(leaf.length===1)btns.push(leaf[0]);
+     const raw=[...p.querySelectorAll('button,a,[role=button],span,div')].filter(e=>visible(e)&&/^(?:添加|编辑|管理|补充)自选素材$/.test(norm(e.textContent)));
+     const leaf=raw.filter(e=>!raw.some(x=>x!==e&&e.contains(x)));
+     const resolved=[...new Set(leaf.map(e=>e.closest('button,a,[role=button]')||e))].filter(e=>p.contains(e)&&visible(e)&&enabled(e));
+     if(resolved.length===1)btns.push(resolved[0]);
    }
    const unique=[...new Set(btns)];return unique.length===1?unique[0]:null;
  }
@@ -231,9 +241,10 @@
    const directSearchCount=textInputs(doc,visible).filter(isProductSearchInput).length;
    const visibleNextCount=[...doc.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(e=>visible(e)&&/^下一步$/.test(norm(e.textContent||e.value||''))).length;
    const visibleConfirmButtons=[...doc.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(e=>visible(e)&&/^(确定|确认|完成|确认选择|确定添加|添加所选商品)/.test(norm(e.textContent||e.value||''))).map(e=>({text:(e.textContent||e.value||'').trim().slice(0,20),disabled:Boolean(e.disabled||e.getAttribute('aria-disabled')==='true'),inDrawer:Boolean(e.closest('.ovui-drawer,[class*="drawer" i]')),inModal:Boolean(e.closest('.ovui-modal,[aria-modal=true][class*="modal" i]'))}));
-   const visibleDrawers=[...doc.querySelectorAll('.ovui-drawer,[role=dialog],[aria-modal=true]')].filter(visible).slice(0,6).map(e=>({cls:(typeof e.className==='string'?e.className:'').slice(0,60),hasAddVideo:/添加视频/.test(e.textContent||''),hasAddTitle:/添加标题/.test(e.textContent||''),hasMatTitle:/添加自选素材/.test(norm(e.textContent||'')),hasConf:Boolean(confirm(e,visible,true)),hasRoi:hasMainRoiOrBudgetInput(e,visible)}));
+   const visibleDrawers=[...doc.querySelectorAll('.ovui-drawer,[role=dialog],[aria-modal=true]')].filter(visible).slice(0,6).map(e=>{const r=e.getBoundingClientRect();return {cls:(typeof e.className==='string'?e.className:'').slice(0,60),w:Math.round(r.width),h:Math.round(r.height),hasAddVideo:/添加视频/.test(e.textContent||''),hasAddTitle:/添加标题/.test(e.textContent||''),hasMatTitle:/添加自选素材/.test(norm(e.textContent||'')),hasConf:Boolean(confirm(e,visible,true)),hasRoi:hasMainRoiOrBudgetInput(e,visible)};});
    const visibleMainRoiInput=textInputs(doc,visible).some(i=>/综合营销ROI|投放日预算/i.test(i.getAttribute('aria-label')||i.getAttribute('placeholder')||''));
-   return {panelFound:Boolean(p),douyinPanelFound:Boolean(dp),materialDrawerFound:Boolean(md),pickerTrace:{directSearchCount,visibleNextCount,visibleConfirmCount:visibleConfirmButtons.length,visibleConfirmButtons,visibleDrawers,visibleMainRoiInput,douyinHeadingVisible:hasVisibleHeading(doc,['为商品添加抖音号'],visible),materialHeadingVisible:hasVisibleHeading(doc,['添加自选素材'],visible)},inputs:textInputs(scope,visible).slice(0,15).map(e=>({tag:e.tagName,type:e.type,placeholder:e.getAttribute('placeholder')||'',label:e.getAttribute('aria-label')||''})),buttons:[...scope.querySelectorAll('button,[role=button]')].filter(visible).slice(0,25).map(e=>({text:(e.textContent||'').trim().slice(0,50),label:e.getAttribute('aria-label')||'',title:e.getAttribute('title')||''})),confirmationFound:Boolean(p&&(confirm(p,visible)||nextButton(p,visible)))};
+   const viewport={w:Number(doc?.defaultView?.innerWidth)||0,h:Number(doc?.defaultView?.innerHeight)||0,hidden:Boolean(doc?.hidden),hasFocus:Boolean(doc?.hasFocus?.())};
+   return {panelFound:Boolean(p),douyinPanelFound:Boolean(dp),materialDrawerFound:Boolean(md),pickerTrace:{viewport,directSearchCount,visibleNextCount,visibleConfirmCount:visibleConfirmButtons.length,visibleConfirmButtons,visibleDrawers,visibleMainRoiInput,douyinHeadingVisible:hasVisibleHeading(doc,['为商品添加抖音号'],visible),materialHeadingVisible:hasVisibleHeading(doc,['添加自选素材'],visible)},inputs:textInputs(scope,visible).slice(0,15).map(e=>({tag:e.tagName,type:e.type,placeholder:e.getAttribute('placeholder')||'',label:e.getAttribute('aria-label')||''})),buttons:[...scope.querySelectorAll('button,[role=button]')].filter(visible).slice(0,25).map(e=>({text:(e.textContent||'').trim().slice(0,50),label:e.getAttribute('aria-label')||'',title:e.getAttribute('title')||''})),confirmationFound:Boolean(p&&(confirm(p,visible)||nextButton(p,visible)))};
  }
  root.QCProductPicker={panel,douyinPanel,douyinRows,materialDrawer,openDouyinButton,needsDouyinWarning,hasBoundDouyin:(doc,id,visible)=>hasBoundDouyinInScopes(productRowScopes(doc,id,visible),id,visible),openMaterialButton,nextButton,searchInput,searchAction,mode,modeIdOption,modeIdOptions,result,choices,checked,confirm,drawerConfirm,diagnostic,exactId};
 })(globalThis);
