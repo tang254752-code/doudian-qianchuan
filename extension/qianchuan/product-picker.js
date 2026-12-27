@@ -8,6 +8,12 @@
  function textInputs(scope,visible){return [...scope.querySelectorAll('input:not([type=hidden]):not([type=password]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=number]):not([type=date]):not([type=submit]):not([type=button])')].filter(e=>visible(e)&&enabled(e)&&!e.readOnly);}
  function named(scope,names,visible,includeDisabled=false){const labels=names.map(norm);return [...scope.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a')].filter(e=>visible(e)&&(includeDisabled||enabled(e))&&[e.textContent,e.getAttribute('aria-label'),e.getAttribute('title'),e.tagName==='INPUT'?e.value:''].some(t=>labels.includes(norm(t))));}
  function confirm(scope,visible,includeDisabled=false){const a=[...scope.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(e=>visible(e)&&(includeDisabled||enabled(e))&&[e.textContent,e.getAttribute('aria-label'),e.tagName==='INPUT'?e.value:''].some(t=>/^(确定|确认|完成|确认选择|确定添加|添加所选商品)(?:\d+|[（(][\d/个已选择商品项]+[）)])?$/.test(norm(t))));return a.length===1?a[0]:null;}
+ function drawerConfirm(doc,visible,includeDisabled=false){
+   // Prefer confirm buttons inside a visible drawer while excluding unrelated background modals (e.g. .ovui-modal).
+   const inDrawer=[...doc.querySelectorAll('.ovui-drawer button,.ovui-drawer [role=button],[class*="drawer" i] button,[class*="drawer" i] [role=button]')].filter(e=>visible(e)&&!e.closest('.ovui-modal,[aria-modal=true][class*="modal" i]')&&(includeDisabled||enabled(e))&&[e.textContent,e.getAttribute('aria-label')].some(t=>/^(确定|确认|完成|确认选择|确定添加)(?:\d+|[（(][\d/个已选择商品项]+[）)])?$/.test(norm(t))));
+   const unique=[...new Set(inDrawer)];
+   return unique.length===1?unique[0]:confirm(doc,visible,includeDisabled);
+ }
  function nextButton(scope,visible,includeDisabled=false){const a=[...scope.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(e=>visible(e)&&(includeDisabled||enabled(e))&&[e.textContent,e.getAttribute('aria-label'),e.tagName==='INPUT'?e.value:''].some(t=>/^下一步$/.test(norm(t))));return a.length===1?a[0]:null;}
  function hasVisibleHeading(scope,labels,visible){
    return [...scope.querySelectorAll('h1,h2,h3,h4,div,span,p')].some(e=>visible(e)&&e.children.length===0&&!e.closest('button,a,[role=button],tr,td,[role=row]')&&labels.includes(norm(e.textContent)));
@@ -84,7 +90,7 @@
    // Portal-split fallback: drawer body (holding 抖音号 search input & rows) and footer (确定)
    // may be rendered in separate containers that only meet at the outer ROI form.
    const dySearch=textInputs(doc,visible).filter(i=>/抖音号名称或ID|抖音号.*搜索/i.test((i.getAttribute('placeholder')||'')+(i.getAttribute('aria-label')||'')));
-   if(dySearch.length===1&&(confirm(doc,visible,true)||hasVisibleHeading(doc,['为商品添加抖音号'],visible))){
+   if(dySearch.length===1&&(drawerConfirm(doc,visible,true)||hasVisibleHeading(doc,['为商品添加抖音号'],visible))){
      let best=null;
      for(let p=dySearch[0].parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<22;p=p.parentElement,n++){
        if(!visible(p)||hasMainRoiOrBudgetInput(p,visible))break;
@@ -111,24 +117,33 @@
    return out;
  }
  function materialDrawer(doc,visible){
-   const seeds=[...doc.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],[class*="modal" i],[class*="drawer" i],[class*="dialog" i]')].filter(visible);
-   for(const node of [...doc.querySelectorAll('h1,h2,h3,h4,div,span,p')].filter(e=>visible(e)&&!e.closest('button,a,[role=button],tr,td,[role=row]')&&norm(e.textContent)==='添加自选素材')){
-     for(let p=node.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<22;p=p.parentElement,n++){if(confirm(p,visible,true)&&/添加视频/.test(p.textContent)&&/添加标题/.test(p.textContent)&&!hasMainRoiOrBudgetInput(p,visible)){seeds.push(p);break;}}
-   }
-   const candidates=[...new Set(seeds)].filter(e=>{if(!visible(e)||!/添加自选素材/.test(norm(e.textContent))||!/添加视频/.test(e.textContent)||!/添加标题/.test(e.textContent)||hasMainRoiOrBudgetInput(e,visible)||!confirm(e,visible,true))return false;const r=e.getBoundingClientRect();return r.width>=300&&r.height>=200;});
-   const leaf=candidates.filter(e=>!candidates.some(x=>x!==e&&e.contains(x)));
-   if(leaf.length===1)return leaf[0];
-   // Portal-split fallback for 添加自选素材 drawer body when footer 确定 sits outside.
-   if(hasVisibleHeading(doc,['添加自选素材'],visible)&&confirm(doc,visible,true)){
-     const headings=[...doc.querySelectorAll('h1,h2,h3,h4,div,span,p')].filter(e=>visible(e)&&e.children.length===0&&!e.closest('button,a,[role=button],tr,td,[role=row]')&&norm(e.textContent)==='添加自选素材');
-     if(headings.length===1){
-       for(let p=headings[0].parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<22;p=p.parentElement,n++){
-         if(!visible(p)||hasMainRoiOrBudgetInput(p,visible))break;
-         const r=p.getBoundingClientRect(),t=p.textContent||'';
-         if(r.width>=300&&r.height>=200&&/添加视频/.test(t)&&/添加标题/.test(t))return p;
-       }
+   const isMatBody=e=>{
+     if(!visible(e)||hasMainRoiOrBudgetInput(e,visible))return false;
+     const t=e.textContent||'';
+     if(!/添加视频/.test(t)||!/添加标题/.test(t))return false;
+     const r=e.getBoundingClientRect();
+     return r.width>=300&&r.height>=200;
+   };
+   const seeds=[...doc.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],.ovui-drawer,[class*="modal" i],[class*="drawer" i],[class*="dialog" i]')].filter(visible);
+   const headingNodes=[...doc.querySelectorAll('h1,h2,h3,h4,div,span,p')].filter(e=>visible(e)&&e.children.length===0&&!e.closest('button,a,[role=button],tr,td,[role=row]')&&norm(e.textContent)==='添加自选素材');
+   for(const node of headingNodes){
+     for(let p=node.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<22;p=p.parentElement,n++){
+       if(confirm(p,visible,true)&&isMatBody(p)){seeds.push(p);break;}
      }
    }
+   const candidates=[...new Set(seeds)].filter(e=>isMatBody(e)&&/添加自选素材/.test(norm(e.textContent))&&Boolean(confirm(e,visible,true)));
+   const leaf=candidates.filter(e=>!candidates.some(x=>x!==e&&e.contains(x)));
+   if(leaf.length===1)return leaf[0];
+   // Portal-split fallback: footer 确定 may sit outside the drawer body or alongside an unrelated background modal (.ovui-modal).
+   if(headingNodes.length===1){
+     for(let p=headingNodes[0].parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<22;p=p.parentElement,n++){
+       if(!visible(p)||hasMainRoiOrBudgetInput(p,visible))break;
+       if(isMatBody(p))return p;
+     }
+   }
+   // Last-resort: a single visible .ovui-drawer holding 添加视频 + 添加标题 (even if heading text changed wrapper).
+   const ovui=[...doc.querySelectorAll('.ovui-drawer')].filter(e=>isMatBody(e)&&/添加自选素材/.test(norm(e.textContent)));
+   if(ovui.length===1)return ovui[0];
    return null;
  }
  function productRowScopes(doc,id,visible){
@@ -215,9 +230,10 @@
    const scope=p||dp||md||doc;
    const directSearchCount=textInputs(doc,visible).filter(isProductSearchInput).length;
    const visibleNextCount=[...doc.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(e=>visible(e)&&/^下一步$/.test(norm(e.textContent||e.value||''))).length;
-   const visibleConfirmCount=[...doc.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(e=>visible(e)&&/^(确定|确认|完成|确认选择|确定添加|添加所选商品)/.test(norm(e.textContent||e.value||''))).length;
+   const visibleConfirmButtons=[...doc.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(e=>visible(e)&&/^(确定|确认|完成|确认选择|确定添加|添加所选商品)/.test(norm(e.textContent||e.value||''))).map(e=>({text:(e.textContent||e.value||'').trim().slice(0,20),disabled:Boolean(e.disabled||e.getAttribute('aria-disabled')==='true'),inDrawer:Boolean(e.closest('.ovui-drawer,[class*="drawer" i]')),inModal:Boolean(e.closest('.ovui-modal,[aria-modal=true][class*="modal" i]'))}));
+   const visibleDrawers=[...doc.querySelectorAll('.ovui-drawer,[role=dialog],[aria-modal=true]')].filter(visible).slice(0,6).map(e=>({cls:(typeof e.className==='string'?e.className:'').slice(0,60),hasAddVideo:/添加视频/.test(e.textContent||''),hasAddTitle:/添加标题/.test(e.textContent||''),hasMatTitle:/添加自选素材/.test(norm(e.textContent||'')),hasConf:Boolean(confirm(e,visible,true)),hasRoi:hasMainRoiOrBudgetInput(e,visible)}));
    const visibleMainRoiInput=textInputs(doc,visible).some(i=>/综合营销ROI|投放日预算/i.test(i.getAttribute('aria-label')||i.getAttribute('placeholder')||''));
-   return {panelFound:Boolean(p),douyinPanelFound:Boolean(dp),materialDrawerFound:Boolean(md),pickerTrace:{directSearchCount,visibleNextCount,visibleConfirmCount,visibleMainRoiInput,douyinHeadingVisible:hasVisibleHeading(doc,['为商品添加抖音号'],visible),materialHeadingVisible:hasVisibleHeading(doc,['添加自选素材'],visible)},inputs:textInputs(scope,visible).slice(0,15).map(e=>({tag:e.tagName,type:e.type,placeholder:e.getAttribute('placeholder')||'',label:e.getAttribute('aria-label')||''})),buttons:[...scope.querySelectorAll('button,[role=button]')].filter(visible).slice(0,25).map(e=>({text:(e.textContent||'').trim().slice(0,50),label:e.getAttribute('aria-label')||'',title:e.getAttribute('title')||''})),confirmationFound:Boolean(p&&(confirm(p,visible)||nextButton(p,visible)))};
+   return {panelFound:Boolean(p),douyinPanelFound:Boolean(dp),materialDrawerFound:Boolean(md),pickerTrace:{directSearchCount,visibleNextCount,visibleConfirmCount:visibleConfirmButtons.length,visibleConfirmButtons,visibleDrawers,visibleMainRoiInput,douyinHeadingVisible:hasVisibleHeading(doc,['为商品添加抖音号'],visible),materialHeadingVisible:hasVisibleHeading(doc,['添加自选素材'],visible)},inputs:textInputs(scope,visible).slice(0,15).map(e=>({tag:e.tagName,type:e.type,placeholder:e.getAttribute('placeholder')||'',label:e.getAttribute('aria-label')||''})),buttons:[...scope.querySelectorAll('button,[role=button]')].filter(visible).slice(0,25).map(e=>({text:(e.textContent||'').trim().slice(0,50),label:e.getAttribute('aria-label')||'',title:e.getAttribute('title')||''})),confirmationFound:Boolean(p&&(confirm(p,visible)||nextButton(p,visible)))};
  }
- root.QCProductPicker={panel,douyinPanel,douyinRows,materialDrawer,openDouyinButton,needsDouyinWarning,hasBoundDouyin:(doc,id,visible)=>hasBoundDouyinInScopes(productRowScopes(doc,id,visible),id,visible),openMaterialButton,nextButton,searchInput,searchAction,mode,modeIdOption,modeIdOptions,result,choices,checked,confirm,diagnostic,exactId};
+ root.QCProductPicker={panel,douyinPanel,douyinRows,materialDrawer,openDouyinButton,needsDouyinWarning,hasBoundDouyin:(doc,id,visible)=>hasBoundDouyinInScopes(productRowScopes(doc,id,visible),id,visible),openMaterialButton,nextButton,searchInput,searchAction,mode,modeIdOption,modeIdOptions,result,choices,checked,confirm,drawerConfirm,diagnostic,exactId};
 })(globalThis);

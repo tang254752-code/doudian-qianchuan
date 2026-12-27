@@ -1,3 +1,21 @@
+Izumi Konata 1.0.47（千川 1.4.44 · 实测修复素材抽屉与背景弹窗确定按钮冲突）
+
+1. 在真实千川乘方页面实测打开「添加自选素材」抽屉后发现（`qianchuan/product-picker.js`、`qianchuan/content.js`）：
+   - 页面存在隐藏/背景的 `.ovui-modal`（`确定要取消选择抖音号吗？`），其「确定」按钮仍处于可见 DOM 中，导致 `confirm(document)` 命中 2 个按钮而返回 `null`；
+   - 新增 `drawerConfirm()`：在抽屉按钮兜底查找时优先只匹配 `.ovui-drawer` 内按钮并排除无关 `.ovui-modal`；
+   - 加固 `materialDrawer()`：直接兼容 `.ovui-drawer` 与分离式渲染，不再因背景 `.ovui-modal` 干扰或单一 `confirm(document)` 失效而漏认抽屉；
+   - `chooseSelf()` 等待时间放宽至 15s，并在失败时写入完整 `pickerTrace`（`visibleConfirmButtons` / `visibleDrawers`）。
+
+------ 以下为 1.0.46 说明 ------
+
+Izumi Konata 1.0.46（千川 1.4.43 · 修复标签筛选后误读未过滤总数 791 条）
+
+1. 修复 `-08` 截图显示 `共 100 条记录` 却报「标签“挂脖”共791条视频，超过500条限制」（`qianchuan/tag-videos.js`）：
+   - 选完标签与 `90条/页` 后，千川会在接口返回前短暂显示未过滤总数（`791`）；由于 `1.0.42` 加快了 `poll`（`100ms`），原先仅需连续 2 次（`200ms`）就认定稳定，抢在筛选结果落地前误拦；
+   - 现改为 `stable()` 必须满足连续 ≥3 次且稳定 ≥500ms（初次筛选 ≥800ms）；若读到 `>500` 条，自动再给 **4.5 秒**等待筛选结果回落至 `<=500` 条并重新稳定核实，真正持续超过 500 条才拦截。
+
+------ 以下为 1.0.45 说明 ------
+
 Izumi Konata 1.0.45（千川 1.4.42 · 三大抽屉全量兼容 Portal 分离结构 + 修复表格按钮误判标题）
 
 1. 根据 `-08` 的 `pickerTrace`（`douyinHeadingVisible: true`、`visibleConfirmCount: 1`、存在 `请输入抖音号名称或ID搜索`，但 `douyinPanelFound: false`）彻底打通所有 3 个抽屉的分离式渲染兼容：

@@ -152,9 +152,17 @@
      else{await click(size,{selectTrigger:true});await click(await poll(()=>{const a=exact(doc,'90条/页',visible).filter(e=>!size.contains(e));return a.length===1?a[0]:null;},'找不到90条/页选项'));}
    }
    await poll(()=>{const e=pageSize(getBox(),visible);return e&&compact(controlText(e))==='90条/页';},'切换90条/页未生效');
-   const stable=async(accept,message='视频列表仍在加载，或无法核对分页与已选数量',timeout=10000)=>{let last='',ticks=0;return poll(()=>{const b=getBox();if(!b||b.querySelector('[aria-busy=true],[role=progressbar]')){ticks=0;return null;}const t=count(b,'total',visible),p=currentPage(b,visible),s=count(b,'selected',visible);if(!t||!p||!s){ticks=0;return null;}const info={total:t.count,page:p,selected:s.count,max:s.max};if(accept&&!accept(info,b)){ticks=0;return null;}const v=t.count+':'+p+':'+s.count;ticks=v===last?ticks+1:0;last=v;return ticks>=2?info:null;},message,timeout);};
+   const stable=async(accept,message='视频列表仍在加载，或无法核对分页与已选数量',timeout=10000,minStableMs=500)=>{let last='',lastAt=0,ticks=0;return poll(()=>{const b=getBox();if(!b||b.querySelector('[aria-busy=true],[role=progressbar]')){ticks=0;lastAt=0;return null;}const t=count(b,'total',visible),p=currentPage(b,visible),s=count(b,'selected',visible);if(!t||!p||!s){ticks=0;lastAt=0;return null;}const info={total:t.count,page:p,selected:s.count,max:s.max};if(accept&&!accept(info,b)){ticks=0;lastAt=0;return null;}const v=t.count+':'+p+':'+s.count;if(v===last){ticks++;}else{last=v;ticks=1;lastAt=Date.now();}return ticks>=3&&Date.now()-lastAt>=minStableMs?info:null;},message,timeout);};
    say(`标签：${tag}\n正在等待视频列表和总数加载，核实后自动逐页全选…`);
-   let info=await stable(current=>current.total>0,`标签“${tag}”的视频筛选结果仍未就绪，已保留当前页面，请稍后点“继续本页”`,20000);const total=info.total;if(total>Math.min(info.max,500))throw Error(`标签“${tag}”共${total}条视频，超过本计划500条限制，请拆分标签后再填写；没有截断添加`);
+   let info=await stable(current=>current.total>0,`标签“${tag}”的视频筛选结果仍未就绪，已保留当前页面，请稍后点“继续本页”`,20000,800);
+   const limit=Math.min(info.max,500);
+   if(info.total>limit){
+     // Qianchuan briefly shows the unfiltered total (e.g. 791) before the tag-filtered response (e.g. 100) lands.
+     say(`标签：${tag}\n当前显示 ${info.total} 条（可能仍在刷新筛选结果），再等待确认…`);
+     const settled=await poll(()=>{const b=getBox(),t=b&&count(b,'total',visible);return t&&t.count>0&&t.count<=limit?t:null;},'stale-total-check',4500).catch(()=>null);
+     if(settled)info=await stable(current=>current.total>0&&current.total<=limit,`标签“${tag}”的视频筛选结果仍未就绪，已保留当前页面，请稍后点“继续本页”`,15000,600);
+   }
+   const total=info.total;if(total>Math.min(info.max,500))throw Error(`标签“${tag}”共${total}条视频，超过本计划500条限制，请拆分标签后再填写；没有截断添加`);
    const pages=Math.ceil(total/90);let resumable=checkpoint?.phase==='selecting'&&checkpoint.productId===row.productId&&checkpoint.tag===tag&&checkpoint.total===total&&checkpoint.selected===info.selected&&Number.isInteger(checkpoint.page)&&checkpoint.page>=0&&checkpoint.page<=pages&&checkpoint.selected===Math.min(checkpoint.page*90,total);
    // A fully checked first page plus its exact selected count proves that
    // every current selection belongs to this already verified tag filter.

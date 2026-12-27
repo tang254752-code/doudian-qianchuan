@@ -6,7 +6,7 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.42"
+      "version": "1.4.44"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -53,32 +53,32 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "72a9fd21536b9cec8ce883899945eccc18644272f21a85261a0e71ecbc68f912",
-      "note": "1.0.45 (qianchuan 1.4.42): bump moduleVersion to 1.4.42"
+      "sha256": "31cc5e1dd6bcef10ff8e263e259f3918bd9e52df285f15adac022b3755e50ede",
+      "note": "1.0.47 (qianchuan 1.4.44): bump moduleVersion to 1.4.44"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "e4524e38e3bf7616fb36718561ab896b4b6ec3756e1627fdc1cc7cbe1a8d8f70",
-      "note": "1.0.45 (qianchuan 1.4.42): fallback douyin confirm button to document across portal split; bump 1.4.42"
+      "sha256": "3e044b34e54d4a8a172af6c418ead608ce75a69a2c6d147d035af109ab86175d",
+      "note": "1.0.47 (qianchuan 1.4.44): use drawerConfirm() fallback, 15s wait and diagnostics in chooseSelf(); bump 1.4.44"
     },
     "qianchuan/background.js": {
       "sha256": "ebfe524a6ad80a64eb279267a42d400d697dd567d8891cecb069deedf8ca7a30",
       "note": "1.0.42 (qianchuan 1.4.39): add SW SLEEP handler to avoid Chrome background-tab 1000ms timer throttling"
     },
     "qianchuan/product-picker.js": {
-      "sha256": "740b18e37c4e02aff67fdf5965bd1f43f0aa276d7b06705182dc89eedd9f96a9",
-      "note": "1.0.45 (qianchuan 1.4.42): portal-split fallback for douyinPanel & materialDrawer; exclude buttons/table cells in hasVisibleHeading"
+      "sha256": "42bc0159a512ce91d882e150ab54e16b1240ad05d06424bcb4c89fe6bcce5451",
+      "note": "1.0.47 (qianchuan 1.4.44): add drawerConfirm() excluding unrelated .ovui-modal; harden materialDrawer() and pickerTrace diagnostics"
     },
     "qianchuan/title-fill.js": {
       "sha256": "c2518c8ebf0d1a9d323ed0e8dc2af065d6aa8230888771a65cdd08e69a418344",
       "note": "1.0.12 (qianchuan 1.4.21): allow inline title inputs inside 添加自选素材 drawer"
     },
     "qianchuan/tag-videos.js": {
-      "sha256": "b2c05fa2257d380725739b3d8fba4731f1f0f125c45e63ea21faa9814c8e85ba",
-      "note": "1.0.38 (qianchuan 1.4.36): stabilize thumbnail pageContent signature and allow 1st select-all click within 35s deadline"
+      "sha256": "cc3de5b74ed1b43aee1de89ed0d167ce265a6ee305ae600978ff6e23882e2de3",
+      "note": "1.0.46 (qianchuan 1.4.43): require minStableMs in stable() and wait 4.5s grace when total > 500 to avoid stale unfiltered count (791->100)"
     },
     "doudian/core.js": {
       "sha256": "b5f588ce749d46a72a15baa80851fc7dc3096b8fa8f2f9907bd8e02a81750720",
