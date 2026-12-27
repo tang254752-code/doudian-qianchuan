@@ -1,8 +1,67 @@
 'use strict';
 const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let model={template:null,rows:[]},sources=[],busy=false,phase='',pendingFiles=0,stopRequested=false,ownsWorkspace=false,initialized=false,sessionId='',saveChain=Promise.resolve();
-const imageJobs=new Set();let activeRow=null,workerWindowId=null,shopProfiles={},snapshots=[],activeFilter='all';
-const SHOP_PROFILES_KEY='dd_shop_profiles_v1',SNAPSHOTS_KEY='dd_snapshots_v1';
+const imageJobs=new Set();let activeRow=null,workerWindowId=null,shopProfiles={},snapshots=[],activeFilter='all',runLogs=[];
+const SHOP_PROFILES_KEY='dd_shop_profiles_v1',SNAPSHOTS_KEY='dd_snapshots_v1',LOGS_KEY='dd_run_logs_v1',MAX_LOGS=300;
+function sanitizeLogText(text){
+ return String(text||'').replace(/([?&](?:token|sign|cookie|auth|ticket|session)=)[^&\s]+/gi,'$1***').replace(/\s+/g,' ').trim().slice(0,300);
+}
+function fmtLogTime(ts){
+ const d=new Date(ts||Date.now()),p=n=>String(n).padStart(2,'0');
+ return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function renderLogs(){
+ const title=$('logsTitle'),box=$('logs');
+ if(title)title.textContent=`运行记录 (${runLogs.length})`;
+ if(!box)return;
+ box.replaceChildren();
+ if(!runLogs.length){box.textContent='暂无运行记录。';return;}
+ for(const item of runLogs.slice(-MAX_LOGS).reverse()){
+  const line=node('div',`${fmtLogTime(item.at)} ${item.text}`,'log-line'+(item.level==='error'?' is-error':item.level==='warn'?' is-warn':''));
+  box.append(line);
+ }
+}
+let logSaveTimer=null;
+function persistLogs(){
+ clearTimeout(logSaveTimer);
+ logSaveTimer=setTimeout(()=>{chrome.storage?.local?.set({[LOGS_KEY]:runLogs.slice(-MAX_LOGS)}).catch(()=>{});},200);
+}
+function addLog(text,level='info'){
+ const clean=sanitizeLogText(text);if(!clean)return;
+ const now=Date.now(),last=runLogs[runLogs.length-1];
+ if(last&&last.text===clean&&last.level===level&&now-last.at<1500)return;
+ runLogs.push({at:now,level,text:clean});
+ if(runLogs.length>MAX_LOGS)runLogs=runLogs.slice(-MAX_LOGS);
+ renderLogs();persistLogs();
+}
+function formatRunLogsText(){
+ const ver=chrome.runtime?.getManifest?.().version||'1.0.34';
+ const shop=model.template?.shop||'未绑定',srcId=model.template?.productId||'无';
+ const now=new Date().toLocaleString('zh-CN',{hour12:false});
+ const q=queued().length,pub=model.rows.filter(r=>r.status==='published').length,act=model.rows.filter(rowNeedsAction).length,miss=rowsMissingId().length;
+ const lines=[
+  `=== Izumi Konata ${ver} · 抖店相似品 v0.3.23 运行记录 ===`,
+  `店铺：${shop} | 来源ID：${srcId} | 导出时间：${now}`,
+  `统计：总 ${model.rows.length} 条 · 待填 ${q} · 已发 ${pub} · 需处理 ${act} · 缺ID ${miss}`,
+  ''
+ ];
+ const issues=model.rows.map((r,i)=>({r,i})).filter(({r})=>rowNeedsAction(r));
+ if(issues.length){
+  lines.push('--- 需处理明细 ---');
+  for(const {r,i} of issues){
+   const pid=DDAuditFlow.productId(r)||'无';
+   lines.push(`#${i+1} [${labels[r.status]||r.status}] ID:${pid} | ${sanitizeLogText(r.message||'无说明')}`);
+  }
+  lines.push('');
+ }
+ lines.push(`--- 事件时间线（共 ${runLogs.length} 条，按时间正序） ---`);
+ if(!runLogs.length)lines.push('（暂无记录）');
+ else for(const item of runLogs){
+  const tag=item.level==='error'?'[ERR] ':item.level==='warn'?'[WARN] ':'';
+  lines.push(`${fmtLogTime(item.at)} ${tag}${item.text}`);
+ }
+ return lines.join('\n');
+}
 function notifyUser(title,body){
  try{
   chrome.notifications?.create('dd-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),{
@@ -99,7 +158,7 @@ async function openBackgroundTab(url,{active=true}={}){
 }
 chrome.windows?.onRemoved?.addListener(winId=>{if(workerWindowId===winId)workerWindowId=null;});
 const urls=new Map(),labels={queued:'待填写',opening:'打开页面中',filling:'正在填写',ready:'已填写 · 未发布',publishing:'正在发布',published:'已发布',publish_unknown:'发布结果待确认',error:'需检查',interrupted:'已中断 · 需检查'};
-function message(value,error=false){$('message').textContent=value;$('message').className=error?'error':'';}
+function message(value,error=false){$('message').textContent=value;$('message').className=error?'error':'';addLog(value,error?'error':'info');}
 function persist(){mirrorPublished();const data=structuredClone(model);saveChain=saveChain.catch(()=>{}).then(()=>DDStore.save(data));return saveChain;}
 function changed(){update();persist().catch(e=>message('保存失败：'+e.message,true));}
 function node(tag,text,className){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;}
@@ -647,7 +706,7 @@ async function closePublishedTab(row,sourceTabId){
  const id=row?.tabId;
  if(row?.status!=='published'||!Number.isInteger(id)||id===sourceTabId)return;
  if(sources.some(s=>s.tabId===id)||model.template?.tabId===id)return;
- try{await chrome.tabs.remove(id);row.tabClosed=true;delete row.tabId;}catch{}
+ try{await chrome.tabs.remove(id);row.tabClosed=true;delete row.tabId;addLog(`第${model.rows.indexOf(row)+1}条已发布，已自动关闭标签页`);}catch{}
 }
 async function confirmSubmission(row){
  try{if(!stopRequested&&row.status==='publish_unknown')await auditRows([row],true);}finally{phase='publishing';render();}
@@ -667,6 +726,7 @@ async function start(onlyIds=null){
   for(const row of rows)if(!await DDStore.image(row.assetId))throw Error('本地图片不存在，请重新选择');
   const sameSourcePrior=Array.isArray(onlyIds)?[]:model.rows.filter(r=>['published','publish_unknown'].includes(r.status)&&r.publishedShop===template.shop&&r.sourceProductId===template.productId).map(r=>r.id);
   model.lastBatchIds=[...new Set([...sameSourcePrior,...rows.map(r=>r.id)])];await persist();
+  addLog(`开始发布本批 ${rows.length} 条（来源 ${template.productId} · ${template.shop}，合并历史同源 ${sameSourcePrior.length} 条）`);
   for(const row of rows){
    if(stopRequested)break;
    try{
@@ -779,6 +839,18 @@ $('openSnapshots').onclick=()=>{closeMenus();renderSnapshotDialog();$('snapshotD
 $('snapshotClose').onclick=()=>$('snapshotDialog').close();
 $('snapshotDialog').addEventListener('click',e=>{if(e.target===$('snapshotDialog'))$('snapshotDialog').close();});
 $('pasteCloseFooter').onclick=()=>$('pasteDialog').close();
+if($('copyLogs'))$('copyLogs').onclick=async e=>{
+ e.preventDefault();e.stopPropagation();
+ const text=formatRunLogsText(),btn=$('copyLogs');
+ try{await navigator.clipboard.writeText(text);btn.textContent='已复制 ✓';setTimeout(()=>{btn.textContent='复制';},1500);$('message').textContent='已复制运行记录（已脱敏），可直接粘贴发给助手。';$('message').className='';}
+ catch{prompt('运行记录（已脱敏，请 Ctrl+C 复制）：',text);}
+};
+if($('clearLogs'))$('clearLogs').onclick=e=>{
+ e.preventDefault();e.stopPropagation();
+ if(!runLogs.length)return;
+ runLogs=[];renderLogs();chrome.storage?.local?.remove(LOGS_KEY).catch(()=>{});
+ $('message').textContent='已清空运行记录。';$('message').className='';
+};
 $('refillBatch').onclick=run(()=>{closeMenus();return prepareAgain(batchRows().map(r=>r.id));});
 $('fillIds').onclick=run(()=>{closeMenus();return fillMissingIds();});
 $('resumePromos').onclick=run(()=>{closeMenus();return resumeBatchPromotions();});
@@ -801,6 +873,6 @@ function panelResumeRow(tabId){if(locked()||!Number.isInteger(tabId))return;cons
 function panelState(tabId){const row=phase==='confirming'?activeRow:model.rows.find(r=>['opening','filling','publishing'].includes(r.status));return {connected:true,busy,resumeLabel:panelResumeRow(tabId)&&canReopenPage(panelResumeRow(tabId))?'重新打开当前条':'继续填充',canResume:!!panelResumeRow(tabId),stopping:busy&&stopRequested,canStart:!$('start').disabled,summary:$('runSummary').textContent,current:row?`第${model.rows.indexOf(row)+1}条：${row.title}`:'',message:phase==='confirming'?$('message').textContent:row?.message||$('message').textContent,shop:model.template?.shop||''};}
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{if(msg?.type!=='dd-manager'||sender.id!==chrome.runtime.id||sender.tab||!ownsWorkspace||!initialized)return;if(!['status','start','stop','resume'].includes(msg.action))return;if(msg.action==='stop')requestStop();if(msg.action==='start'&&!$('start').disabled)run(start)();if(msg.action==='resume'){const row=panelResumeRow(msg.tabId);if(row)run(()=>resumeCurrent(row))();}reply(panelState(msg.tabId));});
 window.addEventListener('beforeunload',e=>{if(busy||pendingFiles){e.preventDefault();e.returnValue='';}});
-async function init(){const session=await chrome.storage.session.get('sessionId');sessionId=session.sessionId||crypto.randomUUID();if(!session.sessionId)await chrome.storage.session.set({sessionId});try{const meta=await chrome.storage.local.get([SHOP_PROFILES_KEY,SNAPSHOTS_KEY]);if(meta?.[SHOP_PROFILES_KEY]&&typeof meta[SHOP_PROFILES_KEY]==='object')shopProfiles=meta[SHOP_PROFILES_KEY];if(Array.isArray(meta?.[SNAPSHOTS_KEY]))snapshots=meta[SNAPSHOTS_KEY].slice(0,5);}catch{}updateSnapshotMenuLabel();const saved=await DDStore.get();if(saved){model=saved;for(const r of model.rows){if(r.status==='queued'){delete r.template;delete r.sourceProductId;}if(r.status==='publishing'){r.status='publish_unknown';r.selected=false;r.message='上次在发布时中断，结果待确认，请先到商品管理核对；不会自动重试';}else if(['opening','filling'].includes(r.status)){r.status='interrupted';r.message='上次工作台关闭或浏览器中断，请检查原页；不会自动重做';}}}for(const row of model.rows)for(const item of Object.values(row.promos||{}))if(item.status==='submitting'){item.status='unknown';item.message='上次提交时中断，结果待确认';}else if(['opening','filling'].includes(item.status)){item.status='error';item.message='上次优惠填写中断，尚未确认提交';}showPromotionSettings();model.promoConfig=DDCore.promotionConfig(model.promoConfig);if(model.template?.shop&&!shopProfiles[model.template.shop])await saveShopProfile(model.template.shop,model.promoConfig);for(const row of model.rows)if(['published','publish_unknown'].includes(row.status)&&!promoStarted(row)&&(!row.promoConfig||row.promoConfig.enabled!==model.promoConfig.enabled))row.promoConfig=structuredClone(model.promoConfig);render();await persist();await pruneUnusedImages();await discover();}
+async function init(){const session=await chrome.storage.session.get('sessionId');sessionId=session.sessionId||crypto.randomUUID();if(!session.sessionId)await chrome.storage.session.set({sessionId});try{const meta=await chrome.storage.local.get([SHOP_PROFILES_KEY,SNAPSHOTS_KEY,LOGS_KEY]);if(meta?.[SHOP_PROFILES_KEY]&&typeof meta[SHOP_PROFILES_KEY]==='object')shopProfiles=meta[SHOP_PROFILES_KEY];if(Array.isArray(meta?.[SNAPSHOTS_KEY]))snapshots=meta[SNAPSHOTS_KEY].slice(0,5);if(Array.isArray(meta?.[LOGS_KEY]))runLogs=meta[LOGS_KEY].slice(-MAX_LOGS);}catch{}updateSnapshotMenuLabel();renderLogs();const saved=await DDStore.get();if(saved){model=saved;for(const r of model.rows){if(r.status==='queued'){delete r.template;delete r.sourceProductId;}if(r.status==='publishing'){r.status='publish_unknown';r.selected=false;r.message='上次在发布时中断，结果待确认，请先到商品管理核对；不会自动重试';}else if(['opening','filling'].includes(r.status)){r.status='interrupted';r.message='上次工作台关闭或浏览器中断，请检查原页；不会自动重做';}}}for(const row of model.rows)for(const item of Object.values(row.promos||{}))if(item.status==='submitting'){item.status='unknown';item.message='上次提交时中断，结果待确认';}else if(['opening','filling'].includes(item.status)){item.status='error';item.message='上次优惠填写中断，尚未确认提交';}showPromotionSettings();model.promoConfig=DDCore.promotionConfig(model.promoConfig);if(model.template?.shop&&!shopProfiles[model.template.shop])await saveShopProfile(model.template.shop,model.promoConfig);for(const row of model.rows)if(['published','publish_unknown'].includes(row.status)&&!promoStarted(row)&&(!row.promoConfig||row.promoConfig.enabled!==model.promoConfig.enabled))row.promoConfig=structuredClone(model.promoConfig);render();await persist();await pruneUnusedImages();await discover();}
 update();
 navigator.locks.request('doudian-similar-workspace',{ifAvailable:true},async lock=>{if(!lock){message('另一个工作台已打开，请回到原工作台操作。',true);return;}ownsWorkspace=true;try{await init();$('followPages').checked=model.followPages===true;initialized=true;}catch(e){message('初始化失败：'+e.message,true);}await new Promise(()=>{});}).catch(e=>message(e.message,true));

@@ -2,11 +2,11 @@
   "sources": {
     "doudian": {
       "name": "抖店相似品填写助手",
-      "version": "0.3.22"
+      "version": "0.3.23"
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.31"
+      "version": "1.4.32"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -41,8 +41,8 @@
       "note": "1.0.19 (doudian 0.3.16): never fall back to historical pre-batch records when publish window is present"
     },
     "doudian/manager.js": {
-      "sha256": "935245453a48b5d6fcf3a7f149c984c2be1565055f1362aad49984284e5c5d3b",
-      "note": "1.0.33 (doudian 0.3.22): merge same-source published rows in exportableRows & start(); desktop notifications, preflight bar, status filters, sanitized diagnostic copy"
+      "sha256": "be62047f27efd62a855f8ac80dca564c5caf98d3ee4ddbd7d16eb257462221eb",
+      "note": "1.0.34 (doudian 0.3.23): persistent 300-entry sanitized run logs drawer with copy & clear"
     },
     "doudian/floating.js": {
       "sha256": "46e13c5f4e33c7c98d7d5263685f05ee7b3435afff7040f9a1b60e18bc8469ac",
@@ -53,16 +53,16 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "3bea43a7f77693ebc9cbf0afa56c039e9a5bbfbc3c6c38db0e7805081a69763e",
-      "note": "1.0.27 (qianchuan 1.4.31): per-aavid profile memory with daily prefix date roll + 5-batch snapshot backup/restore"
+      "sha256": "5d0e8ae502eb551dd467e1aee89b3a63b67a366f9dd23ad24ee45bb1b1414ed2",
+      "note": "1.0.34 (qianchuan 1.4.32): copy sanitized run logs button + log count in drawer summary"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "bb11ea33d6e49b195db3d4d775ca9f95ff0b550256512589da8019e5673d45f7",
-      "note": "1.0.27 (qianchuan 1.4.31): bump floating widget version to 1.4.31"
+      "sha256": "0a0149e8e57963f45539b0c210a757337ab08f575e2df03006a1af9f0b6517fc",
+      "note": "1.0.34 (qianchuan 1.4.32): bump floating widget version to 1.4.32"
     },
     "qianchuan/background.js": {
       "sha256": "f50c33bf053e6a25365983d20ff767d94539fc72b31c01c9c9090689e2f28fd3",

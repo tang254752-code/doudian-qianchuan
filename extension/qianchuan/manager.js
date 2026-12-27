@@ -181,7 +181,7 @@ function refresh(){
 function canonical(url){try{return QCCore.creationEntry(url).url;}catch{return '';}}
 function accounts(){const value=canonical($('entryUrl').value);$('account').replaceChildren();const empty=document.createElement('option');empty.value='';empty.textContent='请选择投放账户';$('account').append(empty);const choices=[...entries];if(value&&!choices.some(e=>e.url===value))choices.push({...QCCore.creationEntry(value),saved:true});for(const e of choices){const option=document.createElement('option');option.value=e.url;option.textContent=`账户ID：${e.accountId}${e.saved?'（已保存）':`（已打开${e.tabCount}个新建页）`}`;$('account').append(option);}$('account').value=value;}
 async function discover(){const found=await send('DISCOVER_ENTRIES');entries=found;const current=canonical($('entryUrl').value);if(!current&&found.length===1){$('entryUrl').value=found[0].url;applyAccountProfileOnSwitch(found[0].url,{announce:false});dirty=true;}accounts();$('entryNote').textContent=found.length>1?'检测到多个账户，请选择本批使用的账户。':found.length===1?'已识别乘方新建页。本批所有计划都使用所选账户，逐条另开页面。':'暂未找到乘方新建页。先在Chrome进入乘方商品的新建计划，再重新识别；也可使用已保存账户。';refresh();}
-function paint(s,replace=true,selection=null){state=s;$('followPages').checked=s.followPages===true;if(replace){deletedRows=null;$('rows').replaceChildren();s.rows.forEach((r,i)=>addRow(r,selection?selection.includes(i):s.running&&Array.isArray(s.batchIds)?s.batchIds.includes(r.id):r.status==='queued'));if(!s.rows.length)addRow();setShared(s.shared|| (s.rows.length?QCCore.inferShared(s.rows):{}));$('entryUrl').value=canonical(s.entryUrl);$('dailyCap').value=s.dailyCap||'';dirty=false;accounts();}refresh();$('logs').replaceChildren();for(const l of s.log||[]){const e=document.createElement('div');e.textContent=`${new Date(l.at).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai'})} ${l.text}`;$('logs').append(e);}$('history').hidden=!(s.historyRows||[]).length;$('historyRows').replaceChildren();for(const r of (s.historyRows||[]).slice(-50).reverse()){const e=document.createElement('div'),b=document.createElement('button');e.textContent=r.planName+' · '+(QCCore.statusLabels[r.status]||r.status);b.textContent='打开原页';b.onclick=run(()=>send('FOCUS',{id:r.id}));e.append(b);$('historyRows').append(e);}}
+function paint(s,replace=true,selection=null){state=s;$('followPages').checked=s.followPages===true;if(replace){deletedRows=null;$('rows').replaceChildren();s.rows.forEach((r,i)=>addRow(r,selection?selection.includes(i):s.running&&Array.isArray(s.batchIds)?s.batchIds.includes(r.id):r.status==='queued'));if(!s.rows.length)addRow();setShared(s.shared|| (s.rows.length?QCCore.inferShared(s.rows):{}));$('entryUrl').value=canonical(s.entryUrl);$('dailyCap').value=s.dailyCap||'';dirty=false;accounts();}refresh();$('logs').replaceChildren();const logList=s.log||[];if($('logsTitle'))$('logsTitle').textContent=`运行记录 (${logList.length})`;for(const l of logList){const e=document.createElement('div');e.textContent=`${new Date(l.at).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai'})} ${l.text}`;$('logs').append(e);}$('history').hidden=!(s.historyRows||[]).length;$('historyRows').replaceChildren();for(const r of (s.historyRows||[]).slice(-50).reverse()){const e=document.createElement('div'),b=document.createElement('button');e.textContent=r.planName+' · '+(QCCore.statusLabels[r.status]||r.status);b.textContent='打开原页';b.onclick=run(()=>send('FOCUS',{id:r.id}));e.append(b);$('historyRows').append(e);}}
 function payload(list,newBatch=false){return {rows:list.rows,shared:shared(),selectedIndices:list.indices,dailyCap:$('dailyCap').value,entryUrl:$('entryUrl').value,followPages:$('followPages').checked,newBatch};}
 async function save(start,newBatch=false){if(locked())throw Error('当前批次正在处理');const list=refresh();if(list.issues.length){focusIssue(list.issues[0]);throw Error(list.issues[0].message);}if(needsNewBatch(list)&&!newBatch)throw Error('清单关联旧计划，请打开原页继续，或点“作为新批次填写”');await persistAccountProfile();if(start)await recordQcSnapshot('开始填写前');pending=true;clearTimeout(draftTimer);msg(start?'正在保存并打开千川页面…':'正在保存…');refresh();try{const batch=await send(start?'SAVE_START':'SAVE',payload(list,newBatch));paint(batch,true,list.indices);if(start&&!batch.rows.find(r=>r.id===batch.activeId)?.tabId)throw Error('尚未打开千川页面，请检查运行记录');await chrome.storage.local.remove(draftKey);msg(start?'已打开第一条计划，页面加载后开始填写。':'公共参数和商品清单已保存。');}finally{pending=false;refresh();}}
 function download(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
@@ -270,6 +270,35 @@ $('followPages').onchange=run(async()=>{const res=await send('SET_FOLLOW_PAGES',
 $('save').onclick=run(()=>save(false));$('start').onclick=run(()=>save(true));$('newBatch').onclick=run(()=>save(true,true));$('stop').onclick=run(async()=>{paint(await send('STOP'));msg('已停止，原标签页保留。请在原页面继续。');});
 $('export').onclick=()=>{closePlanMore();download('千川公共参数与商品清单.json',JSON.stringify({shared:shared(),rows:pairs(),entryUrl:$('entryUrl').value,dailyCap:$('dailyCap').value},null,2),'application/json;charset=utf-8');};
 $('results').onclick=()=>{closePlanMore();download('千川填写进度.json',JSON.stringify(state,null,2),'application/json;charset=utf-8');};
+function formatQcRunLogs(){
+ const ver=chrome.runtime?.getManifest?.().version||'1.0.34';
+ const aavid=accountIdFromUrl(state?.entryUrl||$('entryUrl').value)||'未选择';
+ const now=new Date().toLocaleString('zh-CN',{hour12:false});
+ const rows=state?.rows||[],logs=state?.log||[];
+ const san=t=>String(t||'').replace(/([?&](?:token|sign|cookie|auth|ticket|session)=)[^&\s]+/gi,'$1***').replace(/\s+/g,' ').trim();
+ const lines=[
+  `=== Izumi Konata ${ver} · 千川乘方批量计划 v1.4.32 运行记录 ===`,
+  `账户ID：${aavid} | 导出时间：${now}`,
+  `统计：共 ${rows.length} 条 · 待填 ${rows.filter(r=>r.status==='queued').length} · 已填待发 ${rows.filter(r=>r.status==='filled').length} · 需处理 ${rows.filter(r=>['error','needs_attention','blocked'].includes(r.status)).length}`,
+  ''
+ ];
+ const issues=rows.map((r,i)=>({r,i})).filter(({r})=>r.status!=='filled'&&r.status!=='queued');
+ if(issues.length){
+  lines.push('--- 计划异常/状态明细 ---');
+  for(const {r,i} of issues)lines.push(`#${i+1} [${QCCore.statusLabels[r.status]||r.status}] 商品ID:${r.productId||'-'} | ${san(r.message||'')}`);
+  lines.push('');
+ }
+ lines.push(`--- 事件时间线（共 ${logs.length} 条） ---`);
+ if(!logs.length)lines.push('（暂无记录）');
+ else for(const l of logs)lines.push(`${new Date(l.at).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai'})} ${san(l.text)}`);
+ return lines.join('\n');
+}
+if($('copyLogs'))$('copyLogs').onclick=async e=>{
+ e.preventDefault();e.stopPropagation();
+ const text=formatQcRunLogs(),btn=$('copyLogs');
+ try{await navigator.clipboard.writeText(text);btn.textContent='已复制 ✓';setTimeout(()=>{btn.textContent='复制';},1500);msg('已复制运行记录（已脱敏），可直接粘贴发给助手。');}
+ catch{prompt('运行记录（已脱敏，请 Ctrl+C 复制）：',text);}
+};
 chrome.storage.onChanged.addListener((changes,area)=>{
  if(area!=='local')return;
  if(changes.state)paint(changes.state.newValue,!dirty||changes.state.newValue.running||Boolean(changes.state.newValue.activeId),selectedIndices());
