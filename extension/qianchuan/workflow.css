@@ -207,8 +207,9 @@ input[type=checkbox]{width:16px;min-width:16px;height:16px;margin:0;accent-color
 #history summary{cursor:pointer;color:var(--text-secondary);font-weight:500}
 #historyRows{max-height:170px;overflow:auto;margin-top:6px}
 #historyRows>div{padding:6px 0;border-bottom:1px solid var(--row-divider);display:flex;align-items:center;justify-content:space-between;gap:8px}
-.logs{max-height:200px;overflow:auto;font-size:13px;line-height:1.75;color:var(--text-secondary);margin-top:8px}
+.logs{max-height:220px;overflow:auto;font-size:12.5px;line-height:1.55;color:var(--text-secondary);margin-top:8px}
 .logs div{border-bottom:1px solid var(--row-divider);padding:4px 0}
+.json-snapshot{margin:8px 0 0;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-subtle);font-family:ui-monospace,Consolas,monospace;white-space:pre;overflow:auto}
 
 /* Sticky Footer */
 .sticky-footer{

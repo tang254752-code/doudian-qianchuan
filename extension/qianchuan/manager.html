@@ -2,7 +2,7 @@
 <header class="topbar">
   <div class="topbar-left">
     <span class="topbar-title">千川乘方批量计划</span>
-    <span class="badge">v1.4.33</span>
+    <span class="badge">v1.4.34</span>
   </div>
   <div class="topbar-right">
     <a class="text-link" href="https://qianchuan.jinritemai.com/" target="_blank" rel="noreferrer">打开巨量千川 ↗</a>
@@ -99,16 +99,16 @@
     </div>
   </section>
 
-  <details class="logs-drawer">
+  <details id="logsDrawer" class="logs-drawer">
     <summary>
-      <span id="logsTitle">本批运行记录</span>
+      <span id="logsTitle">本批运行代码</span>
       <span class="logs-head-actions">
-        <button id="copyLogs" type="button" class="btn-ghost btn-xs">复制</button>
+        <button id="copyLogs" type="button" class="btn-ghost btn-xs">复制 JSON</button>
       </span>
     </summary>
     <div class="logs-drawer-body">
       <details id="history" hidden><summary>以前打开的计划（保留原页）</summary><div id="historyRows"></div></details>
-      <div id="logs" class="logs">还没有运行记录。</div>
+      <pre id="logs" class="logs json-snapshot">暂无本批数据。</pre>
     </div>
   </details>
 </main>

@@ -2,11 +2,11 @@
   "sources": {
     "doudian": {
       "name": "抖店相似品填写助手",
-      "version": "0.3.24"
+      "version": "0.3.25"
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.33"
+      "version": "1.4.34"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -41,8 +41,8 @@
       "note": "1.0.19 (doudian 0.3.16): never fall back to historical pre-batch records when publish window is present"
     },
     "doudian/manager.js": {
-      "sha256": "3e542407c3eaba823e8f6b155f53ae8d049b6acc86d9c852dbddf00ecf80c984",
-      "note": "1.0.35 (doudian 0.3.24): filter run logs & copy to current batch (本批运行记录)"
+      "sha256": "876fabb42e7321c88ec38f09ba8a14eddbb453601b543b0e261870dd65f906a3",
+      "note": "1.0.36 (doudian 0.3.25): replace process log drawer with structured current-batch JSON snapshot copy"
     },
     "doudian/floating.js": {
       "sha256": "46e13c5f4e33c7c98d7d5263685f05ee7b3435afff7040f9a1b60e18bc8469ac",
@@ -53,16 +53,16 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "d27c0b0e97b73299868ad96a11eac87a1d4b25ba463476be0db3496478f4fdfa",
-      "note": "1.0.35 (qianchuan 1.4.33): filter run logs & copy to current batch (本批运行记录)"
+      "sha256": "adbea7cb1971ed232adc5e59a4ccaed665e3a89ecd3c1a78f44853c60382cb5e",
+      "note": "1.0.36 (qianchuan 1.4.34): replace process log drawer with structured current-batch JSON snapshot copy"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "fce8c5e2716398e08d453f278810c18bce86cae8782c0164561b74a1d70ab201",
-      "note": "1.0.35 (qianchuan 1.4.33): check hasBoundDouyin, trim fixed waits for speed, 15s product modal poll, bump 1.4.33"
+      "sha256": "ed4bcb4404d4af85642c53d7e6d938f23ce9f2f6be24f5edc77497181478c978",
+      "note": "1.0.36 (qianchuan 1.4.34): bump version to 1.4.34"
     },
     "qianchuan/background.js": {
       "sha256": "8a8432d5e8ea8f712bc878e79dee3815b28964581645acf6ad79152763cd3e65",

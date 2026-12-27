@@ -1,73 +1,62 @@
 'use strict';
 const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let model={template:null,rows:[]},sources=[],busy=false,phase='',pendingFiles=0,stopRequested=false,ownsWorkspace=false,initialized=false,sessionId='',saveChain=Promise.resolve();
-const imageJobs=new Set();let activeRow=null,workerWindowId=null,shopProfiles={},snapshots=[],activeFilter='all',runLogs=[];
-const SHOP_PROFILES_KEY='dd_shop_profiles_v1',SNAPSHOTS_KEY='dd_snapshots_v1',LOGS_KEY='dd_run_logs_v1',MAX_LOGS=300;
+const imageJobs=new Set();let activeRow=null,workerWindowId=null,shopProfiles={},snapshots=[],activeFilter='all';
+const SHOP_PROFILES_KEY='dd_shop_profiles_v1',SNAPSHOTS_KEY='dd_snapshots_v1';
 function sanitizeLogText(text){
  return String(text||'').replace(/([?&](?:token|sign|cookie|auth|ticket|session)=)[^&\s]+/gi,'$1***').replace(/\s+/g,' ').trim().slice(0,300);
 }
-function fmtLogTime(ts){
- const d=new Date(ts||Date.now()),p=n=>String(n).padStart(2,'0');
- return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+function currentDdBatchRows(){
+ if(!Array.isArray(model.lastBatchIds)||!model.lastBatchIds.length)return model.rows;
+ const exportedIds=new Set(exportableRows().map(r=>r.id));
+ return model.rows.filter(r=>model.lastBatchIds.includes(r.id)||exportedIds.has(r.id));
 }
-function currentBatchDdLogs(){
- const cut=Number(model.batchStartedAt);
- if(Number.isFinite(cut)&&cut>0)return runLogs.filter(x=>x.at>=cut);
- return runLogs;
+function formatDdBatchJson(){
+ const ver=chrome.runtime?.getManifest?.().version||'1.0.36';
+ const rows=currentDdBatchRows();
+ const tpl=model.template;
+ const payload={
+  tool:'doudian',
+  version:ver,
+  moduleVersion:'0.3.25',
+  exportedAt:new Date().toISOString(),
+  batchStartedAt:model.batchStartedAt?new Date(model.batchStartedAt).toISOString():null,
+  template:tpl?{shop:tpl.shop||'',productId:tpl.productId||'',categoryId:tpl.categoryId||'',imageCount:tpl.imageCount||0,portraitCount:tpl.portraitCount||0}:null,
+  promoConfig:DDCore.promotionConfig(model.promoConfig),
+  followPages:model.followPages===true,
+  summary:{
+   total:rows.length,
+   queued:rows.filter(r=>r.status==='queued').length,
+   published:rows.filter(r=>r.status==='published').length,
+   needsAction:rows.filter(rowNeedsAction).length,
+   missingId:rows.filter(r=>['published','publish_unknown'].includes(r.status)&&!DDAuditFlow.productId(r)).length
+  },
+  rows:rows.map((r,i)=>({
+   index:i+1,
+   id:r.id,
+   title:r.title||'',
+   titleUnits:DDCore.titleUnits(String(r.title||'').trim()),
+   hasImage:Boolean(r.assetId),
+   imageInfo:r.imageInfo?{width:r.imageInfo.width,height:r.imageInfo.height,size:r.imageInfo.size}:null,
+   status:r.status,
+   selected:Boolean(r.selected),
+   productId:DDAuditFlow.productId(r)||null,
+   productIdSource:r.productIdSource||null,
+   message:sanitizeLogText(r.message||''),
+   tabClosed:Boolean(r.tabClosed),
+   audit:r.audit?{state:r.audit.state,checkedAt:r.audit.checkedAt}:null,
+   promos:r.promos?Object.fromEntries(Object.entries(r.promos).map(([k,v])=>[k,{status:v?.status,step:v?.step,message:sanitizeLogText(v?.message||'')}])):null
+  }))
+ };
+ return JSON.stringify(payload,null,2);
 }
 function renderLogs(){
- const title=$('logsTitle'),box=$('logs'),list=currentBatchDdLogs();
- if(title)title.textContent=`本批运行记录 (${list.length})`;
+ const title=$('logsTitle'),box=$('logs'),rows=currentDdBatchRows();
+ if(title)title.textContent=`本批运行代码 (${rows.length})`;
  if(!box)return;
- box.replaceChildren();
- if(!list.length){box.textContent='暂无本批运行记录。';return;}
- for(const item of list.slice(-MAX_LOGS).reverse()){
-  const line=node('div',`${fmtLogTime(item.at)} ${item.text}`,'log-line'+(item.level==='error'?' is-error':item.level==='warn'?' is-warn':''));
-  box.append(line);
- }
+ box.textContent=rows.length?formatDdBatchJson():'暂无本批数据。';
 }
-let logSaveTimer=null;
-function persistLogs(){
- clearTimeout(logSaveTimer);
- logSaveTimer=setTimeout(()=>{chrome.storage?.local?.set({[LOGS_KEY]:runLogs.slice(-MAX_LOGS)}).catch(()=>{});},200);
-}
-function addLog(text,level='info'){
- const clean=sanitizeLogText(text);if(!clean)return;
- const now=Date.now(),last=runLogs[runLogs.length-1];
- if(last&&last.text===clean&&last.level===level&&now-last.at<1500)return;
- runLogs.push({at:now,level,text:clean});
- if(runLogs.length>MAX_LOGS)runLogs=runLogs.slice(-MAX_LOGS);
- renderLogs();persistLogs();
-}
-function formatRunLogsText(){
- const ver=chrome.runtime?.getManifest?.().version||'1.0.35';
- const shop=model.template?.shop||'未绑定',srcId=model.template?.productId||'无';
- const now=new Date().toLocaleString('zh-CN',{hour12:false});
- const q=queued().length,pub=model.rows.filter(r=>r.status==='published').length,act=model.rows.filter(rowNeedsAction).length,miss=rowsMissingId().length;
- const list=currentBatchDdLogs();
- const lines=[
-  `=== Izumi Konata ${ver} · 抖店相似品 v0.3.24 本批运行记录 ===`,
-  `店铺：${shop} | 来源ID：${srcId} | 导出时间：${now}`,
-  `统计：总 ${model.rows.length} 条 · 待填 ${q} · 已发 ${pub} · 需处理 ${act} · 缺ID ${miss}`,
-  ''
- ];
- const issues=model.rows.map((r,i)=>({r,i})).filter(({r})=>rowNeedsAction(r));
- if(issues.length){
-  lines.push('--- 本批需处理明细 ---');
-  for(const {r,i} of issues){
-   const pid=DDAuditFlow.productId(r)||'无';
-   lines.push(`#${i+1} [${labels[r.status]||r.status}] ID:${pid} | ${sanitizeLogText(r.message||'无说明')}`);
-  }
-  lines.push('');
- }
- lines.push(`--- 本批时间线（共 ${list.length} 条，按时间正序） ---`);
- if(!list.length)lines.push('（暂无本批记录）');
- else for(const item of list){
-  const tag=item.level==='error'?'[ERR] ':item.level==='warn'?'[WARN] ':'';
-  lines.push(`${fmtLogTime(item.at)} ${tag}${item.text}`);
- }
- return lines.join('\n');
-}
+function addLog(){}
 function notifyUser(title,body){
  try{
   chrome.notifications?.create('dd-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),{
@@ -308,6 +297,7 @@ function update(){
  $('toQianchuan').className=promoteQc?'primary':'btn-secondary';
  renderFilters();
  renderPreflight();
+ renderLogs();
 }
 async function imageUrl(id){if(!id)return '';if(!urls.has(id)){const file=await DDStore.image(id);if(!file)return '';urls.set(id,URL.createObjectURL(file));}return urls.get(id);}
 function shortRowMsg(row){
@@ -849,15 +839,9 @@ $('snapshotDialog').addEventListener('click',e=>{if(e.target===$('snapshotDialog
 $('pasteCloseFooter').onclick=()=>$('pasteDialog').close();
 if($('copyLogs'))$('copyLogs').onclick=async e=>{
  e.preventDefault();e.stopPropagation();
- const text=formatRunLogsText(),btn=$('copyLogs');
- try{await navigator.clipboard.writeText(text);btn.textContent='已复制 ✓';setTimeout(()=>{btn.textContent='复制';},1500);$('message').textContent='已复制运行记录（已脱敏），可直接粘贴发给助手。';$('message').className='';}
- catch{prompt('运行记录（已脱敏，请 Ctrl+C 复制）：',text);}
-};
-if($('clearLogs'))$('clearLogs').onclick=e=>{
- e.preventDefault();e.stopPropagation();
- if(!runLogs.length)return;
- runLogs=[];renderLogs();chrome.storage?.local?.remove(LOGS_KEY).catch(()=>{});
- $('message').textContent='已清空运行记录。';$('message').className='';
+ const text=formatDdBatchJson(),btn=$('copyLogs');
+ try{await navigator.clipboard.writeText(text);btn.textContent='已复制 ✓';setTimeout(()=>{btn.textContent='复制 JSON';},1500);$('message').textContent='已复制本批运行代码（JSON 快照，已脱敏），可直接粘贴发给助手。';$('message').className='';}
+ catch{prompt('本批运行代码（JSON 快照，请 Ctrl+C 复制）：',text);}
 };
 $('refillBatch').onclick=run(()=>{closeMenus();return prepareAgain(batchRows().map(r=>r.id));});
 $('fillIds').onclick=run(()=>{closeMenus();return fillMissingIds();});
@@ -881,6 +865,6 @@ function panelResumeRow(tabId){if(locked()||!Number.isInteger(tabId))return;cons
 function panelState(tabId){const row=phase==='confirming'?activeRow:model.rows.find(r=>['opening','filling','publishing'].includes(r.status));return {connected:true,busy,resumeLabel:panelResumeRow(tabId)&&canReopenPage(panelResumeRow(tabId))?'重新打开当前条':'继续填充',canResume:!!panelResumeRow(tabId),stopping:busy&&stopRequested,canStart:!$('start').disabled,summary:$('runSummary').textContent,current:row?`第${model.rows.indexOf(row)+1}条：${row.title}`:'',message:phase==='confirming'?$('message').textContent:row?.message||$('message').textContent,shop:model.template?.shop||''};}
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{if(msg?.type!=='dd-manager'||sender.id!==chrome.runtime.id||sender.tab||!ownsWorkspace||!initialized)return;if(!['status','start','stop','resume'].includes(msg.action))return;if(msg.action==='stop')requestStop();if(msg.action==='start'&&!$('start').disabled)run(start)();if(msg.action==='resume'){const row=panelResumeRow(msg.tabId);if(row)run(()=>resumeCurrent(row))();}reply(panelState(msg.tabId));});
 window.addEventListener('beforeunload',e=>{if(busy||pendingFiles){e.preventDefault();e.returnValue='';}});
-async function init(){const session=await chrome.storage.session.get('sessionId');sessionId=session.sessionId||crypto.randomUUID();if(!session.sessionId)await chrome.storage.session.set({sessionId});try{const meta=await chrome.storage.local.get([SHOP_PROFILES_KEY,SNAPSHOTS_KEY,LOGS_KEY]);if(meta?.[SHOP_PROFILES_KEY]&&typeof meta[SHOP_PROFILES_KEY]==='object')shopProfiles=meta[SHOP_PROFILES_KEY];if(Array.isArray(meta?.[SNAPSHOTS_KEY]))snapshots=meta[SNAPSHOTS_KEY].slice(0,5);if(Array.isArray(meta?.[LOGS_KEY]))runLogs=meta[LOGS_KEY].slice(-MAX_LOGS);}catch{}updateSnapshotMenuLabel();renderLogs();const saved=await DDStore.get();if(saved){model=saved;for(const r of model.rows){if(r.status==='queued'){delete r.template;delete r.sourceProductId;}if(r.status==='publishing'){r.status='publish_unknown';r.selected=false;r.message='上次在发布时中断，结果待确认，请先到商品管理核对；不会自动重试';}else if(['opening','filling'].includes(r.status)){r.status='interrupted';r.message='上次工作台关闭或浏览器中断，请检查原页；不会自动重做';}}}for(const row of model.rows)for(const item of Object.values(row.promos||{}))if(item.status==='submitting'){item.status='unknown';item.message='上次提交时中断，结果待确认';}else if(['opening','filling'].includes(item.status)){item.status='error';item.message='上次优惠填写中断，尚未确认提交';}showPromotionSettings();model.promoConfig=DDCore.promotionConfig(model.promoConfig);if(model.template?.shop&&!shopProfiles[model.template.shop])await saveShopProfile(model.template.shop,model.promoConfig);for(const row of model.rows)if(['published','publish_unknown'].includes(row.status)&&!promoStarted(row)&&(!row.promoConfig||row.promoConfig.enabled!==model.promoConfig.enabled))row.promoConfig=structuredClone(model.promoConfig);render();await persist();await pruneUnusedImages();await discover();}
+async function init(){const session=await chrome.storage.session.get('sessionId');sessionId=session.sessionId||crypto.randomUUID();if(!session.sessionId)await chrome.storage.session.set({sessionId});try{const meta=await chrome.storage.local.get([SHOP_PROFILES_KEY,SNAPSHOTS_KEY]);if(meta?.[SHOP_PROFILES_KEY]&&typeof meta[SHOP_PROFILES_KEY]==='object')shopProfiles=meta[SHOP_PROFILES_KEY];if(Array.isArray(meta?.[SNAPSHOTS_KEY]))snapshots=meta[SNAPSHOTS_KEY].slice(0,5);}catch{}updateSnapshotMenuLabel();renderLogs();const saved=await DDStore.get();if(saved){model=saved;for(const r of model.rows){if(r.status==='queued'){delete r.template;delete r.sourceProductId;}if(r.status==='publishing'){r.status='publish_unknown';r.selected=false;r.message='上次在发布时中断，结果待确认，请先到商品管理核对；不会自动重试';}else if(['opening','filling'].includes(r.status)){r.status='interrupted';r.message='上次工作台关闭或浏览器中断，请检查原页；不会自动重做';}}}for(const row of model.rows)for(const item of Object.values(row.promos||{}))if(item.status==='submitting'){item.status='unknown';item.message='上次提交时中断，结果待确认';}else if(['opening','filling'].includes(item.status)){item.status='error';item.message='上次优惠填写中断，尚未确认提交';}showPromotionSettings();model.promoConfig=DDCore.promotionConfig(model.promoConfig);if(model.template?.shop&&!shopProfiles[model.template.shop])await saveShopProfile(model.template.shop,model.promoConfig);for(const row of model.rows)if(['published','publish_unknown'].includes(row.status)&&!promoStarted(row)&&(!row.promoConfig||row.promoConfig.enabled!==model.promoConfig.enabled))row.promoConfig=structuredClone(model.promoConfig);render();await persist();await pruneUnusedImages();await discover();}
 update();
 navigator.locks.request('doudian-similar-workspace',{ifAvailable:true},async lock=>{if(!lock){message('另一个工作台已打开，请回到原工作台操作。',true);return;}ownsWorkspace=true;try{await init();$('followPages').checked=model.followPages===true;initialized=true;}catch(e){message('初始化失败：'+e.message,true);}await new Promise(()=>{});}).catch(e=>message(e.message,true));
