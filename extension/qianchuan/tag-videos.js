@@ -106,7 +106,7 @@
    const names=leaves(box,e=>/^[^\n<>]{1,260}\.(?:mp4|mov|m4v|webm|avi|mkv)$/i.test(text(e)),inList).map(text);
    if(names.length)return JSON.stringify([...new Set(names)]);
    const images=nodes(box,'img',inList).filter(e=>e.getBoundingClientRect().width>=60&&e.getBoundingClientRect().height>=60).map(e=>e.currentSrc||e.getAttribute('src')).filter(Boolean);
-   return images.length?JSON.stringify(images):null;
+   return images.length?JSON.stringify([images.length,...images.slice(0,12)]):null;
  }
  async function runInternal(row,api){
    const {doc,visible,click,poll,setInput,guard,store,read,planCount,say}=api;
@@ -174,7 +174,7 @@
      const expected=Math.min(page*90,total);let now,attempts=0,lastClick=0,listChanged=!previousContent;
      say(`标签：${tag}\n第${page}/${pages}页 · 正在等待本页素材加载，再核对并全选…`);
      try{
-       const deadline=Date.now()+20000;
+       const deadline=Date.now()+35000;
        while(!now){
          let signature='',ticks=0;
          const decision=await poll(()=>{
@@ -191,7 +191,7 @@
            return ticks>=2&&(complete||select)?{complete,current}:null;
          },`第${page}页素材或全选状态仍未就绪`,Math.max(1,deadline-Date.now()));
          if(decision.complete){now=decision.current;break;}
-         if(attempts>=3||Date.now()>=deadline)throw Error('本页全选点击后仍未生效');
+         if(attempts>=3||(attempts>0&&Date.now()>=deadline))throw Error(attempts===0?'等待本页素材稳定超时，尚未点击本页全选':'本页全选点击后仍未生效');
          const b=getBox(),all=pageAll(b,visible);
          if(!all||all.checked())continue;
          if(currentPage(b,visible)!==page||count(b,'total',visible)?.count!==total||compact(controlText(filter('标签')))!==tagText)throw Error('点击全选前页面已变化');

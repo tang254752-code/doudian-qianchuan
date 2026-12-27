@@ -196,7 +196,7 @@ function formatQcBatchJson(s=state){
  const payload={
   tool:'qianchuan',
   version:ver,
-  moduleVersion:'1.4.35',
+  moduleVersion:'1.4.36',
   exportedAt:new Date().toISOString(),
   accountId:accountIdFromUrl(entryUrl)||null,
   entryUrl:entryUrl||null,
@@ -238,7 +238,7 @@ function renderQcBatchSnapshot(s){
  if($('logsTitle'))$('logsTitle').textContent=`本批运行代码 (${rows.length})`;
  if($('logs'))$('logs').textContent=rows.length?json:'暂无本批数据。';
 }
-function paint(s,replace=true,selection=null){state=s;$('followPages').checked=s.followPages===true;if(replace){deletedRows=null;$('rows').replaceChildren();s.rows.forEach((r,i)=>addRow(r,selection?selection.includes(i):s.running&&Array.isArray(s.batchIds)?s.batchIds.includes(r.id):r.status==='queued'));if(!s.rows.length)addRow();setShared(s.shared|| (s.rows.length?QCCore.inferShared(s.rows):{}));$('entryUrl').value=canonical(s.entryUrl);$('dailyCap').value=s.dailyCap||'';dirty=false;accounts();}refresh();renderQcBatchSnapshot(s);$('history').hidden=!(s.historyRows||[]).length;$('historyRows').replaceChildren();for(const r of (s.historyRows||[]).slice(-50).reverse()){const e=document.createElement('div'),b=document.createElement('button');e.textContent=r.planName+' · '+(QCCore.statusLabels[r.status]||r.status);b.textContent='打开原页';b.onclick=run(()=>send('FOCUS',{id:r.id}));e.append(b);$('historyRows').append(e);}}
+function paint(s,replace=true,selection=null){state=s;$('followPages').checked=s.followPages===true;if(replace){deletedRows=null;$('rows').replaceChildren();s.rows.forEach((r,i)=>{const shouldCheck=r.status==='queued'&&(selection?selection.includes(i):s.running&&Array.isArray(s.batchIds)?s.batchIds.includes(r.id):true);addRow(r,shouldCheck);});if(!s.rows.length)addRow();setShared(s.shared|| (s.rows.length?QCCore.inferShared(s.rows):{}));$('entryUrl').value=canonical(s.entryUrl);$('dailyCap').value=s.dailyCap||'';dirty=false;accounts();}else{const doneIds=new Set((s.rows||[]).filter(r=>r&&r.status!=='queued').map(r=>r.id));for(const tr of trs())if(doneIds.has(tr.dataset.rowId)){const c=tr.querySelector('[data-select]');if(c)c.checked=false;}}refresh();renderQcBatchSnapshot(s);$('history').hidden=!(s.historyRows||[]).length;$('historyRows').replaceChildren();for(const r of (s.historyRows||[]).slice(-50).reverse()){const e=document.createElement('div'),b=document.createElement('button');e.textContent=r.planName+' · '+(QCCore.statusLabels[r.status]||r.status);b.textContent='打开原页';b.onclick=run(()=>send('FOCUS',{id:r.id}));e.append(b);$('historyRows').append(e);}}
 function payload(list,newBatch=false){return {rows:list.rows,shared:shared(),selectedIndices:list.indices,dailyCap:$('dailyCap').value,entryUrl:$('entryUrl').value,followPages:$('followPages').checked,newBatch};}
 async function save(start,newBatch=false){if(locked())throw Error('当前批次正在处理');const list=refresh();if(list.issues.length){focusIssue(list.issues[0]);throw Error(list.issues[0].message);}if(needsNewBatch(list)&&!newBatch)throw Error('清单关联旧计划，请打开原页继续，或点“作为新批次填写”');await persistAccountProfile();if(start)await recordQcSnapshot('开始填写前');pending=true;clearTimeout(draftTimer);msg(start?'正在保存并打开千川页面…':'正在保存…');refresh();try{const batch=await send(start?'SAVE_START':'SAVE',payload(list,newBatch));paint(batch,true,list.indices);if(start&&!batch.rows.find(r=>r.id===batch.activeId)?.tabId)throw Error('尚未打开千川页面，请检查运行记录');await chrome.storage.local.remove(draftKey);msg(start?'已打开第一条计划，页面加载后开始填写。':'公共参数和商品清单已保存。');}finally{pending=false;refresh();}}
 function download(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
@@ -335,7 +335,12 @@ if($('copyLogs'))$('copyLogs').onclick=async e=>{
 };
 chrome.storage.onChanged.addListener((changes,area)=>{
  if(area!=='local')return;
- if(changes.state)paint(changes.state.newValue,!dirty||changes.state.newValue.running||Boolean(changes.state.newValue.activeId),selectedIndices());
+ if(changes.state){
+  const nextState=changes.state.newValue;
+  const doneIds=new Set((nextState?.rows||[]).filter(r=>r&&r.status!=='queued').map(r=>r.id));
+  const kept=trs().map((tr,i)=>({i,id:tr.dataset.rowId,checked:tr.querySelector('[data-select]')?.checked})).filter(x=>x.checked&&!doneIds.has(x.id)).map(x=>x.i);
+  paint(nextState,!dirty||nextState.running||Boolean(nextState.activeId),kept);
+ }
  if(uiReady&&changes.suite_qc_import?.newValue)consumeSuiteImport(changes.suite_qc_import.newValue).catch(e=>msg(e.message,true));
 });
 window.addEventListener('focus',()=>{if(!uiReady||locked())return;chrome.storage.local.get('suite_qc_import').then(r=>{if(r.suite_qc_import)return consumeSuiteImport(r.suite_qc_import);}).catch(()=>{});});
@@ -353,7 +358,7 @@ const titleEditor=QCTitleEditor.mount($('sharedTitles'),{onChange:changed});
  if(!s.running&&!s.activeId){
   const d=(await chrome.storage.local.get(draftKey))[draftKey]||(await chrome.storage.local.get(legacyDraftKey))[legacyDraftKey];
   if(d&&d.base===signature(s)&&Array.isArray(d.rows)){
-   $('rows').replaceChildren();d.rows.forEach((r,i)=>addRow({...s.rows.find(o=>o.id===r.id),...r},d.selected?.includes(i)));
+   $('rows').replaceChildren();d.rows.forEach((r,i)=>{const merged={...s.rows.find(o=>o.id===r.id),...r};addRow(merged,(merged.status==='queued'||!merged.status)&&d.selected?.includes(i));});
    setShared(d.shared||QCCore.inferShared(d.rows));$('entryUrl').value=canonical(d.entryUrl);$('dailyCap').value=d.dailyCap||'';
    if(typeof d.planPrefix==='string'&&!$('planPrefix').value)$('planPrefix').value=refreshPrefixDate(d.planPrefix);
    dirty=true;accounts();refresh();msg('已恢复未保存的清单。旧版不同的公共字段会留空，请填一次后再开始；原数据仍保留。');
