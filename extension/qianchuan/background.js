@@ -44,6 +44,7 @@ async function advance(s){
 async function handle(m,sender){
   let s=await getState();
   if(m.type==='GET') {if(!sender.url?.startsWith(chrome.runtime.getURL(''))&&!sender.url?.startsWith('https://qianchuan.jinritemai.com/'))throw Error('来源无效');return s;}
+  if(m.type==='SLEEP'){content(sender);const ms=Math.max(0,Math.min(5000,Number(m.ms)||0));await new Promise(r=>setTimeout(r,ms));return {ok:true};}
   if(m.type==='MANAGER'){content(sender);await SuiteOpen('qianchuan');return {};}
   if(m.type==='DISCOVER_ENTRIES'){
     manager(sender);const tabs=await chrome.tabs.query({url:'https://qianchuan.jinritemai.com/create-ad/overall-product*'});const accounts=new Map();

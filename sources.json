@@ -6,7 +6,7 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.38"
+      "version": "1.4.39"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -53,24 +53,24 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "9bba2d1df7b0878986d8e50479fd5b1ea9b4e2a74da36b063ee192eee90752c3",
-      "note": "1.0.41 (qianchuan 1.4.38): lazy-render JSON snapshot only when drawer is open"
+      "sha256": "00d871b6bb9b041621d6d535a8ff8cd96587023194324069c32d2df808d58956",
+      "note": "1.0.42 (qianchuan 1.4.39): bump moduleVersion to 1.4.39"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "36c163e24a5176c56aef7b046b99ec74c8f91d2f11ce047b26d935a8a2408333",
-      "note": "1.0.41 (qianchuan 1.4.38): bump version to 1.4.38"
+      "sha256": "82533c9ca1922ff239b1f5306f60a14852a5c8ccef295dbd6ea21f02158cd764",
+      "note": "1.0.42 (qianchuan 1.4.39): route hidden wait() via SW SLEEP; tune safe fast waits (poll 100/180ms, setInput 180ms, click 120ms, cost 450ms, settle 600ms)"
     },
     "qianchuan/background.js": {
-      "sha256": "8a8432d5e8ea8f712bc878e79dee3815b28964581645acf6ad79152763cd3e65",
-      "note": "1.0.35 (qianchuan 1.4.33): record batchStartedAt on START for current-batch logs"
+      "sha256": "ebfe524a6ad80a64eb279267a42d400d697dd567d8891cecb069deedf8ca7a30",
+      "note": "1.0.42 (qianchuan 1.4.39): add SW SLEEP handler to avoid Chrome background-tab 1000ms timer throttling"
     },
     "qianchuan/product-picker.js": {
-      "sha256": "959db96659c277aae3e63cac08563ca369d9803744188f3d27d71b90e99cacd7",
-      "note": "1.0.37 (qianchuan 1.4.35): ignore hidden pre-mounted sibling drawer headers via hasVisibleHeading; climb 18 levels"
+      "sha256": "4b6d66cf71b08c1d8e8436b79d4e7fae56fea41dcec37a9580626573dc18c485",
+      "note": "1.0.42 (qianchuan 1.4.39): direct anchor on 请输入商品名称/ID搜索 input, ROI input check instead of raw text, pickerTrace diagnostic"
     },
     "qianchuan/title-fill.js": {
       "sha256": "c2518c8ebf0d1a9d323ed0e8dc2af065d6aa8230888771a65cdd08e69a418344",
