@@ -1,3 +1,10 @@
+Izumi Konata 1.0.43（千川 1.4.40 · 修复抽屉主体与底部「下一步」分离渲染导致漏识别）
+
+1. 根据 `pickerTrace`（`directSearchCount: 1`、`visibleNextCount: 1`、`visibleMainRoiInput: true`、`douyinHeadingVisible: false`）彻底定位根因：千川商品抽屉的主体（含搜索框与表格）与底部操作栏（「下一步/取消」）有时被渲染在分离的容器/Portal 中，仅在包含主表单 ROI 输入框的更外层才汇合，旧逻辑因此直接放弃返回 `null`。
+2. `product-picker.js` 的 `panel()` 在检测到该分离场景时，自动定位并返回干净的抽屉表格主体（不含主表单 ROI 输入框、含 `共 X 条记录 / 只看可投商品 / 商品信息`）；`content.js` 的 `selectProduct()` 同步支持在抽屉外（同文档）查找唯一的「下一步 / 确定」按钮。
+
+------ 以下为 1.0.42 说明 ------
+
 Izumi Konata 1.0.42（千川 1.4.39 · 商品弹窗精准直连 + 绕过后台降频全面提速）
 
 1. 加固商品选择抽屉识别（`qianchuan/product-picker.js`）：

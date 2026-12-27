@@ -16,6 +16,9 @@
    const t=[e?.getAttribute('placeholder'),e?.getAttribute('aria-label')].filter(Boolean).join('|');
    return /商品名称\s*\/\s*(?:商品)?ID|请输入商品名称\/ID|商品ID搜索/i.test(t);
  }
+ function hasMainRoiOrBudgetInput(scope,visible){
+   return textInputs(scope,visible).some(i=>/综合营销ROI|投放日预算/i.test(i.getAttribute('aria-label')||i.getAttribute('placeholder')||''));
+ }
  function panel(doc,visible){
    const hasFooterBtn=e=>Boolean(confirm(e,visible,true)||nextButton(e,visible,true));
    const isDirectAnchorPicker=e=>{
@@ -32,21 +35,35 @@
    const directInputs=textInputs(doc,visible).filter(isProductSearchInput);
    if(directInputs.length===1){
      const directInput=directInputs[0];
+     let portalSplit=false;
      for(let p=directInput.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<22;p=p.parentElement,n++){
        if(isDirectAnchorPicker(p)){
-         // Reject only if the ancestor accidentally swallowed the whole main ROI form input.
-         const hasMainRoiInput=textInputs(p,visible).some(i=>/综合营销ROI|投放日预算/i.test(i.getAttribute('aria-label')||i.getAttribute('placeholder')||''));
-         if(!hasMainRoiInput)return p;
+         if(!hasMainRoiOrBudgetInput(p,visible))return p;
+         portalSplit=true;
          break;
        }
+     }
+     // If the footer (下一步/确定) is rendered in a sibling portal outside the drawer body,
+     // OR if the drawer is rendered inline with the main ROI form, return the drawer body itself.
+     if((portalSplit||hasFooterBtn(doc))&&!hasVisibleHeading(doc,['为商品添加抖音号','添加自选素材'],visible)){
+       let bestBody=null;
+       for(let p=directInput.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<22;p=p.parentElement,n++){
+         if(!visible(p)||hasMainRoiOrBudgetInput(p,visible))break;
+         const txt=p.textContent||'';
+         const r=p.getBoundingClientRect();
+         if(r.width>=240&&r.height>=150&&(/只看可投商品|共\s*\d+\s*条记录|已选\s*\d+\s*\/\s*\d+|商品信息/.test(txt))){
+           bestBody=p;
+           if(/共\s*\d+\s*条记录|已选\s*\d+\s*\/\s*\d+/.test(txt))break;
+         }
+       }
+       if(bestBody)return bestBody;
      }
    }
    const isPicker=e=>{
      if(!visible(e)||!textInputs(e,visible).length||!hasFooterBtn(e))return false;
      const txt=e.textContent||'';
      if(!/商品|货品/.test(txt))return false;
-     const hasMainRoiInput=textInputs(e,visible).some(i=>/综合营销ROI|投放日预算/i.test(i.getAttribute('aria-label')||i.getAttribute('placeholder')||''));
-     if(hasMainRoiInput)return false;
+     if(hasMainRoiOrBudgetInput(e,visible))return false;
      if(hasVisibleHeading(e,['为商品添加抖音号','添加自选素材'],visible))return false;
      const r=e.getBoundingClientRect();
      return r.width>=240&&r.height>=100;
