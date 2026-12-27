@@ -69,14 +69,30 @@
   }finally{root.__ddFilling=false;}
  }
  function visible(e){return e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';}
+ function buttonBusy(btn){if(!btn)return true;if(btn.disabled||btn.getAttribute('aria-disabled')==='true'||btn.getAttribute('aria-busy')==='true')return true;if(/loading|spin/i.test(String(btn.className||'')))return true;return Boolean(btn.querySelector('[class*="loading"],[class*="spin"],.auxo-btn-loading-icon'));}
+ function blockingAlerts(){return [...document.querySelectorAll('[role="alert"],.auxo-message-error,.auxo-message-warning,.byted-message-error,.byted-message-warning,.auxo-form-item-explain-error,[class*="explain-error"]')].filter(visible).map(e=>String(e.innerText||'').trim()).filter(Boolean);}
+ function pageSignature(){
+  const btns=[...document.querySelectorAll('button')].filter(b=>b.innerText.trim()==='发布商品'&&visible(b));
+  const btn=btns.length===1?btns[0]:null;
+  let forms=[],images={main:[],portrait:[]};try{forms=formValues();}catch{}try{images=snapshot();}catch{}
+  return JSON.stringify({
+   url:location.href,
+   title:document.querySelector('#pg-title-input')?.value||'',
+   images,
+   forms,
+   dialogs:[...document.querySelectorAll('[role="dialog"],.auxo-modal,.byted-modal')].filter(visible).length,
+   alerts:blockingAlerts().slice(0,10),
+   btn:btn?{text:btn.innerText.trim(),busy:buttonBusy(btn),cls:String(btn.className||'')}:null
+  });
+ }
  function successNodes(){return [...document.querySelectorAll('body *')].filter(e=>e.children.length===0&&(/^(商品)?发布成功[！!。]?$/.test(e.textContent.trim())||/^商品提交成功(?:[，,。！!]|$)/.test(e.textContent.trim()))&&visible(e));}
  function checkProof(title){
   if(categoryBusy())throw Error('商品类目正在校验，尚未发布；请待校验结束后继续当前条');
   const proof=root.__ddFillProof;if(!proof||proof.title!==title)throw Error('没有本次填写凭据，不能自动发布');
   const current=inspect();if(current.url!==proof.entry.url||current.shop!==proof.entry.shop||current.title!==proof.title||JSON.stringify(snapshot())!==JSON.stringify(proof.images))throw Error('填写后页面内容已变化，未自动发布');checkFields(proof.other,formValues());
   const buttons=[...document.querySelectorAll('button')].filter(b=>b.innerText.trim()==='发布商品'&&visible(b));
-  if(buttons.length!==1||buttons[0].disabled||buttons[0].getAttribute('aria-disabled')==='true')throw Error('发布按钮不可用，请检查原页');
-  if([...document.querySelectorAll('[role="dialog"]')].some(visible))throw Error('页面有待处理弹窗，未自动发布');
+  if(buttons.length!==1||buttonBusy(buttons[0]))throw Error('发布按钮不可用，请检查原页');
+  if([...document.querySelectorAll('[role="dialog"],.auxo-modal,.byted-modal')].some(visible))throw Error('页面有待处理弹窗，未自动发布');
   return {proof,button:buttons[0]};
  }
  async function preparePublish(data){if(root.__ddPublish)throw Error('本页已经提交过发布');await stableFields();const {proof}=checkProof(data.title);return{token:proof.token};}
@@ -86,15 +102,37 @@
   read(location.href);for(const a of document.querySelectorAll('a[href]'))if(/^(?:编辑商品|查看商品|继续编辑|去编辑)$/.test(a.textContent.trim())&&visible(a)&&!state.baselineLinks.has(a.href))read(a.href);
   const ids=[...new Set(found)];if(ids.length===1)return ids[0];
  }
- function publishState(data){const state=root.__ddPublish;if(!state||state.token!==data.token)return{state:'unknown'};state.observe();return{state:state.result,productId:publishedId(state),message:state.result==='published'?'页面已确认发布成功':'等待发布结果'};}
+ function publishState(data){
+  const state=root.__ddPublish;if(!state||state.token!==data.token)return{state:'unknown'};
+  state.observe();
+  if(state.result!=='published'&&data?.allowRetry===true&&state.clickCount<(state.maxRetries||3)+1&&Date.now()-state.lastClickAt>=(state.retryIntervalMs||2500)){
+   if(location.href===state.startUrl&&!categoryBusy()&&!blockingAlerts().length){
+    const curSig=pageSignature();
+    if(curSig===state.lastSig){
+     try{
+      const ready=checkProof(root.__ddFillProof?.title);
+      if(ready.proof.token===data.token){
+       state.clickCount++;state.lastClickAt=Date.now();
+       ready.button.click();state.observe();
+       state.lastSig=pageSignature();
+      }
+     }catch{}
+    }else{
+     state.lastSig=curSig;
+    }
+   }
+  }
+  const retryCount=Math.max(0,(state.clickCount||1)-1);
+  return{state:state.result,productId:publishedId(state),retryCount,message:state.result==='published'?'页面已确认发布成功':retryCount>0?`页面无变化，已自动补点发布 (${retryCount}/${state.maxRetries||3})…`:'等待发布结果'};
+ }
  function submit(data){
   if(root.__ddPublish)return{state:'unknown'};
   let ready;try{ready=checkProof(root.__ddFillProof?.title);if(ready.proof.token!==data.token)throw Error('发布凭据不匹配');}catch(e){return{state:'not-submitted',message:e.message};}
-  const baseline=new Set(successNodes()),state={token:data.token,sourceProductId:ready.proof.entry.productId,baselineLinks:new Set([...document.querySelectorAll('a[href]')].map(a=>a.href)),result:'pending',observe:()=>{if(successNodes().some(e=>!baseline.has(e))){state.result='published';observer.disconnect();}}};
+  const baseline=new Set(successNodes()),state={token:data.token,sourceProductId:ready.proof.entry.productId,baselineLinks:new Set([...document.querySelectorAll('a[href]')].map(a=>a.href)),startUrl:location.href,clickCount:1,maxRetries:3,retryIntervalMs:2500,lastClickAt:Date.now(),lastSig:'',result:'pending',observe:()=>{if(successNodes().some(e=>!baseline.has(e))){state.result='published';observer.disconnect();}}};
   let scheduled=false;const observer=new MutationObserver(()=>{if(scheduled)return;scheduled=true;setTimeout(()=>{scheduled=false;if(state.result!=='published')state.observe();},300);});root.__ddPublish=state;
   observer.observe(document.body,{childList:true,subtree:true,characterData:true});
   // Mark the document before the click: reinjection or a second call cannot click twice.
-  ready.button.click();state.observe();setTimeout(()=>observer.disconnect(),60000);
+  ready.button.click();state.observe();state.lastSig=pageSignature();setTimeout(()=>observer.disconnect(),60000);
   return publishState(data);
  }
  function recoveryState(data){const entry=DDCore.copyEntry(location.href),shop=one('[class*="index_headerShopName__"] [class*="index_userName__"]').textContent.trim();if(entry.productId!==data.productId||entry.categoryId!==data.categoryId||shop!==data.shop)throw Error('原页来源商品或店铺已变化');if(root.__ddPublish||successNodes().length)return{state:'unknown'};const title=document.querySelector('#pg-title-input');if(!title)throw Error('原页不是可填写的商品页面');const buttons=[...document.querySelectorAll('button')].filter(b=>b.innerText.trim()==='发布商品'&&visible(b));if(buttons.length!==1)throw Error('原页尚未加载完成，请稍后继续当前条');if([...document.querySelectorAll('[role="dialog"]')].some(visible))throw Error('原页有弹窗，请先处理后继续');return{state:'editable'};}

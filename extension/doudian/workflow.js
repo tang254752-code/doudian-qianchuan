@@ -3,21 +3,29 @@
  async function publish(row,io){
   if(row.status!=='ready')throw Error('当前状态不允许自动发布');
   if(io.stopped())return;
+  const settleMs=io.settleMs??2000;
+  if(settleMs>0){
+   row.message='填写完成，等待页面稳定 2 秒后发布…';await io.save();
+   const end=Date.now()+settleMs;
+   while(Date.now()<end){if(io.stopped())return;await io.sleep(Math.min(200,end-Date.now()));}
+  }
+  if(io.stopped())return;
   const proof=await io.call('preparePublish',{title:row.title});
   if(io.stopped())return;
   row.status='publishing';row.publishToken=proof.token;row.publishStartedAt=Date.now();row.message='正在提交发布；请勿重复操作';
   const unsubmitted=()=>{row.status='ready';delete row.publishStartedAt;delete row.publishToken;};
   try{await io.save();}catch(e){unsubmitted();row.message='保存任务记录失败，尚未发布';throw e;}
   if(io.stopped()){unsubmitted();row.message='本批已停止，尚未发布';await io.save();return;}
-  let result;
+  let result,lastRetry=0;
   try{result=await io.call('submit',{token:proof.token});}
   catch{result={state:'unknown'};}
   if(result?.state==='not-submitted'){unsubmitted();row.message=result.message;await io.save();throw Error(result.message);}
   for(let i=0;i<(io.attempts??90)&&result?.state!=='published';i++){
    await io.sleep(500);
-   try{result=await io.call('publishState',{token:proof.token});}catch{result={state:'unknown'};}
+   try{result=await io.call('publishState',{token:proof.token,allowRetry:!io.stopped()});}catch{result={state:'unknown'};}
+   if(result?.state!=='published'&&(result?.retryCount||0)>lastRetry){lastRetry=result.retryCount;row.message=result.message||`页面无变化，已自动补点发布 (${lastRetry}/3)…`;try{await io.save();}catch{}}
   }
-  if(result?.state==='published'&&!result.productId&&!row.publishedProductId){for(let i=0;i<2&&!io.stopped();i++){await io.sleep(400);try{const again=await io.call('publishState',{token:proof.token});if(again?.productId){result=again;break;}}catch{}}}
+  if(result?.state==='published'&&!result.productId&&!row.publishedProductId){for(let i=0;i<2&&!io.stopped();i++){await io.sleep(400);try{const again=await io.call('publishState',{token:proof.token,allowRetry:false});if(again?.productId){result=again;break;}}catch{}}}
   if(result?.state==='published'){
    if(!row.publishedProductId&&typeof result.productId==='string'&&/^\d{5,40}$/.test(result.productId)&&result.productId!==row.sourceProductId){row.publishedProductId=result.productId;row.productIdSource='publish-result';}
    row.status='published';row.selected=false;row.message=result.message||'页面已确认发布成功';row.publishedAt=Date.now();await io.save();return;

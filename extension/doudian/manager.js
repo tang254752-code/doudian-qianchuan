@@ -332,7 +332,8 @@ async function resumeCurrent(row){
   const samePage=async()=>{if(row.sessionId!==sessionId)throw Error('浏览器会话已改变，无法确认原标签页；可用“再做一条”新建任务');const tab=await waitQuery(chrome.tabs.get(row.tabId),10000);if(DDCore.copyEntry(tab.pendingUrl||tab.url).url!==row.pageUrl)throw Error('原标签页已跳转，无法继续填写；可用“再做一条”新建任务');};
   const confirm=async()=>{await auditRows([row],true);if(row.status==='published')message('已核对这条提交记录，不重复发布。剩余任务可点击开始继续。');else message('提交结果仍待确认。可查询审核；如确实要另外新建一条，请用“再做一条”。',true);};
   await DDRecovery.resume(row,{resumeInPlace:true,stopped:()=>stopRequested,save:async()=>{await persist();render();},confirm,inspect:async()=>{await samePage();return await waitQuery(execute(row.tabId,'recoveryState',{productId:template.productId,categoryId:template.categoryId,shop:template.shop}),12000);},reload:async()=>{await samePage();await waitQuery(chrome.tabs.reload(row.tabId),15000);await readyTab(row.tabId);},fill:async()=>{const file=await DDStore.image(row.assetId);if(!file)throw Error('本地图片不存在，请使用重新填写后选择图片');return waitFill(execute(row.tabId,'fill',{productId:template.productId,categoryId:template.categoryId,shop:template.shop,title:row.title,base64:await base64(file),type:file.type,filename:row.filename,keepSourceMain:row.keepSourceMain===true,resumeCurrent:true}),row);},publish:async()=>{await DDWorkflow.publish(row,{stopped:()=>stopRequested,save:async()=>{await persist();render();},call:(m,a)=>execute(row.tabId,m,a),sleep});}});
-  if(row.status==='published'&&!stopRequested){const members=batchRows();if(members.length&&members.every(r=>r.status==='published'))await monitorAuditAndPromote(members);else if(members.some(r=>r.status==='queued'&&r.selected)){continueIds=members.map(r=>r.id);message('当前条已发布，继续本批下一条。');}else message('当前条已发布，请处理本批其他未完成任务。');}
+  if(row.status==='published'){await closePublishedTab(row,template.tabId);await persist();render();}
+  if(row.status==='published'&&!stopRequested){const members=batchRows();if(members.length&&members.every(r=>r.status==='published'))await monitorAuditAndPromote(members);else if(members.some(r=>r.status==='queued'&&r.selected)){continueIds=members.map(r=>r.id);message('当前条已发布并关闭标签页，继续本批下一条。');}else message('当前条已发布并关闭标签页，请处理本批其他未完成任务。');}
  }catch(e){if(row.status==='publishing')row.status='publish_unknown';else if(!['published','publish_unknown','ready'].includes(row.status))row.status=stopRequested?'interrupted':'error';row.message=taskPageError(row,e);row.selected=false;await persist();message(row.message,true);}
  finally{try{if(stopRequested&&['opening','filling'].includes(row.status)){row.status='interrupted';row.message='已停止，可继续当前条';await persist();}}finally{activeRow=null;busy=false;phase='';render();}}
  if(continueIds&&!stopRequested)await start(continueIds);
@@ -523,6 +524,12 @@ async function resumeCampaign(row){if(locked())return;if(!promoEnabledNow())thro
 function syncPromoConfig(config){for(const row of model.rows){if(['published','publish_unknown','queued','ready','error','interrupted'].includes(row.status)&&!['discount','gift'].every(k=>row.promos?.[k]?.status==='done')&&!Object.values(row.promos||{}).some(p=>['submitting','unknown'].includes(p?.status))){row.promoConfig=structuredClone(config);}}}
 function promotionSettings(){return DDCore.promotionConfig({enabled:$('promoEnabled').checked,discount:Number($('discountAmount').value),gift:Number($('giftAmount').value),quantity:Number($('promoQuantity').value),perUser:Number($('promoPerUser').value)});}
 function showPromotionSettings(){const c=DDCore.promotionConfig(model.promoConfig);$('promoEnabled').checked=c.enabled;$('discountAmount').value=c.discount;$('giftAmount').value=c.gift;$('promoQuantity').value=c.quantity;$('promoPerUser').value=c.perUser;}
+async function closePublishedTab(row,sourceTabId){
+ const id=row?.tabId;
+ if(row?.status!=='published'||!Number.isInteger(id)||id===sourceTabId)return;
+ if(sources.some(s=>s.tabId===id)||model.template?.tabId===id)return;
+ try{await chrome.tabs.remove(id);row.tabClosed=true;delete row.tabId;}catch{}
+}
 async function confirmSubmission(row){
  try{if(!stopRequested&&row.status==='publish_unknown')await auditRows([row],true);}finally{phase='publishing';render();}
 }
@@ -555,6 +562,7 @@ async function start(onlyIds=null){
     try{await DDWorkflow.publish(row,{stopped:()=>stopRequested,save:async()=>{await persist();render();},call:(method,args)=>execute(tab.id,method,args),sleep});}catch(e){if(row.status!=='publish_unknown')throw e;}
     if(row.status==='publish_unknown')await confirmSubmission(row);
     if(row.status==='publish_unknown')throw Error(row.message);
+    if(row.status==='published'){await closePublishedTab(row,rowTemplate.tabId);await persist();render();}
     if(stopRequested)break;
     if(row.status!=='published')throw Error('当前商品尚未确认发布成功，未开始下一条');
     if(promotionConfig.enabled){row.message='已发布；整批完成后自动核对审核并设置优惠';await persist();render();}
