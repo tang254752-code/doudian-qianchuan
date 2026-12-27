@@ -1,3 +1,12 @@
+Izumi Konata 1.0.45（千川 1.4.42 · 三大抽屉全量兼容 Portal 分离结构 + 修复表格按钮误判标题）
+
+1. 根据 `-08` 的 `pickerTrace`（`douyinHeadingVisible: true`、`visibleConfirmCount: 1`、存在 `请输入抖音号名称或ID搜索`，但 `douyinPanelFound: false`）彻底打通所有 3 个抽屉的分离式渲染兼容：
+   - **`douyinPanel()`**：支持以 `请输入抖音号名称或ID搜索` 为锚点返回抽屉表格主体，`selectDouyinAccount()` 同步回退查找文档内唯一可见「确定」按钮；
+   - **`materialDrawer()`**：同步支持 Portal 分离回退，查找深度 22 层；
+   - **`hasVisibleHeading()`**：排除 `button / a / [role=button] / tr / td / [role=row]` 内部文字，彻底修复主表「添加自选素材」按钮被误判为已打开抽屉标题的问题。
+
+------ 以下为 1.0.44 说明 ------
+
 Izumi Konata 1.0.44（千川 1.4.41 · 修复「添加自选素材」保存按钮偶发不可用）
 
 1. 修复 `-04` / `-07` 在 `7/8 保存“添加自选素材”抽屉` 报错「右下角确定按钮不可用」（`qianchuan/content.js`）：
