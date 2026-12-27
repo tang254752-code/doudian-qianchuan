@@ -2,11 +2,11 @@
   "sources": {
     "doudian": {
       "name": "抖店相似品填写助手",
-      "version": "0.3.23"
+      "version": "0.3.24"
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.32"
+      "version": "1.4.33"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -41,8 +41,8 @@
       "note": "1.0.19 (doudian 0.3.16): never fall back to historical pre-batch records when publish window is present"
     },
     "doudian/manager.js": {
-      "sha256": "be62047f27efd62a855f8ac80dca564c5caf98d3ee4ddbd7d16eb257462221eb",
-      "note": "1.0.34 (doudian 0.3.23): persistent 300-entry sanitized run logs drawer with copy & clear"
+      "sha256": "3e542407c3eaba823e8f6b155f53ae8d049b6acc86d9c852dbddf00ecf80c984",
+      "note": "1.0.35 (doudian 0.3.24): filter run logs & copy to current batch (本批运行记录)"
     },
     "doudian/floating.js": {
       "sha256": "46e13c5f4e33c7c98d7d5263685f05ee7b3435afff7040f9a1b60e18bc8469ac",
@@ -53,24 +53,24 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "5d0e8ae502eb551dd467e1aee89b3a63b67a366f9dd23ad24ee45bb1b1414ed2",
-      "note": "1.0.34 (qianchuan 1.4.32): copy sanitized run logs button + log count in drawer summary"
+      "sha256": "d27c0b0e97b73299868ad96a11eac87a1d4b25ba463476be0db3496478f4fdfa",
+      "note": "1.0.35 (qianchuan 1.4.33): filter run logs & copy to current batch (本批运行记录)"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "0a0149e8e57963f45539b0c210a757337ab08f575e2df03006a1af9f0b6517fc",
-      "note": "1.0.34 (qianchuan 1.4.32): bump floating widget version to 1.4.32"
+      "sha256": "fce8c5e2716398e08d453f278810c18bce86cae8782c0164561b74a1d70ab201",
+      "note": "1.0.35 (qianchuan 1.4.33): check hasBoundDouyin, trim fixed waits for speed, 15s product modal poll, bump 1.4.33"
     },
     "qianchuan/background.js": {
-      "sha256": "f50c33bf053e6a25365983d20ff767d94539fc72b31c01c9c9090689e2f28fd3",
-      "note": "1.0.24 (qianchuan 1.4.30): create/reuse background worker window in minimized state so it never pops up on Windows; un-minimize on explicit FOCUS"
+      "sha256": "8a8432d5e8ea8f712bc878e79dee3815b28964581645acf6ad79152763cd3e65",
+      "note": "1.0.35 (qianchuan 1.4.33): record batchStartedAt on START for current-batch logs"
     },
     "qianchuan/product-picker.js": {
-      "sha256": "f708957eaef30fd094a2a5e2543d79d1d5ba2153154778319535e45d6d272697",
-      "note": "1.0.22 (qianchuan 1.4.28): add openDouyinButton & needsDouyinWarning; block openMaterialButton until Douyin ID is attached"
+      "sha256": "7e2d9438670b200e0a2b855252bef33d6931f0c4e47df196c83f0c9b3e24e322",
+      "note": "1.0.35 (qianchuan 1.4.33): match 手动添加抖音号 & 管理抖音号, add hasBoundDouyin, visible-leaf needsDouyinWarning, reuse scopes in openMaterialButton"
     },
     "qianchuan/title-fill.js": {
       "sha256": "c2518c8ebf0d1a9d323ed0e8dc2af065d6aa8230888771a65cdd08e69a418344",

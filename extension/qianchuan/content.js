@@ -16,7 +16,7 @@
  const host=document.createElement('div');host.id='qc-plan-helper';document.documentElement.append(host);const shadow=host.attachShadow({mode:'closed'});
  shadow.innerHTML=`<style>:host{all:initial;position:fixed;right:18px;top:90px;width:315px;z-index:2147483647;font:13px/1.6 "Microsoft YaHei",sans-serif;color:#1c304d}*{box-sizing:border-box}section{background:#fff;border:1px solid #d7e3f4;border-radius:13px;box-shadow:0 12px 45px #152b4840;overflow:hidden}header{background:#172b48;color:#fff;display:flex;justify-content:space-between;padding:13px 14px;cursor:move;touch-action:none}header b{font-size:14px}button,select,textarea{font:inherit}button{background:#f2f6fc;border:1px solid #d9e3f0;border-radius:6px;color:#22486e;padding:6px 9px;cursor:pointer;margin:3px 2px}button:hover{background:#e2efff}button.primary{color:white;background:#1269d3;border-color:#1269d3}button.stop{color:#b43838}button:disabled{opacity:.45;cursor:not-allowed}#body{padding:12px}#status{white-space:pre-wrap;max-height:180px;overflow:auto;background:#f3f7fc;border-radius:7px;padding:10px;margin:7px 0;word-break:break-word}#row{font-weight:bold;color:#1269d3}small{display:block;color:#7b8ba0;font-size:11px;margin-top:7px}details{border-top:1px solid #e6edf6;margin-top:10px;padding-top:8px}summary{cursor:pointer}select,textarea{width:100%;border:1px solid #d5dfed;border-radius:5px;margin:6px 0;padding:6px;color:#1c304d;background:#fff}#mini{background:#172b48;color:#fff;display:none;border-radius:25px;padding:11px}label{display:block;font-size:12px}#ack{width:auto}#cal-note{color:#9b671c}</style><section id="panel"><header id="drag"><b>千川批量计划助手</b><span><button id="min" title="收起">−</button></span></header><div id="body"><div id="row">本页尚未关联计划</div><div id="status">先在商品推广的新建计划页面点击“设为入口”。</div><div><button id="entry">设为入口</button><button id="manager">计划工作台 ↗</button></div><div><button id="retry" class="primary">继续本页</button><button id="skip">跳过本条</button><button id="stop" class="stop">停止本批</button></div><details id="cal-details"><summary>识别不到？点选字段校准</summary><small>先展开对应页面或弹窗，再选择字段并点“开始点选”，最后点击网页上的真实控件。Esc 取消。</small><select id="field"></select><button id="pick">开始点选</button><button id="clear">清除本页校准</button><div id="cal-note"></div></details><details><summary>商品已手动选好</summary><label><input type="checkbox" id="ack">我已在本页核对完整商品ID与本条一致</label><small>仅当自动选择无法完成时使用；不会检查其他店铺或商品。</small></details><details id="video-details"><summary>后续补充视频</summary><small>填写千川素材库中已有视频的完整ID或完整文件名，用分号分隔。上传本地新视频请使用千川页面的上传按钮。</small><textarea id="videos" rows="3" placeholder="完整视频ID或完整文件名；多个用分号分隔"></textarea><button id="video-fill">选择这些已有视频</button><button id="video-done">视频已核对完成</button></details><small>使用页面识别与人工校准。不会点击提交或立即投放。遇登录失效需在官方页面处理。</small></div></section><button id="mini">千川助手</button>`;
  const $=id=>shadow.getElementById(id);for(const [k,v] of Object.entries(fields)){const o=document.createElement('option');o.value=k;o.textContent=v.label;$('field').append(o);}
- shadow.querySelector('header b').textContent='千川乘方批量计划助手 1.4.32';
+ shadow.querySelector('header b').textContent='千川乘方批量计划助手 1.4.33';
  $('status').textContent='从计划工作台选择账户、填写公共参数和商品清单后开始。';$('entry').textContent='使用本页账户';
  const scopeLabel=document.createElement('label');scopeLabel.innerHTML='<input type="checkbox" id="scope-ack"> 我已核对当前视频筛选结果全部属于本条商品';$('video-details').append(scopeLabel);
  const explanation=document.createElement('small');explanation.textContent='自动全选仅依据素材内的商品ID/关联商品；无法证明关联时暂停。此勾选仅用于你已手工筛好的当前结果，不会按文件名猜测。';$('video-details').append(explanation);
@@ -44,7 +44,7 @@
  progress.after(titleCopy.panel);$('body').style.maxHeight='calc(100vh - 175px)';$('body').style.overflowY='auto';
  const autoTitles=document.createElement('button');autoTitles.id='auto-titles';autoTitles.className='primary';autoTitles.textContent='继续自动补齐标题';autoTitles.hidden=true;progress.after(autoTitles);
  const tagDetails=document.createElement('details');tagDetails.id='tag-diagnostics';tagDetails.innerHTML='<summary>视频标签与识别详情</summary><small id="tag-wanted">运行时显示本条完整标签名。</small><label>本条对应视频标签<input list="current-video-tags" id="current-video-tag" style="width:100%;font:inherit;padding:6px;border:1px solid #d5dfed;border-radius:5px" placeholder="与千川中的完整标签名一致"><datalist id="current-video-tags"></datalist></label><button id="apply-video-tag">更新本条标签并继续</button><small>每条计划只选其中对应的一个标签；其他计划保留各自选择。</small><button id="copy-tag-diagnostics">复制标签诊断</button><small id="tag-diag-note"></small>';$('cal-details').before(tagDetails);
- $('copy-tag-diagnostics').onclick=async()=>{try{const r=await send('ROW');const d=QCTagVideos.diagnostic(document,visible,r?.videoTag||'');const previous=lastFieldDiagnostic?.field==='videoTag'?lastFieldDiagnostic:r?.diagnostic?.field?.field==='videoTag'?r.diagnostic.field:null;await copyTitle(JSON.stringify({version:'1.4.31',...d,lastFailure:previous},null,2));$('tag-diag-note').textContent='已复制当前状态和上次卡住时的计数，可直接粘贴到聊天里。';}catch(e){$('tag-diag-note').textContent=e.message;}};
+ $('copy-tag-diagnostics').onclick=async()=>{try{const r=await send('ROW');const d=QCTagVideos.diagnostic(document,visible,r?.videoTag||'');const previous=lastFieldDiagnostic?.field==='videoTag'?lastFieldDiagnostic:r?.diagnostic?.field?.field==='videoTag'?r.diagnostic.field:null;await copyTitle(JSON.stringify({version:'1.4.33',...d,lastFailure:previous},null,2));$('tag-diag-note').textContent='已复制当前状态和上次卡住时的计数，可直接粘贴到聊天里。';}catch(e){$('tag-diag-note').textContent=e.message;}};
  $('apply-video-tag').onclick=action(async()=>{if(busy)throw Error('当前步骤仍在执行，请等本页停下后修改标签');await send('SET_VIDEO_TAG',{tag:$('current-video-tag').value});delete steps.videos;delete steps.videoProof;activeRow=null;await send('RETRY');await fill();});
  async function send(type,data={}){const r=await lifecycle.send({type,...data});if(!r?.ok)throw Error(r?.error||'扩展未响应');return r.value;}
  function visible(e){if(!e||!e.isConnected||e===host||host.contains(e))return false;const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden'&&e.getClientRects().length>0&&e.getAttribute('aria-hidden')!=='true';}
@@ -190,15 +190,15 @@
    throw Error(`尝试关闭「${title}」后仍为勾选状态，已暂停（${dbg}）。请截图发给我`);
  }
  async function disableAffiliateOptions({settle=true}={}){
-   await poll(()=>affiliateCard('联盟达人自动投','含达人佣金出价')||affiliateCard('含达人佣金出价','联盟达人自动投'),'未找到达人营销',3500).catch(()=>null);
+   await poll(()=>affiliateCard('联盟达人自动投','含达人佣金出价')||affiliateCard('含达人佣金出价','联盟达人自动投'),'未找到达人营销',2500).catch(()=>null);
    if(settle){
      // Platform auto-enables both affiliate options slightly after product/Douyin confirmation.
-     const waitAutoOn=Date.now()+2200;
+     const waitAutoOn=Date.now()+1200;
      while(Date.now()<waitAutoOn){
        await guard();
        const a=affiliateCard('联盟达人自动投','含达人佣金出价'),b=affiliateCard('含达人佣金出价','联盟达人自动投');
        if(isAffiliateChecked(a)&&isAffiliateChecked(b))break;
-       await wait(180);
+       await wait(200);
      }
    }
    // Close 联盟达人自动投 first so 含达人佣金出价 won't conflict, then close 含达人佣金出价.
@@ -224,12 +224,13 @@
    }
    const addDouyin=QCProductPicker.openDouyinButton(document,id,visible);
    if(addDouyin){
-     say(`商品 ${id} 尚未绑定抖音号，先执行“添加抖音号”…`);
+     say(`商品 ${id} 尚未绑定抖音号，先执行“手动添加抖音号”…`);
      await click(addDouyin);
-     douyinBox=await poll(()=>QCProductPicker.douyinPanel(document,visible),'点击“添加抖音号”后未识别到“为商品添加抖音号”抽屉，请手动添加后继续',12000);
+     douyinBox=await poll(()=>QCProductPicker.douyinPanel(document,visible),'点击“手动添加抖音号”后未识别到“为商品添加抖音号”抽屉，请手动添加后继续',12000);
      await selectDouyinAccount(douyinBox);
      await poll(()=>!QCProductPicker.openDouyinButton(document,id,visible)&&!QCProductPicker.needsDouyinWarning(document,id,visible),'已选择抖音号，但页面仍未完成绑定，请手动核对',6000);
    }
+   if(QCProductPicker.hasBoundDouyin(document,id,visible))return;
    if(QCProductPicker.openDouyinButton(document,id,visible)||QCProductPicker.needsDouyinWarning(document,id,visible)){
      throw Error('必须先为商品添加抖音号，才能添加自选素材；请先完成“添加抖音号”后再点继续本页');
    }
@@ -346,7 +347,7 @@
  function dialog(){const mat=QCProductPicker.materialDrawer(document,visible);const a=[...document.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],[class*="modal-content"],[class*="drawer-content"]')].filter(e=>visible(e)&&e!==mat&&(!mat||!e.contains(mat)));const small=a.filter(e=>!a.some(other=>other!==e&&e.contains(other)));if(small.length!==1)return null;return small[0];}
  async function guard(){if(!lifecycle.check())throw Object.assign(Error(retiredMessage),{code:'QC_EXTENSION_RELOADED'});if(stopRequested)throw Error('已停止');if(activeRow){const r=await send('CHECK',{id:activeRow.id});if(!r.ok)throw Error('已暂停或停止，请在本页继续');}}
  async function poll(fn,message,ms=10000){const limit=document.hidden?Math.max(ms,ms*2):ms,until=Date.now()+limit;while(Date.now()<until){await guard();const e=fn();if(e)return e;await wait(300);}throw Error(message);}
- async function setInput(e,value,options={}){await guard();if(!e.isConnected)throw Error('输入框在页面更新后已失效，请在原页继续，工具会重新识别');if(e.maxLength>0&&String(value).length>e.maxLength)throw Error(`输入内容超过页面限制：当前${String(value).length}字，最多${e.maxLength}字，请调整清单内容`);e.scrollIntoView({block:'center',behavior:'instant'});e.focus();if(e.isContentEditable)e.textContent=value;else{const proto=e instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(e,value);}e.dispatchEvent(new Event('input',{bubbles:true}));if(options.intermediate)return;e.dispatchEvent(new Event('change',{bubbles:true}));e.blur();await wait(450);if(!e.isConnected&&options.resolve)e=options.resolve();if(!e||!e.isConnected)throw Error('输入后页面重建了该字段，请在原页继续并重新核对');const actual=e.isContentEditable?e.textContent:e.value;if(String(actual)!==String(value)&&!(String(actual).trim()!==''&&(e.type==='number'||options.numeric===true)&&/^\d+(?:\.\d+)?$/.test(String(actual).trim())&&Number(actual)===Number(value)))throw Error('字段回填校验失败，请检查单位或页面限制');}
+ async function setInput(e,value,options={}){await guard();if(!e.isConnected)throw Error('输入框在页面更新后已失效，请在原页继续，工具会重新识别');if(e.maxLength>0&&String(value).length>e.maxLength)throw Error(`输入内容超过页面限制：当前${String(value).length}字，最多${e.maxLength}字，请调整清单内容`);e.scrollIntoView({block:'center',behavior:'instant'});e.focus();if(e.isContentEditable)e.textContent=value;else{const proto=e instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(e,value);}e.dispatchEvent(new Event('input',{bubbles:true}));if(options.intermediate)return;e.dispatchEvent(new Event('change',{bubbles:true}));e.blur();await wait(250);if(!e.isConnected&&options.resolve)e=options.resolve();if(!e||!e.isConnected)throw Error('输入后页面重建了该字段，请在原页继续并重新核对');const actual=e.isContentEditable?e.textContent:e.value;if(String(actual)!==String(value)&&!(String(actual).trim()!==''&&(e.type==='number'||options.numeric===true)&&/^\d+(?:\.\d+)?$/.test(String(actual).trim())&&Number(actual)===Number(value)))throw Error('字段回填校验失败，请检查单位或页面限制');}
  async function replaceField(k,value){let e=await poll(()=>findField(k),`找不到唯一的${fields[k].label}输入框，请校准`);await guard();e.focus();if(!e.isContentEditable){const proto=e instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(e,'');e.dispatchEvent(new Event('input',{bubbles:true}));}else{e.textContent='';e.dispatchEvent(new Event('input',{bubbles:true}));}await wait(0);e=await poll(()=>findField(k),`清空后页面更新，请重新识别${fields[k].label}`);await setInput(e,value,{numeric:true,resolve:()=>findField(k)});await poll(()=>{const current=findField(k),actual=current?.isContentEditable?current.textContent:current?.value;return current&&String(actual).trim()!==''&&(String(actual)===String(value)||Number(actual)===Number(value));},`${fields[k].label}没有保留填写值，请检查页面提示`,2500);}
  async function click(e,{selectTrigger=false}={}){await guard();if(dangerous(e))throw Error('此按钮可能提交或修改投放，已停止');if(!visible(e)||e.disabled)throw Error('按钮当前不可用');e.scrollIntoView({block:'center',behavior:'instant'});
    if(selectTrigger){
@@ -358,7 +359,7 @@
      if(typeof PointerEvent==='function')e.dispatchEvent(new PointerEvent('pointerup',{...position,pointerId:1,pointerType:'mouse',isPrimary:true,buttons:0}));
      e.dispatchEvent(new MouseEvent('mouseup',{...position,buttons:0}));
    }
-   e.click();await wait(350);}
+   e.click();await wait(180);}
  function exactId(text,id){return String(text).split(/[^0-9]+/).includes(id);}
  function selectedProduct(id){
    const openModal=QCProductPicker.panel(document,visible)||QCProductPicker.douyinPanel(document,visible)||QCProductPicker.materialDrawer(document,visible);
@@ -401,7 +402,7 @@
      let douyinBox=QCProductPicker.douyinPanel(document,visible);
      if(douyinBox){phase='为商品添加抖音号';await selectDouyinAccount(douyinBox);await poll(()=>selectedProduct(id),`抖音号已确定，但未能核实页面已添加商品ID ${id}，请核对后继续`);return;}
      box=QCProductPicker.panel(document,visible);
-     if(!box){const open=control('productOpen');if(!open)throw Error('找不到唯一的添加商品入口，请校准“添加商品按钮”');await click(open);box=await poll(()=>QCProductPicker.panel(document,visible),'商品选择窗口已打开，但未识别到搜索区域。请导出进度，错误中会保存当前窗口的控件诊断');}
+     if(!box){const open=control('productOpen');if(!open)throw Error('找不到唯一的添加商品入口，请校准“添加商品按钮”');await click(open);box=await poll(()=>QCProductPicker.panel(document,visible),'商品选择窗口已打开，但未识别到搜索区域。请导出进度，错误中会保存当前窗口的控件诊断',15000);}
      say(`商品窗口已打开\n目标商品ID：${id}`);phase='确认商品ID搜索方式';
      const mode=mapped('productSearchMode',box)||QCProductPicker.mode(box,visible);
      if(mode){
@@ -465,7 +466,7 @@
      }});
      await step('douyin','2/8 核对并添加投放抖音号（必须先于自选素材）',ensureProductDouyin);
      await step('affiliate','2/8 关闭联盟达人自动投和含达人佣金出价',disableAffiliateOptions);
-     await step('cost','2/8 控成本投放 → 等待系统ROI → 填写你的ROI',async()=>{await chooseCost();say('等待系统ROI更新，1秒后填写你的目标…');await wait(1000);await guard();await replaceField('roi',activeRow.roi);});
+     await step('cost','2/8 控成本投放 → 等待系统ROI → 填写你的ROI',async()=>{await chooseCost();say('等待系统ROI更新后填写你的目标…');await wait(600);await guard();await replaceField('roi',activeRow.roi);});
      await step('budget','3/8 填写投放日预算',async()=>{const e=await poll(()=>findField('dailyBudget'),'找不到投放日预算，请校准');await setInput(e,activeRow.dailyBudget,{numeric:true,resolve:()=>findField('dailyBudget')});});
      await step('self','4/8 打开“添加自选素材”抽屉',chooseSelf);
      if(['skip_video','tag_library'].includes(activeRow.videoMode)){

@@ -1,6 +1,6 @@
 importScripts('qianchuan/core.js','qianchuan/folders.js');
 (function(){
-const DEFAULT={version:3,rows:[],historyRows:[],entryUrl:'',dailyCap:'',videoMode:'skip_video',followPages:false,workerWindowId:null,running:false,paused:false,activeId:null,log:[]};
+const DEFAULT={version:3,rows:[],historyRows:[],entryUrl:'',dailyCap:'',videoMode:'skip_video',followPages:false,workerWindowId:null,running:false,paused:false,activeId:null,batchStartedAt:null,log:[]};
 let chain=Promise.resolve();
 const getState=async()=>{const previous=(await chrome.storage.local.get('state')).state;const s={...DEFAULT,...previous};if(previous&&Number(previous.version||0)<3){s.version=3;s.videoMode='skip_video';s.rows=s.rows.map(r=>({...r,videoMode:'skip_video'}));}return s;};
 const put=async s=>{await chrome.storage.local.set({state:s});return s;};
@@ -85,7 +85,7 @@ async function handle(m,sender){
     const ids=m.rowIds===undefined?s.rows.filter(r=>r.status==='queued').map(r=>r.id):m.rowIds;
     if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!s.rows.some(r=>r.id===id&&r.status==='queued')))throw Error('请勾选尚未填写的计划；已打开的计划请从原页面继续');
     QCCore.validate(s.rows.filter(r=>ids.includes(r.id)),s.dailyCap);if(s.rows.some(r=>ids.includes(r.id)&&r.videoMode==='tag_library'&&QCCore.tagList(r.videoTag).length!==1))throw Error('请先为每条计划选择对应的一个视频标签');s.batchIds=ids;
-    s.running=true;s.paused=false;setBadge('');note(s,`开始填写所选${ids.length}条，每条一个标签页`);return advance(s);
+    s.batchStartedAt=new Date().toISOString();s.running=true;s.paused=false;setBadge('');note(s,`开始填写所选${ids.length}条，每条一个标签页`);return advance(s);
   }
   if(m.type==='STOP'){
     if(sender.url?.startsWith(chrome.runtime.getURL('')))manager(sender);else content(sender);

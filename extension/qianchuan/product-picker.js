@@ -55,27 +55,41 @@
        if(p.matches('table,tbody,[role=table],[role=grid]')||/投放日预算|综合营销roi/.test(norm(p.textContent)))break;
        const ids=[...p.textContent.matchAll(/(?:商品\s*)?ID\s*[:：]\s*(\d{15,40})/gi)].map(m=>m[1]);
        if(ids.some(other=>other!==id))break;
-       if(p.matches('tr,[role=row]')||/自选素材|添加抖音号/.test(p.textContent)){scopes.push(p);break;}
+       if(p.matches('tr,[role=row]')||/自选素材|添加抖音号|手动添加抖音号|管理抖音号/.test(p.textContent)){scopes.push(p);break;}
      }
    }
    return [...new Set(scopes)];
  }
- function openDouyinButton(doc,id,visible){
+ function openDouyinButtonInScopes(scopes,visible){
    const btns=[];
-   for(const p of productRowScopes(doc,id,visible)){
-     const found=[...p.querySelectorAll('button,a,[role=button],span,div')].filter(e=>visible(e)&&enabled(e)&&/^(?:添加|选择)抖音号$/.test(norm(e.textContent)));
+   for(const p of scopes){
+     const found=[...p.querySelectorAll('button,a,[role=button],span,div')].filter(e=>visible(e)&&enabled(e)&&/^(?:手动添加|添加|选择)抖音号$/.test(norm(e.textContent)));
      const leaf=found.filter(e=>!found.some(x=>x!==e&&e.contains(x)));
      if(leaf.length===1)btns.push(leaf[0]);
    }
    const unique=[...new Set(btns)];return unique.length===1?unique[0]:null;
  }
+ function hasBoundDouyinInScopes(scopes,id,visible){
+   return scopes.some(p=>{
+     if([...p.querySelectorAll('button,a,[role=button],span')].some(e=>visible(e)&&/^管理抖音号$/.test(norm(e.textContent))))return true;
+     return [...p.querySelectorAll('span,div,p,small')].some(e=>visible(e)&&e.children.length===0&&/^ID[:：]\d{5,14}$/i.test(norm(e.textContent))&&!exactId(e.textContent,id));
+   });
+ }
+ function needsDouyinWarningInScopes(scopes,id,visible){
+   if(hasBoundDouyinInScopes(scopes,id,visible))return false;
+   return scopes.some(p=>[...p.querySelectorAll('div,span,p,small')].some(e=>visible(e)&&e.children.length===0&&/请?选择要投放的抖音号/.test(norm(e.textContent))));
+ }
+ function openDouyinButton(doc,id,visible){
+   return openDouyinButtonInScopes(productRowScopes(doc,id,visible),visible);
+ }
  function needsDouyinWarning(doc,id,visible){
-   return productRowScopes(doc,id,visible).some(p=>/请?选择要投放的抖音号/.test(norm(p.textContent)));
+   return needsDouyinWarningInScopes(productRowScopes(doc,id,visible),id,visible);
  }
  function openMaterialButton(doc,id,visible){
-   if(openDouyinButton(doc,id,visible)||needsDouyinWarning(doc,id,visible))return null;
+   const scopes=productRowScopes(doc,id,visible);
+   if(openDouyinButtonInScopes(scopes,visible)||needsDouyinWarningInScopes(scopes,id,visible))return null;
    const btns=[];
-   for(const p of productRowScopes(doc,id,visible)){
+   for(const p of scopes){
      const found=[...p.querySelectorAll('button,a,[role=button],span,div')].filter(e=>visible(e)&&enabled(e)&&/^(?:添加|编辑|管理|补充)自选素材$/.test(norm(e.textContent)));
      const leaf=found.filter(e=>!found.some(x=>x!==e&&e.contains(x)));
      if(leaf.length===1)btns.push(leaf[0]);
@@ -111,5 +125,5 @@
  }
  function checked(scope,id,visible){const row=result(scope,id,visible);const a=row?choices(row,visible):[];return a.length===1&&a[0].checked();}
  function diagnostic(doc,visible){const p=panel(doc,visible),dp=douyinPanel(doc,visible),md=materialDrawer(doc,visible);const scope=p||dp||md||doc;return {panelFound:Boolean(p),douyinPanelFound:Boolean(dp),materialDrawerFound:Boolean(md),inputs:textInputs(scope,visible).slice(0,15).map(e=>({tag:e.tagName,type:e.type,placeholder:e.getAttribute('placeholder')||'',label:e.getAttribute('aria-label')||''})),buttons:[...scope.querySelectorAll('button,[role=button]')].filter(visible).slice(0,25).map(e=>({text:(e.textContent||'').trim().slice(0,50),label:e.getAttribute('aria-label')||'',title:e.getAttribute('title')||''})),confirmationFound:Boolean(p&&(confirm(p,visible)||nextButton(p,visible)))};}
- root.QCProductPicker={panel,douyinPanel,douyinRows,materialDrawer,openDouyinButton,needsDouyinWarning,openMaterialButton,nextButton,searchInput,searchAction,mode,modeIdOption,modeIdOptions,result,choices,checked,confirm,diagnostic,exactId};
+ root.QCProductPicker={panel,douyinPanel,douyinRows,materialDrawer,openDouyinButton,needsDouyinWarning,hasBoundDouyin:(doc,id,visible)=>hasBoundDouyinInScopes(productRowScopes(doc,id,visible),id,visible),openMaterialButton,nextButton,searchInput,searchAction,mode,modeIdOption,modeIdOptions,result,choices,checked,confirm,diagnostic,exactId};
 })(globalThis);

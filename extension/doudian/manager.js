@@ -10,13 +10,18 @@ function fmtLogTime(ts){
  const d=new Date(ts||Date.now()),p=n=>String(n).padStart(2,'0');
  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
+function currentBatchDdLogs(){
+ const cut=Number(model.batchStartedAt);
+ if(Number.isFinite(cut)&&cut>0)return runLogs.filter(x=>x.at>=cut);
+ return runLogs;
+}
 function renderLogs(){
- const title=$('logsTitle'),box=$('logs');
- if(title)title.textContent=`运行记录 (${runLogs.length})`;
+ const title=$('logsTitle'),box=$('logs'),list=currentBatchDdLogs();
+ if(title)title.textContent=`本批运行记录 (${list.length})`;
  if(!box)return;
  box.replaceChildren();
- if(!runLogs.length){box.textContent='暂无运行记录。';return;}
- for(const item of runLogs.slice(-MAX_LOGS).reverse()){
+ if(!list.length){box.textContent='暂无本批运行记录。';return;}
+ for(const item of list.slice(-MAX_LOGS).reverse()){
   const line=node('div',`${fmtLogTime(item.at)} ${item.text}`,'log-line'+(item.level==='error'?' is-error':item.level==='warn'?' is-warn':''));
   box.append(line);
  }
@@ -35,28 +40,29 @@ function addLog(text,level='info'){
  renderLogs();persistLogs();
 }
 function formatRunLogsText(){
- const ver=chrome.runtime?.getManifest?.().version||'1.0.34';
+ const ver=chrome.runtime?.getManifest?.().version||'1.0.35';
  const shop=model.template?.shop||'未绑定',srcId=model.template?.productId||'无';
  const now=new Date().toLocaleString('zh-CN',{hour12:false});
  const q=queued().length,pub=model.rows.filter(r=>r.status==='published').length,act=model.rows.filter(rowNeedsAction).length,miss=rowsMissingId().length;
+ const list=currentBatchDdLogs();
  const lines=[
-  `=== Izumi Konata ${ver} · 抖店相似品 v0.3.23 运行记录 ===`,
+  `=== Izumi Konata ${ver} · 抖店相似品 v0.3.24 本批运行记录 ===`,
   `店铺：${shop} | 来源ID：${srcId} | 导出时间：${now}`,
   `统计：总 ${model.rows.length} 条 · 待填 ${q} · 已发 ${pub} · 需处理 ${act} · 缺ID ${miss}`,
   ''
  ];
  const issues=model.rows.map((r,i)=>({r,i})).filter(({r})=>rowNeedsAction(r));
  if(issues.length){
-  lines.push('--- 需处理明细 ---');
+  lines.push('--- 本批需处理明细 ---');
   for(const {r,i} of issues){
    const pid=DDAuditFlow.productId(r)||'无';
    lines.push(`#${i+1} [${labels[r.status]||r.status}] ID:${pid} | ${sanitizeLogText(r.message||'无说明')}`);
   }
   lines.push('');
  }
- lines.push(`--- 事件时间线（共 ${runLogs.length} 条，按时间正序） ---`);
- if(!runLogs.length)lines.push('（暂无记录）');
- else for(const item of runLogs){
+ lines.push(`--- 本批时间线（共 ${list.length} 条，按时间正序） ---`);
+ if(!list.length)lines.push('（暂无本批记录）');
+ else for(const item of list){
   const tag=item.level==='error'?'[ERR] ':item.level==='warn'?'[WARN] ':'';
   lines.push(`${fmtLogTime(item.at)} ${tag}${item.text}`);
  }
@@ -725,6 +731,8 @@ async function start(onlyIds=null){
   await verifySourceOpen(template);
   for(const row of rows)if(!await DDStore.image(row.assetId))throw Error('本地图片不存在，请重新选择');
   const sameSourcePrior=Array.isArray(onlyIds)?[]:model.rows.filter(r=>['published','publish_unknown'].includes(r.status)&&r.publishedShop===template.shop&&r.sourceProductId===template.productId).map(r=>r.id);
+  if(!Array.isArray(onlyIds)&&!sameSourcePrior.length)model.batchStartedAt=Date.now();
+  else if(!Number.isFinite(model.batchStartedAt))model.batchStartedAt=Date.now();
   model.lastBatchIds=[...new Set([...sameSourcePrior,...rows.map(r=>r.id)])];await persist();
   addLog(`开始发布本批 ${rows.length} 条（来源 ${template.productId} · ${template.shop}，合并历史同源 ${sameSourcePrior.length} 条）`);
   for(const row of rows){
