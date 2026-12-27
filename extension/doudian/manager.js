@@ -1,8 +1,22 @@
 'use strict';
 const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let model={template:null,rows:[]},sources=[],busy=false,phase='',pendingFiles=0,stopRequested=false,ownsWorkspace=false,initialized=false,sessionId='',saveChain=Promise.resolve();
-const imageJobs=new Set();let activeRow=null,workerWindowId=null,shopProfiles={},snapshots=[];
+const imageJobs=new Set();let activeRow=null,workerWindowId=null,shopProfiles={},snapshots=[],activeFilter='all';
 const SHOP_PROFILES_KEY='dd_shop_profiles_v1',SNAPSHOTS_KEY='dd_snapshots_v1';
+function notifyUser(title,body){
+ try{
+  chrome.notifications?.create('dd-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),{
+   type:'basic',iconUrl:chrome.runtime.getURL('icons/icon-128.png'),
+   title:String(title||'抖店相似品').slice(0,60),message:String(body||'').slice(0,220),priority:2
+  });
+ }catch{}
+}
+chrome.notifications?.onClicked?.addListener(async()=>{
+ try{
+  const tab=await chrome.tabs.getCurrent?.();
+  if(tab?.id){await chrome.tabs.update(tab.id,{active:true});if(tab.windowId)await chrome.windows.update(tab.windowId,{focused:true});}
+ }catch{}
+});
 function updateSnapshotMenuLabel(){if($('openSnapshots'))$('openSnapshots').textContent=`最近快照 (${snapshots.length})`;}
 async function saveShopProfile(shop,config){
  const key=String(shop||'').trim();if(!key)return;
@@ -100,7 +114,108 @@ const batchRows=()=>model.rows.filter(r=>!Array.isArray(model.lastBatchIds)||mod
 const rowsMissingId=()=>model.rows.filter(r=>['published','publish_unknown'].includes(r.status)&&!DDAuditFlow.productId(r));
 function auditTargetRows(){const inBatch=batchRows().filter(r=>['published','publish_unknown'].includes(r.status));return inBatch.length?inBatch:model.rows.filter(r=>['published','publish_unknown'].includes(r.status));}
 function promoTargetRows(){const inBatch=batchRows().filter(r=>r.status==='published'&&canContinue(r));return inBatch.length?inBatch:model.rows.filter(r=>r.status==='published'&&canContinue(r));}
-function exportableRows(){if(Array.isArray(model.lastBatchIds))return batchRows().filter(r=>['published','publish_unknown'].includes(r.status));return model.rows.filter(r=>['published','publish_unknown'].includes(r.status));}
+function exportableRows(){
+ const eligible=model.rows.filter(r=>['published','publish_unknown'].includes(r.status));
+ if(!Array.isArray(model.lastBatchIds))return eligible;
+ const inBatch=eligible.filter(r=>model.lastBatchIds.includes(r.id));
+ if(!inBatch.length)return [];
+ const batchSources=new Set(inBatch.map(r=>`${r.publishedShop||r.template?.shop||''}::${r.sourceProductId||r.template?.productId||''}`).filter(k=>!k.endsWith('::')));
+ if(!batchSources.size)return inBatch;
+ return eligible.filter(r=>model.lastBatchIds.includes(r.id)||batchSources.has(`${r.publishedShop||r.template?.shop||''}::${r.sourceProductId||r.template?.productId||''}`));
+}
+function rowNeedsAction(r){
+ return ['error','interrupted','publish_unknown'].includes(r.status)||r.audit?.state==='rejected'||Object.values(r.promos||{}).some(p=>['error','unknown'].includes(p?.status));
+}
+function matchesFilter(r){
+ if(activeFilter==='queued')return r.status==='queued';
+ if(activeFilter==='done')return r.status==='published'&&!rowNeedsAction(r);
+ if(activeFilter==='action')return rowNeedsAction(r);
+ if(activeFilter==='missing_id')return ['published','publish_unknown'].includes(r.status)&&!DDAuditFlow.productId(r);
+ return true;
+}
+function renderFilters(){
+ const bar=$('filterBar');if(!bar)return;
+ const all=model.rows.length,q=queued().length,done=model.rows.filter(r=>r.status==='published'&&!rowNeedsAction(r)).length;
+ const act=model.rows.filter(rowNeedsAction).length,miss=rowsMissingId().length;
+ const defs=[
+  ['all',`全部 ${all}`,false],
+  ['queued',`待填 ${q}`,false],
+  ['done',`已完成 ${done}`,false],
+  ['action',`需处理 ${act}`,act>0],
+  ...(miss>0||activeFilter==='missing_id'?[['missing_id',`缺ID ${miss}`,miss>0]]:[])
+ ];
+ if(!defs.some(([k])=>k===activeFilter))activeFilter='all';
+ bar.replaceChildren();
+ for(const [key,label,isWarn] of defs){
+  const btn=node('button',label,'filter-pill'+(activeFilter===key?' is-active':'')+(isWarn?' is-warn':''));
+  btn.type='button';btn.setAttribute('role','tab');btn.setAttribute('aria-selected',String(activeFilter===key));
+  btn.onclick=()=>{activeFilter=key;applyFilterVisibility();renderFilters();};
+  bar.append(btn);
+ }
+}
+function applyFilterVisibility(){
+ const tbody=$('rows');if(!tbody)return;
+ const oldEmpty=tbody.querySelector('.filter-empty');if(oldEmpty)oldEmpty.remove();
+ let shown=0;
+ for(const tr of tbody.children){
+  const row=model.rows.find(r=>r.id===tr.dataset.id);if(!row)continue;
+  const visible=matchesFilter(row);tr.hidden=!visible;if(visible)shown++;
+ }
+ if(model.rows.length>0&&shown===0){
+  const er=node('tr',undefined,'filter-empty'),td=node('td','当前筛选下暂无记录');td.colSpan=5;er.append(td);tbody.append(er);
+ }
+}
+function computePreflight(){
+ const sel=chosen(),missingImg=[],badLen=[],dupGroups=new Map();
+ for(const row of sel){
+  const idx=model.rows.indexOf(row)+1,t=String(row.title||'').trim(),units=DDCore.titleUnits(t);
+  if(!row.assetId)missingImg.push(idx);
+  if(!t||units<15||units>60)badLen.push(idx);
+  if(t){if(!dupGroups.has(t))dupGroups.set(t,[]);dupGroups.get(t).push(idx);}
+ }
+ const dups=[...dupGroups.values()].filter(arr=>arr.length>1),dupRowNums=new Set(dups.flat());
+ return {total:sel.length,missingImg,badLen,dups,dupRowNums};
+}
+function renderPreflight(){
+ const bar=$('preflightBar');if(!bar)return;
+ const pf=computePreflight();
+ if(!pf.total){bar.hidden=true;return;}
+ bar.hidden=false;
+ const issues=[];
+ if(pf.missingImg.length)issues.push(`缺首图：第 ${pf.missingImg.join('、')} 条`);
+ if(pf.badLen.length)issues.push(`标题字数不合规：第 ${pf.badLen.join('、')} 条`);
+ if(pf.dups.length)issues.push(`标题重复：${pf.dups.map(g=>`第 ${g.join('/')}`).join('，')} 条`);
+ bar.className='preflight-bar'+(issues.length?' is-warn':'');
+ bar.textContent=issues.length?`⚠ 发布前预检：${issues.join(' · ')}`:`✓ 已选 ${pf.total} 条预检通过（首图齐全、字数合规、无重复标题）`;
+ for(const tr of $('rows')?.children||[]){
+  const row=model.rows.find(r=>r.id===tr.dataset.id),ta=tr.querySelector('textarea.title');
+  if(!row||!ta)continue;
+  ta.classList.toggle('is-dup',row.status==='queued'&&row.selected&&pf.dupRowNums.has(model.rows.indexOf(row)+1));
+ }
+}
+async function copyRowDiagnostic(row){
+ const idx=model.rows.indexOf(row)+1;
+ let pageInfo=null;
+ if(Number.isInteger(row.tabId)){
+  try{
+   const res=await chrome.scripting.executeScript({target:{tabId:row.tabId},func:()=>{
+    const vis=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+    const u=new URL(location.href);
+    const safeParams={};for(const [k,v] of u.searchParams.entries())safeParams[k]=/token|sign|cookie|auth|ticket/i.test(k)?'***':String(v).slice(0,32);
+    const pubBtns=[...document.querySelectorAll('button')].filter(b=>b.innerText.trim()==='发布商品'&&vis(b)).map(b=>({disabled:b.disabled,ariaDisabled:b.getAttribute('aria-disabled'),ariaBusy:b.getAttribute('aria-busy'),cls:String(b.className||'').slice(0,80)}));
+    const dialogs=[...document.querySelectorAll('[role="dialog"],.auxo-modal,.byted-modal')].filter(vis).map(d=>String(d.innerText||'').trim().slice(0,120));
+    const alerts=[...document.querySelectorAll('[role="alert"],.auxo-message-error,.auxo-message-warning,.byted-message-error,.byted-message-warning,.auxo-form-item-explain-error,[class*="explain-error"]')].filter(vis).map(e=>String(e.innerText||'').trim()).filter(Boolean).slice(0,10);
+    const bodyText=document.body?.innerText||'';
+    const categoryBusy=/正在[^。\n]{0,30}(?:匹配|校验|识别)[^。\n]{0,20}类目|正在[^。\n]{0,15}类目[^。\n]{0,15}(?:匹配|校验|识别)/.test(bodyText);
+    return {path:u.pathname,query:safeParams,docTitle:document.title,titleLen:(document.querySelector('#pg-title-input')?.value||'').length,formCount:document.querySelectorAll('input,textarea,select').length,pubBtns,dialogs,alerts,categoryBusy,hasDdPublish:Boolean(globalThis.__ddPublish),ddPublishClicks:globalThis.__ddPublish?.clickCount||0,ddPublishResult:globalThis.__ddPublish?.result||null};
+   }});
+   pageInfo=res?.[0]?.result||null;
+  }catch(e){pageInfo={error:String(e?.message||e)};}
+ }
+ const payload={version:chrome.runtime?.getManifest?.().version||'?',rowIndex:idx,status:row.status,message:row.message||'',titleLen:DDCore.titleUnits(row.title||''),hasImage:Boolean(row.assetId),productId:DDAuditFlow.productId(row)||null,audit:row.audit||null,promos:Object.fromEntries(Object.entries(row.promos||{}).map(([k,v])=>[k,{status:v?.status,step:v?.step,message:v?.message}])),tabClosed:Boolean(row.tabClosed),pageInfo};
+ const text=JSON.stringify(payload,null,2);
+ try{await navigator.clipboard.writeText(text);message(`已复制第 ${idx} 条诊断摘要（已脱敏），可直接粘贴发给助手排查。`);}catch{prompt(`第 ${idx} 条诊断摘要（已脱敏，请 Ctrl+C 复制）：`,text);}
+}
 function mirrorPublished(){try{const items=exportableRows().map(r=>({productId:DDAuditFlow.productId(r)||'',title:r.title||'',shop:r.publishedShop||r.template?.shop||model.template?.shop||''})).filter(x=>/^\d{5,40}$/.test(x.productId));chrome.storage?.local?.set({suite_dd_published:{at:Date.now(),items}}).catch(()=>{});}catch{}}
 function add(title=''){model.rows.push({id:crypto.randomUUID(),title,assetId:null,filename:'',imageInfo:null,status:'queued',selected:true,message:''});}
 function update(){
@@ -126,6 +241,8 @@ function update(){
  const promoteQc=!rows.length&&exportCandidates.length>0;
  $('start').className=promoteQc?'btn-secondary':'primary';
  $('toQianchuan').className=promoteQc?'primary':'btn-secondary';
+ renderFilters();
+ renderPreflight();
 }
 async function imageUrl(id){if(!id)return '';if(!urls.has(id)){const file=await DDStore.image(id);if(!file)return '';urls.set(id,URL.createObjectURL(file));}return urls.get(id);}
 function shortRowMsg(row){
@@ -247,9 +364,11 @@ function render(){
   if(repeatable(row)){const refill=node('button','重填','mini-link refill-row');refill.type='button';refill.dataset.edit='';refill.title='恢复为待填写，可修改标题和主图；再次开始另开页面';refill.onclick=run(()=>prepareAgain([row.id]));line3.append(refill);}
   const duplicate=node('button','再做一条','mini-link');duplicate.type='button';duplicate.dataset.edit='';duplicate.title='复制标题和首图为新任务，可再次创建同样内容的商品';duplicate.onclick=run(()=>duplicateTask(row));line3.append(duplicate);
   if(['ready','error','interrupted','publish_unknown'].includes(row.status)&&row.tabId){const resume=node('button',canReopenPage(row)?'重开':'继续','mini-link warn');resume.type='button';resume.dataset.edit='';resume.title='核对原页面；未提交时保留原页，跳过已完成步骤继续填写';resume.onclick=run(()=>resumeCurrent(row));line3.append(resume);}
+  if(['error','interrupted','publish_unknown'].includes(row.status)){const diag=node('button','诊断','mini-link');diag.type='button';diag.title='复制当前条脱敏诊断摘要，方便排查';diag.onclick=run(()=>copyRowDiagnostic(row));line3.append(diag);}
   stack.append(line3);statusCell.append(stack);
   const removeCell=node('td'),remove=node('button','×','row-remove-btn');remove.type='button';remove.title='删除';remove.setAttribute('aria-label',`移除第${i+1}条`);remove.dataset.edit='';remove.onclick=()=>{if(locked())return;model.rows=model.rows.filter(r=>r.id!==row.id);if(Array.isArray(model.lastBatchIds)){model.lastBatchIds=model.lastBatchIds.filter(id=>id!==row.id);if(!model.lastBatchIds.length)delete model.lastBatchIds;}render();changed();};removeCell.append(remove);tr.append(checkCell,imageCell,titleCell,statusCell,removeCell);$('rows').append(tr);
  }
+ applyFilterVisibility();
  update();
 }
 async function savePicture(row,picked){
@@ -502,9 +621,9 @@ async function monitorAuditAndPromote(rows){
  phase='auditing';render();
  const checked=await auditRows(rows,false,false);
  if(stopRequested){message('已停止审核查询，已提交商品保留。');return;}
- if(checked.rejected){message('检测到商品审核驳回，已自动停下，未设置优惠。请处理驳回后点“查询审核（每5秒）”全通过自动继续，或直接点“继续本批优惠”。',true);return;}
- if(!checked.complete){message('审核未全部通过或记录需核对，已暂停设置优惠；请查看各行说明。',true);return;}
- if(!promoEnabledNow()){message('本批商品已全部审核通过！当前未勾选“启用两种优惠设置”，如需设置优惠请勾选上方开关后点“继续本批优惠”。');return;}
+ if(checked.rejected){notifyUser('抖店审核驳回',`本批检测到商品审核驳回，已自动停下且未设置优惠。`);message('检测到商品审核驳回，已自动停下，未设置优惠。请处理驳回后点“查询审核（每5秒）”全通过自动继续，或直接点“继续本批优惠”。',true);return;}
+ if(!checked.complete){notifyUser('抖店审核待核对',`审核未全部通过或记录需核对，已暂停设置优惠。`);message('审核未全部通过或记录需核对，已暂停设置优惠；请查看各行说明。',true);return;}
+ if(!promoEnabledNow()){notifyUser('抖店本批审核已全部通过',`共 ${rows.length} 个商品已通过审核（未启用自动优惠）。`);message('本批商品已全部审核通过！当前未勾选“启用两种优惠设置”，如需设置优惠请勾选上方开关后点“继续本批优惠”。');return;}
  const toPromote=rows.filter(r=>r.status==='published'&&!promoDone(r));
  if(!toPromote.length){message('本批商品已全部审核通过，且两种优惠均已设置完成。');return;}
  await processPromotions(toPromote,true);
@@ -546,7 +665,8 @@ async function start(onlyIds=null){
  try{
   await verifySourceOpen(template);
   for(const row of rows)if(!await DDStore.image(row.assetId))throw Error('本地图片不存在，请重新选择');
-  model.lastBatchIds=rows.map(r=>r.id);await persist();
+  const sameSourcePrior=Array.isArray(onlyIds)?[]:model.rows.filter(r=>['published','publish_unknown'].includes(r.status)&&r.publishedShop===template.shop&&r.sourceProductId===template.productId).map(r=>r.id);
+  model.lastBatchIds=[...new Set([...sameSourcePrior,...rows.map(r=>r.id)])];await persist();
   for(const row of rows){
    if(stopRequested)break;
    try{
@@ -566,7 +686,7 @@ async function start(onlyIds=null){
     if(stopRequested)break;
     if(row.status!=='published')throw Error('当前商品尚未确认发布成功，未开始下一条');
     if(promotionConfig.enabled){row.message='已发布；整批完成后自动核对审核并设置优惠';await persist();render();}
-   }catch(e){if(row.status==='publishing')row.status='publish_unknown';else if(!['published','publish_unknown','ready'].includes(row.status))row.status=stopRequested?'interrupted':'error';row.message=taskPageError(row,e);row.selected=false;await persist();render();if(stopRequested)break;message(`第${model.rows.indexOf(row)+1}条未完成：${row.message}。${row.pageMissing?'':'已保留原页，'}未开始下一条。`,true);return;}
+   }catch(e){if(row.status==='publishing')row.status='publish_unknown';else if(!['published','publish_unknown','ready'].includes(row.status))row.status=stopRequested?'interrupted':'error';row.message=taskPageError(row,e);row.selected=false;await persist();render();if(stopRequested)break;const idx=model.rows.indexOf(row)+1;notifyUser(`抖店发布暂停（第 ${idx} 条）`,row.message);message(`第${idx}条未完成：${row.message}。${row.pageMissing?'':'已保留原页，'}未开始下一条。`,true);return;}
   }
   if(!stopRequested&&promotionRows.some(r=>r.status!=='published')){message('本批还有未完成或发布结果待确认的商品，尚未开始整批审核及优惠。',true);return;}
   if(!stopRequested){await monitorAuditAndPromote(promotionRows);return;}
@@ -589,6 +709,7 @@ async function processPromotions(rows,alreadyAudited=false){
  phase='promotions';render();
  let result={errors:[]};if(!stopRequested&&eligible.length)result=await campaigns(eligible);
  let synced=0;if(!stopRequested&&!result.errors.length&&eligible.length){try{synced=await syncToQianchuan(eligible,{switchTab:false,reason:'auto-promo'});}catch{}}
+ if(!stopRequested){if(result.errors.length)notifyUser('抖店优惠设置已停止',result.errors[0].message);else notifyUser('抖店整批完成',`已完成 ${eligible.length} 个商品优惠设置`+(synced?`，并同步 ${synced} 个商品ID到千川`:''));}
  message(stopRequested?'本批已停止，已发布商品保留；可点“继续本批优惠”处理尚未完成的优惠。':result.errors.length?'优惠已停止。'+result.errors[0].message+'。已发布商品保留；详情见清单。':('整批商品已发布，已统一设置单品直降和新人礼金'+(synced?`；已自动同步 ${synced} 个商品ID到「千川批量计划」（可点“一键导入千川计划”直接切过去）。`:'。')),result.errors.length>0);
 }
 async function syncToQianchuan(rows,{switchTab=false,reason='manual'}={}){

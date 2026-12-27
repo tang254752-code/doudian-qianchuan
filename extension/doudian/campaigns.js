@@ -52,7 +52,7 @@
      await setGroupState(activeMembers,'submitting','确认提交结果','正在提交整批'+label,{token});
      for(let i=0;i<(io.attempts??90)&&resultState?.state!=='published';i++){await io.sleep(500);try{resultState=await io.call(tab.id,'commitState',{token,name,shop});}catch{resultState={state:'unknown'};}}
      if(resultState?.state!=='published'){await setGroupState(activeMembers,'unknown','确认提交结果',label+'整批提交结果待确认，请核对原页，不会自动重试',{token});throw Error(label+'整批提交结果待确认，请核对原页，不会自动重试');}
-     await setGroupState(activeMembers,'done','已完成',`${label}已创建，包含${activeMembers.length}个商品`,{token});await io.close(tab.id).catch(()=>{});
+     await setGroupState(activeMembers,'done','已完成',`${label}已创建，包含${activeMembers.length}个商品`,{token,tabId:null});await io.close(tab.id).catch(()=>{});
     }catch(e){
      const cur=activeMembers[0]?.promos?.[kind];
      const nextStatus=cur?.status==='submitting'?'unknown':['done','unknown','ready'].includes(cur?.status)?cur.status:'error';

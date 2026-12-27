@@ -2,7 +2,7 @@
   "sources": {
     "doudian": {
       "name": "抖店相似品填写助手",
-      "version": "0.3.21"
+      "version": "0.3.22"
     },
     "qianchuan": {
       "name": "千川批量计划助手",
@@ -41,8 +41,8 @@
       "note": "1.0.19 (doudian 0.3.16): never fall back to historical pre-batch records when publish window is present"
     },
     "doudian/manager.js": {
-      "sha256": "24b7ea9e77f2e25b32ed3aa388832f5f3a891e9c523b3f5dbb089b4dc172c2d2",
-      "note": "1.0.32 (doudian 0.3.21): close newly opened tab only after confirmed published (never close failed/unknown or source template tabs)"
+      "sha256": "935245453a48b5d6fcf3a7f149c984c2be1565055f1362aad49984284e5c5d3b",
+      "note": "1.0.33 (doudian 0.3.22): merge same-source published rows in exportableRows & start(); desktop notifications, preflight bar, status filters, sanitized diagnostic copy"
     },
     "doudian/floating.js": {
       "sha256": "46e13c5f4e33c7c98d7d5263685f05ee7b3435afff7040f9a1b60e18bc8469ac",
@@ -89,8 +89,8 @@
       "note": "1.0.19 (doudian 0.3.16): classify disabled already-participating products as alreadyDone; isolate per-row disabledErrors and keep activeProductIds strict"
     },
     "doudian/campaigns.js": {
-      "sha256": "ddf39f790f392401fcd4539a795ec2ac0524e43a786aa9c6b5887bfcf963664c",
-      "note": "1.0.19 (doudian 0.3.16): independent per-row promo records; mark alreadyDone as done; submit remaining valid rows cleanly"
+      "sha256": "218012bd7e2262aae58d6b435fa0473955a001effa87762716119743d056b456",
+      "note": "1.0.33 (doudian 0.3.22): clear stale tabId after closing completed promotion tab"
     },
     "qianchuan/title-editor.js": {
       "sha256": "8dd5233b0f63b225ee5eda77e64a22a2705e7e94aeda1895ee3990be4a4bf9ef",
