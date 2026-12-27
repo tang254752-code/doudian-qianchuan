@@ -9,18 +9,31 @@
  function named(scope,names,visible,includeDisabled=false){const labels=names.map(norm);return [...scope.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a')].filter(e=>visible(e)&&(includeDisabled||enabled(e))&&[e.textContent,e.getAttribute('aria-label'),e.getAttribute('title'),e.tagName==='INPUT'?e.value:''].some(t=>labels.includes(norm(t))));}
  function confirm(scope,visible,includeDisabled=false){const a=[...scope.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(e=>visible(e)&&(includeDisabled||enabled(e))&&[e.textContent,e.getAttribute('aria-label'),e.tagName==='INPUT'?e.value:''].some(t=>/^(确定|确认|完成|确认选择|确定添加|添加所选商品)(?:\d+|[（(][\d/个已选择商品项]+[）)])?$/.test(norm(t))));return a.length===1?a[0]:null;}
  function nextButton(scope,visible,includeDisabled=false){const a=[...scope.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(e=>visible(e)&&(includeDisabled||enabled(e))&&[e.textContent,e.getAttribute('aria-label'),e.tagName==='INPUT'?e.value:''].some(t=>/^下一步$/.test(norm(t))));return a.length===1?a[0]:null;}
+ function hasVisibleHeading(scope,labels,visible){
+   return [...scope.querySelectorAll('h1,h2,h3,h4,div,span,p')].some(e=>visible(e)&&e.children.length===0&&labels.includes(norm(e.textContent)));
+ }
  function panel(doc,visible){
+   const isPicker=e=>{
+     if(!visible(e)||!textInputs(e,visible).length||!(confirm(e,visible,true)||nextButton(e,visible,true)))return false;
+     const txt=e.textContent||'';
+     if(!/商品|货品/.test(txt))return false;
+     if(/投放日预算|综合营销roi/.test(norm(txt)))return false;
+     // Ignore hidden pre-mounted sibling drawer headers (e.g. display:none 为商品添加抖音号).
+     if(hasVisibleHeading(e,['为商品添加抖音号','添加自选素材'],visible))return false;
+     const r=e.getBoundingClientRect();
+     return r.width>=240&&r.height>=100;
+   };
    const seeds=[...doc.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],[class*="modal" i],[class*="drawer" i],[class*="dialog" i]')].filter(visible);
-   // Custom drawers may have no ARIA role and hashed class names. Derive their
-   // boundary from a live search field and a visible selection-confirm or next-step button.
-   for(const input of textInputs(doc,visible)){for(let p=input.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<12;p=p.parentElement,n++){if((confirm(p,visible,true)||nextButton(p,visible,true))&&/商品|货品/.test(p.textContent)&&!/为商品添加抖音号|添加自选素材/.test(p.textContent)){seeds.push(p);break;}}}
-   const candidates=[...new Set(seeds)].filter(e=>{if(!visible(e)||!/商品|货品/.test(e.textContent)||/为商品添加抖音号|添加自选素材/.test(e.textContent)||!textInputs(e,visible).length||!(confirm(e,visible,true)||nextButton(e,visible,true)))return false;const r=e.getBoundingClientRect();return r.width>=240&&r.height>=100;});
+   // Custom drawers may have no ARIA role and hashed class names. Climb up to
+   // 18 levels from live inputs to locate the shared container with 下一步/确定.
+   for(const input of textInputs(doc,visible)){for(let p=input.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<18;p=p.parentElement,n++){if(isPicker(p)){seeds.push(p);break;}}}
+   const candidates=[...new Set(seeds)].filter(isPicker);
    const leaf=candidates.filter(e=>!candidates.some(x=>x!==e&&e.contains(x)));return leaf.length===1?leaf[0]:null;
  }
  function douyinPanel(doc,visible){
    const seeds=[...doc.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],[class*="modal" i],[class*="drawer" i],[class*="dialog" i]')].filter(visible);
    for(const node of [...doc.querySelectorAll('h1,h2,h3,h4,div,span,p')].filter(e=>visible(e)&&norm(e.textContent)==='为商品添加抖音号')){
-     for(let p=node.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<12;p=p.parentElement,n++){if(confirm(p,visible,true)&&!/投放日预算|综合营销roi/.test(norm(p.textContent))){seeds.push(p);break;}}
+     for(let p=node.parentElement,n=0;p&&p!==doc.body&&p!==doc.documentElement&&n<16;p=p.parentElement,n++){if(confirm(p,visible,true)&&!/投放日预算|综合营销roi/.test(norm(p.textContent))){seeds.push(p);break;}}
    }
    const candidates=[...new Set(seeds)].filter(e=>{if(!visible(e)||!/为商品添加抖音号/.test(norm(e.textContent))||/投放日预算|综合营销roi/.test(norm(e.textContent))||!confirm(e,visible,true))return false;const r=e.getBoundingClientRect();return r.width>=260&&r.height>=150;});
    const leaf=candidates.filter(e=>!candidates.some(x=>x!==e&&e.contains(x)));return leaf.length===1?leaf[0]:null;
