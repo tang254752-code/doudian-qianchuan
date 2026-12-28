@@ -10,7 +10,7 @@
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
-      "version": "1.5.6"
+      "version": "1.5.7"
     }
   },
   "unchangedCore": {
@@ -57,8 +57,8 @@
       "note": "1.0.60 (qianchuan 1.4.54): bump moduleVersion 1.4.54"
     },
     "cleaner/scanner.js": {
-      "sha256": "3803774911384cae9a5176da21c36f9b6c54f8012968acd4f259aaa5219a906f",
-      "note": "1.0.61 (cleaner 1.5.6): physical remove old [data-qcc-host] + qccActiveGen mutex lock; sequential row checkbox ticking waiting for 已选X个 toolbar sync + reconcile pass; compact 316px sidebar with scrollable .plans-list (152px) & #groups (176px)"
+      "sha256": "63c1e4ca746bf8d34f7ee6ef03d51bd5274cde08fd0794993f52a0baccc3a68a",
+      "note": "1.0.62 (cleaner 1.5.7): 生态建议 now runs both filter groups separately (素材评估 4 items -> clear -> 素材状态 4 items); add hasReviewBadge for accurate queue labels; preserve badge flags in autoCurrent()"
     },
     "qianchuan/content.js": {
       "sha256": "ce7758ecc3bc4893db9d8b375db6f7dca4d18066c8519456ca3586b3cf88bc88",

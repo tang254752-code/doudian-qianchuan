@@ -1,3 +1,15 @@
+Izumi Konata 1.0.62（千川一键清理 1.5.7 · 生态建议分两轮先评估后状态）
+
+1. **「生态建议」改为两组分开两轮清理**（`cleaner/scanner.js`）：
+   - 黄色 `限`：保持不变（仅「素材评估」4 项）；
+   - `审核建议`：保持不变（仅「素材状态」4 项）；
+   - `生态建议`：`hasLimit=true` 且 `hasReviewAdvice=true`，严格按 **第 1 轮「素材评估」4 项 → 清空 → 第 2 轮「素材状态」4 项** 分开清理，绝不同时勾选两组。
+2. **区分队列真实来源标签并保留 `autoCurrent()` 缓存标记**（`cleaner/scanner.js`）：
+   - 新增 `hasReviewBadge`，队列卡片对仅带 `生态建议` 的计划准确显示 `生态建议→评估、状态`（不再误显示为 `审核→状态`）；
+   - `autoCurrent()` 复用 `previous` 记录时完整保留 `hasLimitBadge`、`hasEcoAdvice`、`hasReviewBadge`。
+
+------ 以下为 1.0.61 说明 ------
+
 Izumi Konata 1.0.61（千川一键清理 1.5.6 · 防重叠互斥 + 逐条勾选计数同步 + 紧凑滑动队列）
 
 1. **彻底消除新旧面板重叠与双实例打架**（`cleaner/scanner.js`）：

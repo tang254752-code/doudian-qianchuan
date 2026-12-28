@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Izumi Konata",
-  "version": "1.0.61",
+  "version": "1.0.62",
   "minimum_chrome_version": "102",
   "description": "千川一键清理、千川批量计划、抖店相似品，三个独立工具在同一工作台切换。",
   "permissions": [

@@ -1,4 +1,4 @@
-/* 千川一键扫描 1.5.6：兼容乘方与全域，紧凑侧边栏+内部滑动队列/分组，新旧面板互斥销毁，逐条勾选同步计数防漏选。 */
+/* 千川一键扫描 1.5.7：兼容乘方与全域，生态建议分开两轮清理（先素材评估→再素材状态），紧凑滑动队列+互斥防重叠+逐条勾选同步。 */
 (function(){
 const __qccScope = {};
 (function (root) {
@@ -582,9 +582,10 @@ const __qccScope = {};
     }
     const hasLimitBadge=scopes.some(scope=>controls(scope,['限']).length>0||controlText(scope)==='限');
     const hasEcoAdvice=scopes.some(scope=>controls(scope,['生态建议']).length>0||controlText(scope)==='生态建议');
+    const hasReviewBadge=scopes.some(scope=>controls(scope,['审核建议']).length>0||controlText(scope)==='审核建议');
     const hasLimit=hasLimitBadge||hasEcoAdvice;
-    const hasReviewAdvice=scopes.some(scope=>controls(scope,['审核建议']).length>0||controlText(scope)==='审核建议');
-    return {hasLimit,hasLimitBadge,hasEcoAdvice,hasReviewAdvice,needsScan:hasLimit||hasReviewAdvice,statusIdentified:scopes.length>0};
+    const hasReviewAdvice=hasReviewBadge||hasEcoAdvice;
+    return {hasLimit,hasLimitBadge,hasEcoAdvice,hasReviewBadge,hasReviewAdvice,needsScan:hasLimit||hasReviewAdvice,statusIdentified:scopes.length>0};
   }
   function planRows(){return withVisCache(()=>{
     const rows=[...document.querySelectorAll(ROW)].filter(visible);
@@ -1044,7 +1045,7 @@ const __qccScope = {};
   const localTest = location.hostname === '127.0.0.1' && document.querySelector('[data-qcc-test]');
   if (!allowedHost && !localTest) { alert('请先打开千川商品计划的“素材 → 视频”页，再点这个扩展图标。'); return; }
   const singleton = '__qccOneClickScannerV1';
-  if (window[singleton]) { if(window[singleton].version!=='1.5.6'){alert('扩展已更新为 1.5.6（防重叠互斥 + 逐条勾选计数同步 + 紧凑滑动队列），请先刷新当前千川网页，再重新打开清理面板。');return;}window[singleton].start(); return; }
+  if (window[singleton]) { if(window[singleton].version!=='1.5.7'){alert('扩展已更新为 1.5.7（生态建议分两轮先评估后状态），请先刷新当前千川网页，再重新打开清理面板。');return;}window[singleton].start(); return; }
   // Physically remove any previous [data-qcc-host] left by an earlier reloaded extension world
   // and bump shared DOM generation token so any zombie observer/loop stops immediately.
   const myGen = String((Number(document.documentElement.dataset.qccActiveGen || 0) || 0) + 1);
@@ -1120,7 +1121,7 @@ const __qccScope = {};
   `;
   shadow.append(style);
   const panel = document.createElement('section'); panel.className = 'panel';
-  panel.innerHTML = `<header title="拖动移动"><div class="hdr-title"><span class="hdr-dot"></span><strong>千川自动清理</strong><span class="ver-badge">v1.5.6</span></div><div class="window-actions"><button id="collapse" aria-expanded="true">收起</button><button id="close">关闭</button></div></header><div id="miniStatus" role="status"></div><div class="body">
+  panel.innerHTML = `<header title="拖动移动"><div class="hdr-title"><span class="hdr-dot"></span><strong>千川自动清理</strong><span class="ver-badge">v1.5.7</span></div><div class="window-actions"><button id="collapse" aria-expanded="true">收起</button><button id="close">关闭</button></div></header><div id="miniStatus" role="status"></div><div class="body">
   <div class="bar-main"><button id="runQueue" class="primary">按队列清理</button><button id="scanQueue">扫描队列</button><button id="rescan">当前计划</button></div>
   <div class="bar-sub"><button id="discover" class="ghost">扫并清理</button><button id="export" class="ghost" title="导出扫描结果 CSV">导出CSV</button><button id="diagnose" class="ghost" title="导出识别诊断 JSON">导出诊断</button></div>
   <div id="scope" class="muted"></div><div id="status" class="status" role="status"></div><div id="plans"></div>
@@ -1294,11 +1295,12 @@ const __qccScope = {};
     const hasRecordFlags=typeof record?.hasLimit==='boolean'&&typeof record?.hasReviewAdvice==='boolean';
     const listed=hasRecordFlags?null:D.planRows().find(plan=>plan.planId===expected.planId),indicators=hasRecordFlags?record:(listed?.statusIdentified?listed:record);
     if(typeof indicators?.hasLimit!=='boolean'||typeof indicators?.hasReviewAdvice!=='boolean')throw Error('未识别当前计划状态区的“限”、“生态建议”或“审核建议”，请返回商品计划列表启动，未猜测筛选组别。');
-    if(record){record.hasLimit=indicators.hasLimit;record.hasLimitBadge=indicators.hasLimitBadge;record.hasEcoAdvice=indicators.hasEcoAdvice;record.hasReviewAdvice=indicators.hasReviewAdvice;}
+    if(record){record.hasLimit=indicators.hasLimit;record.hasLimitBadge=indicators.hasLimitBadge;record.hasEcoAdvice=indicators.hasEcoAdvice;record.hasReviewBadge=indicators.hasReviewBadge;record.hasReviewAdvice=indicators.hasReviewAdvice;}
     const groups=[];if(indicators.hasLimit)groups.push(C.TARGET_LABELS.slice(0,4));if(indicators.hasReviewAdvice)groups.push(C.TARGET_LABELS.slice(4));
     if(!groups.length){if(record){record.rows=[];record.complete=true;record.skipped=true;}log('当前计划无“限”、“生态建议”或“审核建议”，已跳过筛选和删除。');return true;}
     const evalTag=[indicators.hasLimitBadge?'限':'',indicators.hasEcoAdvice?'生态建议':''].filter(Boolean).join('/')||'限';
-    log('按计划标记处理：'+groups.map(labels=>labels[0]===C.TARGET_LABELS[0]?evalTag+' → 素材评估四项':'审核建议 → 素材状态四项').join('；')+'。');
+    const revTag=[indicators.hasReviewBadge?'审核建议':'',indicators.hasEcoAdvice?'生态建议':''].filter(Boolean).join('/')||'审核建议';
+    log('按计划标记处理：'+(indicators.hasEcoAdvice&&!indicators.hasLimitBadge&&!indicators.hasReviewBadge?'生态建议 → 分两轮（先素材评估四项，清空后再素材状态四项）':groups.map(labels=>labels[0]===C.TARGET_LABELS[0]?evalTag+' → 素材评估四项':revTag+' → 素材状态四项').join('；'))+'。');
     // A selection toolbar hides the filter controls. Finish the verified visible problems before opening filters.
     if(D.selectedVideoIds().length){
       const labels=groups.flat(),snapshot=D.scan();capture(snapshot);
@@ -1353,7 +1355,7 @@ const __qccScope = {};
     if(!state.snapshot.planView||!state.planId){status('请先打开计划的“素材 → 视频”，或在计划列表点“连续清理计划（自动下一条）”。',true);return;}
     if(D.blockingDialogs().length){status('当前已有平台弹窗。若是上一批留下的删除弹窗，可点“继续当前待确认弹窗”，不会重复点删除。');return;}
     state.continuation=null;state.busy=true;state.autoRunning=true;state.stopped=false;state.autoRemoved=0;state.autoSkipped=0;render();
-    const previous=state.plans.find(plan=>plan.planId===state.planId),record={planId:state.planId,name:previous?.name||'当前计划 '+state.planId,hasLimit:previous?.hasLimit,hasReviewAdvice:previous?.hasReviewAdvice,stage:'reading',rows:previous?.rows||[],processed:previous?.processed||0};state.plans=state.plans.filter(plan=>plan.planId!==state.planId);state.plans.push(record);renderPlans();
+    const previous=state.plans.find(plan=>plan.planId===state.planId),record={planId:state.planId,name:previous?.name||'当前计划 '+state.planId,hasLimit:previous?.hasLimit,hasLimitBadge:previous?.hasLimitBadge,hasEcoAdvice:previous?.hasEcoAdvice,hasReviewBadge:previous?.hasReviewBadge,hasReviewAdvice:previous?.hasReviewAdvice,stage:'reading',rows:previous?.rows||[],processed:previous?.processed||0};state.plans=state.plans.filter(plan=>plan.planId!==state.planId);state.plans.push(record);renderPlans();
     try{if(state.snapshot.readError)throw Error(state.snapshot.readError);capture(await waitPlan(state.planId,C.pageIdentity(location.href),{readyOnly:true}));record.stage='processing';await cleanPlan(record);record.processed=(previous?.processed||0)+state.autoRemoved;if(state.pending){record.pending=state.queue.length;record.stage='pending';rememberPending('current');return;}record.stage=state.stopped?'stopped':'done';state.autoRunning=false;finish(`${state.stopped?'已停止自动清理':'当前计划自动清理完成'}：已处理 ${state.autoRemoved} 条，状态标记对应的筛选组及可识别素材分页已检查。`);}
     catch(error){record.error=error.message;record.stage='error';record.processed=(previous?.processed||0)+state.autoRemoved;fail(error);}finally{state.autoRunning=false;if(!state.pending)state.busy=false;render();renderPlans();}
   }
@@ -1487,8 +1489,10 @@ const __qccScope = {};
       const box=document.createElement('details'),summary=document.createElement('summary');box.open=plan.rows.length>0;
       const phase=plan.error?'读取失败':({queued:'待处理',reading:'读取中',processing:'清理中',done:'已完成',stopped:'已暂停',pending:'待确认'}[plan.stage]||'');
       summary.textContent=`${plan.name||plan.planId} · ${phase}${plan.stage==='queued'?'':' · '+(plan.processed||0)+'/'+plan.rows.length+(plan.pending?' (待确认'+plan.pending+')':'')}`;summary.title=summary.textContent;box.append(summary);
-      const evalLabel=plan.hasLimit?[plan.hasLimitBadge?'限':'',plan.hasEcoAdvice?'生态建议':''].filter(Boolean).join('/')||'限':'';
-      const p=document.createElement('p');p.className='muted';p.textContent='ID: '+plan.planId+' · '+[evalLabel?evalLabel+'→评估':'',plan.hasReviewAdvice?'审核→状态':''].filter(Boolean).join('、')+(plan.error?' · '+plan.error:plan.rows.length?' · '+[...new Set(plan.rows.flatMap(row=>row.labels))].join('、'):'');box.append(p);
+      const modeDesc=plan.hasEcoAdvice&&!plan.hasLimitBadge&&!plan.hasReviewBadge
+        ?'生态建议→评估、状态'
+        :[plan.hasLimit?([plan.hasLimitBadge?'限':'',plan.hasEcoAdvice?'生态建议':''].filter(Boolean).join('/')||'限')+'→评估':'',plan.hasReviewAdvice?([plan.hasReviewBadge?'审核':'',plan.hasEcoAdvice?'生态建议':''].filter(Boolean).join('/')||'审核')+'→状态':''].filter(Boolean).join('、');
+      const p=document.createElement('p');p.className='muted';p.textContent='ID: '+plan.planId+' · '+modeDesc+(plan.error?' · '+plan.error:plan.rows.length?' · '+[...new Set(plan.rows.flatMap(row=>row.labels))].join('、'):'');box.append(p);
       if(plan.filterGroups?.some(group=>group.missing.length)){const coverage=document.createElement('p');coverage.className='muted';coverage.textContent=plan.filterGroups.filter(group=>group.missing.length).map(group=>group.group+'缺少 '+group.missing.join('、')).join('；');box.append(coverage);}
       if(plan.rows.length||plan.error){const open=document.createElement('button');open.textContent='重新清理此计划';open.disabled=state.busy;open.onclick=async event=>{
         if(!event.isTrusted||state.busy)return;state.busy=true;state.autoRunning=true;state.stopped=false;state.autoRemoved=0;state.autoSkipped=0;state.continuation=null;delete plan.error;plan.stage='reading';render();renderPlans();status('正在重新读取并清理计划 '+plan.planId+'。');
@@ -1514,7 +1518,7 @@ const __qccScope = {};
         if(current.planView&&((!fromCurrent&&!scanOnly)||!allPlans.some(plan=>plan.planId===currentId)))if(!allPlans.length){await closePlan(currentId);allPlans=D.planRows();}
         if(!allPlans.length)throw new Error('未识别计划列表中的“素材”入口。请返回商品计划列表；若仍无法识别，请导出诊断。');
         const currentIndex=fromCurrent&&currentId?allPlans.findIndex(plan=>plan.planId===currentId):0;if(currentIndex<0)throw new Error('当前计划在列表中的位置未识别，未猜测下一条计划。');
-        const candidates=allPlans.slice(currentIndex);state.plans=candidates.filter(plan=>plan.needsScan).map(({planId,name,hasLimit,hasLimitBadge,hasEcoAdvice,hasReviewAdvice})=>({planId,name,hasLimit,hasLimitBadge,hasEcoAdvice,hasReviewAdvice,stage:'queued',rows:[],processed:0}));
+        const candidates=allPlans.slice(currentIndex);state.plans=candidates.filter(plan=>plan.needsScan).map(({planId,name,hasLimit,hasLimitBadge,hasEcoAdvice,hasReviewBadge,hasReviewAdvice})=>({planId,name,hasLimit,hasLimitBadge,hasEcoAdvice,hasReviewBadge,hasReviewAdvice,stage:'queued',rows:[],processed:0}));
         state.planQueuePage=page;state.queueSkipped=candidates.length-state.plans.length;state.queueEarlier=Boolean(fromCurrent&&currentId);render();renderPlans();
         log(`扫描列表 ${allPlans.length} 个计划，已先汇总 ${state.plans.length} 个标记计划到队列；跳过 ${state.queueSkipped} 个无标记计划。`);
         if(!state.plans.length){state.autoRunning=false;state.busy=false;scan();status(`本次范围 ${candidates.length} 个计划均未识别到状态区的“限”、“生态建议”或“审核建议”，已全部跳过，没有打开素材或提交删除。`);return;}
@@ -1524,7 +1528,7 @@ const __qccScope = {};
       const plans=state.plans.filter(plan=>['queued','stopped'].includes(plan.stage)),skipped=state.queueSkipped||0;
       for(let i=0;i<plans.length;i++){
         if(state.stopped)break;if(!samePage(page))throw new Error('账户或页面路径已改变，已停止查找。');
-        const plan=plans[i];delete plan.error;plan.stage='reading';state.mode='discover';renderPlans();status(`按队列逐条清理 ${i+1}/${plans.length}：计划 ${plan.planId}（${[plan.hasLimitBadge?'限':'',plan.hasEcoAdvice?'生态建议':'',plan.hasReviewAdvice?'审核建议':''].filter(Boolean).join('、')||'限'}）。已跳过 ${skipped} 个无标记计划。`);
+        const plan=plans[i];delete plan.error;plan.stage='reading';state.mode='discover';renderPlans();status(`按队列逐条清理 ${i+1}/${plans.length}：计划 ${plan.planId}（${[plan.hasLimitBadge?'限':'',plan.hasEcoAdvice?'生态建议':'',plan.hasReviewBadge?'审核建议':''].filter(Boolean).join('、')||'限'}）。已跳过 ${skipped} 个无标记计划。`);
         await switchOrOpenPlan(plan.planId,page);
         let snapshot;
         try{snapshot=await waitPlan(plan.planId,page,{readyOnly:true});}
@@ -1578,7 +1582,7 @@ const __qccScope = {};
     for (const record of Object.values(state.receipts).filter(record => !state.snapshot.rows.some(row => row.id === record.id))) rows.push([state.planId, record.id, (record.labels||[record.label]).join('；'), record.result, record.at]);
     const url = URL.createObjectURL(new Blob([C.csv(rows)], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = '千川一键扫描结果.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
   });
-  $('diagnose').addEventListener('click',()=>{const data={version:'1.5.6',at:new Date().toISOString(),expected:{planId:state.planId,accountId:state.accountId},lastMismatch:state.mismatch,page:D.diagnosis(),filterControls:D.filterDiagnosis(),plans:state.plans,receipts:state.receipts,logs:state.messages,readHistory:state.readHistory,displayedSnapshot:state.snapshot&&{...context(state.snapshot),rowCount:state.snapshot.rows.length,matched:state.snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:state.snapshot.declaredVideoCount,empty:state.snapshot.empty,emptyEvidence:state.snapshot.emptyEvidence,filterState:state.snapshot.filterState}};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='千川识别诊断.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
+  $('diagnose').addEventListener('click',()=>{const data={version:'1.5.7',at:new Date().toISOString(),expected:{planId:state.planId,accountId:state.accountId},lastMismatch:state.mismatch,page:D.diagnosis(),filterControls:D.filterDiagnosis(),plans:state.plans,receipts:state.receipts,logs:state.messages,readHistory:state.readHistory,displayedSnapshot:state.snapshot&&{...context(state.snapshot),rowCount:state.snapshot.rows.length,matched:state.snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:state.snapshot.declaredVideoCount,empty:state.snapshot.empty,emptyEvidence:state.snapshot.emptyEvidence,filterState:state.snapshot.filterState}};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='千川识别诊断.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
   let refreshTimer,refreshScheduled=false;
   const runIdleScan=()=>{
     refreshScheduled=false;
@@ -1603,7 +1607,7 @@ const __qccScope = {};
     },2500);
   }); observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes:true, attributeFilter:['hidden','aria-busy','aria-selected'] });
   function start(){if(retireIfStale())return;state.hidden=false;scan();if(state.busy)return;if((state.snapshot.planView&&state.planId)||D.planRows().length)discover({scanOnly:true});}
-  window[singleton] = { scan,start,version:'1.5.6' };
+  window[singleton] = { scan,start,version:'1.5.7' };
   start();
 })();
 
