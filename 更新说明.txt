@@ -1,3 +1,16 @@
+Izumi Konata 1.0.51（千川 1.4.48 · 后台无锁 SLEEP、消除多标签 ROW 风暴与高频 CHECK 节流提速）
+
+1. **`SLEEP` 移出后台串行 `chain` 锁 + 轻量内存状态缓存**（`qianchuan/background.js`）：
+   - 原先后台每次延时 `180ms/1000ms` 都会锁死全局 `chain` 队列并白读一次 `chrome.storage.local`，堵塞 `CHECK` / `STEP` / `STOP` / `FOCUS` 等所有请求；现改为独立立即计时返回，零阻塞；
+   - 新增内存 `stateCache`（每次 `put` 同步更新，`storage.onChanged` 自动失效），大幅减少重复读盘开销。
+2. **消除多标签页 `ROW` 风暴**（`qianchuan/content.js`）：
+   - `listenStorage` 改用行状态签名（`rowSig`）过滤：无关标签页不再响应每一次 `STEP` 抢发 `ROW`，仅在本行状态/标签实际变更时刷新 UI；暂停/停止/切换 `activeId` 仍毫秒级置 `stopRequested = true`。
+3. **降低冗余 `CHECK` IPC + 加快后台轮询**：
+   - `guard()` 在 `poll()` 内按 1s 节流发 `CHECK`（配合 `listenStorage` 实时停机），关键 `step()` 边界仍强制 `guard({ force: true })`；
+   - 后台 `poll()` 间隔从 `180ms` 调快至 `110ms`。
+
+------ 以下为 1.0.50 说明 ------
+
 Izumi Konata 1.0.50（千川 1.4.47 · 自动修复千川标题框误报「请输入5-55个字」导致确定按钮变灰）
 
 1. 根据实测截图（27/55 标题下红字误报「请输入5-55个字的创意标题」，手动补 `1` 再删回即恢复蓝灯）在 `qianchuan/content.js` 的 `7/8 保存“添加自选素材”抽屉` 增加自动刷新校验：

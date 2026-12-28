@@ -1,9 +1,11 @@
 importScripts('qianchuan/core.js','qianchuan/folders.js');
 (function(){
 const DEFAULT={version:3,rows:[],historyRows:[],entryUrl:'',dailyCap:'',videoMode:'skip_video',followPages:false,preFillDelaySec:3,workerWindowId:null,running:false,paused:false,activeId:null,batchStartedAt:null,batchEndedAt:null,pausedAt:null,log:[]};
-let chain=Promise.resolve();
-const getState=async()=>{const previous=(await chrome.storage.local.get('state')).state;const s={...DEFAULT,...previous};if(previous&&Number(previous.version||0)<3){s.version=3;s.videoMode='skip_video';s.rows=s.rows.map(r=>({...r,videoMode:'skip_video'}));}return s;};
-const put=async s=>{await chrome.storage.local.set({state:s});return s;};
+const cloneState=s=>typeof structuredClone==='function'?structuredClone(s):JSON.parse(JSON.stringify(s));
+let chain=Promise.resolve(),stateCache=null;
+const getState=async()=>{if(stateCache)return cloneState(stateCache);const previous=(await chrome.storage.local.get('state')).state;const s={...DEFAULT,...previous};if(previous&&Number(previous.version||0)<3){s.version=3;s.videoMode='skip_video';s.rows=s.rows.map(r=>({...r,videoMode:'skip_video'}));}stateCache=cloneState(s);return s;};
+const put=async s=>{const copy=cloneState(s);stateCache=copy;await chrome.storage.local.set({state:copy});return s;};
+chrome.storage?.onChanged?.addListener((changes,area)=>{if(area==='local'&&changes.state)stateCache=null;});
 function note(s,text){s.log.unshift({at:new Date().toISOString(),text});s.log=s.log.slice(0,150);}
 function setBadge(text,color='#fb2b6d'){try{chrome.action.setBadgeText({text:text||''});if(text)chrome.action.setBadgeBackgroundColor({color});}catch{}}
 function notifyUser(title,message){try{if(!chrome.notifications?.create)return;chrome.notifications.create('qc-'+Date.now(),{type:'basic',iconUrl:chrome.runtime.getURL('icons/icon-128.png'),title,message:String(message||'').slice(0,220)});}catch{}}
@@ -181,7 +183,16 @@ async function handle(m,sender){
   }
   throw Error('不支持的操作');
 }
-chrome.runtime.onMessage.addListener((m,sender,reply)=>{if(!SuiteCore.acceptQianchuan(m,sender,chrome.runtime.getURL(''),chrome.runtime.id))return;const p=chain.then(()=>handle(m,sender));chain=p.catch(()=>{});p.then(v=>reply({ok:true,value:v}),e=>reply({ok:false,error:e.message}));return true;});
+chrome.runtime.onMessage.addListener((m,sender,reply)=>{
+  if(!SuiteCore.acceptQianchuan(m,sender,chrome.runtime.getURL(''),chrome.runtime.id))return;
+  if(m.type==='SLEEP'){
+    try{content(sender);}catch(e){reply({ok:false,error:e.message});return true;}
+    const ms=Math.max(0,Math.min(5000,Number(m.ms)||0));
+    setTimeout(()=>reply({ok:true,value:{ok:true}}),ms);
+    return true;
+  }
+  const p=chain.then(()=>handle(m,sender));chain=p.catch(()=>{});p.then(v=>reply({ok:true,value:v}),e=>reply({ok:false,error:e.message}));return true;
+});
 
 chrome.tabs.onRemoved.addListener(id=>{chain=chain.then(async()=>{const s=await getState();const r=s.rows.find(r=>r.tabId===id);if(r&&s.activeId===r.id){const nowIso=new Date().toISOString();r.status='needs_help';r.finishedAt=nowIso;r.message='标签页已关闭；请先查重，勿直接重建';s.paused=true;s.pausedAt=nowIso;setBadge('!','#d97706');note(s,r.message);notifyUser('Izumi Konata · 千川标签页已关闭',`${r.planName}：标签页已关闭，批次已暂停`);await put(s);}}).catch(()=>{});});
 chrome.windows.onRemoved.addListener(winId=>{chain=chain.then(async()=>{const s=await getState();if(s.workerWindowId===winId){s.workerWindowId=null;await put(s);}}).catch(()=>{});});
