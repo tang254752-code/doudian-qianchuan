@@ -6,11 +6,11 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.53"
+      "version": "1.4.54"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
-      "version": "1.5.4"
+      "version": "1.5.5"
     }
   },
   "unchangedCore": {
@@ -53,16 +53,16 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "e7e87400dd83bf28c6818a42ffb5108e718fcfbc036d27c55c0e8f7d76921555",
-      "note": "1.0.56 (qianchuan 1.4.53): honor savedSelectedIds on reload after SAVE; bump moduleVersion 1.4.53"
+      "sha256": "903ffe080dc05dbdfe25578672b694ccaa851cf16d0809fb78b7a1ade1146d3a",
+      "note": "1.0.60 (qianchuan 1.4.54): bump moduleVersion 1.4.54"
     },
     "cleaner/scanner.js": {
-      "sha256": "06e2cd77d8679c22bba7767cb5cce402a78d1b954ee624b47d813418da70f9a7",
-      "note": "1.0.59 (cleaner 1.5.4): accept stable unlabeled filter rows after 1800ms/3000ms settle without deleting them so residual rows after batch delete never abort the queue"
+      "sha256": "27fa48527190bc894a351635ecd01b9d5fe8785ca8bf1cf4b938f15e4392212d",
+      "note": "1.0.60 (cleaner 1.5.5): bump openFilterPanel retry 800ms->4000ms (end 12s) to prevent toggle-close; bump openBatchDelete wait 3s->6s + broaden 已选N个/条/项视频/素材 + fallback videoScope(); minimalist Izumi Konata sidebar UI"
     },
     "qianchuan/content.js": {
-      "sha256": "542a8519cd98d0d2c268881d732d9c65e44dfd5bad1b66cf01cb2a615a64555b",
-      "note": "1.0.56 (qianchuan 1.4.53): replace fake Enter keyup in setInput() with last char/Unidentified; bump 1.4.53"
+      "sha256": "ce7758ecc3bc4893db9d8b375db6f7dca4d18066c8519456ca3586b3cf88bc88",
+      "note": "1.0.60 (qianchuan 1.4.54): minimalist Izumi Konata floating panel UI matching cleaner sidebar; remove verbose hint copy while preserving all IDs/handlers"
     },
     "qianchuan/background.js": {
       "sha256": "f9a3ee8326a3a99db02dc114d7ce8c2de7fab68bb26d01fa86b5ebb59481a37e",

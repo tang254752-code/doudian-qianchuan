@@ -1,4 +1,4 @@
-/* 千川一键扫描 1.5.4：兼容乘方与全域，自动筛选八类问题（生态建议按“限”处理 + 跳过无标签残留行防断队），逐页多选删除并确认。 */
+/* 千川一键扫描 1.5.5：兼容乘方与全域，极简侧边栏 UI，修复勾选删除工具栏与更多筛选重试误关问题。 */
 (function(){
 const __qccScope = {};
 (function (root) {
@@ -400,9 +400,9 @@ const __qccScope = {};
     return controls(scope,['删除']).filter(el=>{
       const row=el.closest(ROW);if(row&&C.materialIds(text(row)).length)return false;
       let parent=el.parentElement;
-      for(let depth=0;parent&&scope.contains(parent)&&depth<10;depth++,parent=parent.parentElement){
+      for(let depth=0;parent&&scope.contains(parent)&&depth<12;depth++,parent=parent.parentElement){
         if(parent===table||parent.contains(table))break;
-        const value=text(parent),match=value.match(/已选(?:择|中)?\s*(\d+)\s*(?:个|条)?\s*视频/);
+        const value=text(parent),match=value.match(/已选(?:择|中)?\s*(\d+)\s*(?:个|条|项)?\s*(?:视频|素材)/);
         if(value.length<1200&&!C.materialIds(value).length&&match&&Number(match[1])===count)return true;
       }
       return false;
@@ -417,6 +417,11 @@ const __qccScope = {};
       if(candidates.length>1)throw new Error('找到多个“已选视频”删除入口，已停止；请导出诊断。');
       if(candidates.length===1)return candidates[0];
       if(scope===boundary||scope===document.body)break;
+    }
+    const fallbackScope=boundary||videoScope();
+    if(fallbackScope){
+      const candidates=toolbarCandidates(fallbackScope,table,count);
+      if(candidates.length===1)return candidates[0];
     }
     return null;
   }
@@ -471,9 +476,12 @@ const __qccScope = {};
     const fresh=freshSnapshot.rows.filter(row=>table.contains(row.el));
     const checked=fresh.filter(row=>checkbox(row.el)?.checked()).map(row=>row.id);
     if(checked.length!==ids.length || checked.some(id=>!selected.has(id))) throw new Error('实际勾选内容与核对清单不一致，未点击删除。');
-    let toolbarDelete=null;const deadline=Date.now()+3000;
-    while(!toolbarDelete&&Date.now()<deadline){toolbarDelete=findBatchDelete(table,ids.length);if(!toolbarDelete)await sleep(150);}
-    if(!toolbarDelete) throw new Error('未找到与本次勾选数量一致的“已选视频 → 删除”入口；请导出诊断。');
+    let toolbarDelete=null;const deadline=Date.now()+6000;
+    while(!toolbarDelete&&Date.now()<deadline){toolbarDelete=findBatchDelete(table,ids.length);if(!toolbarDelete)await sleep(180);}
+    if(!toolbarDelete){
+      const seen=[...new Set((text(videoScope()).match(/已选(?:择|中)?\s*\d+\s*(?:个|条|项)?\s*(?:视频|素材)/g)||[]).slice(0,4))];
+      throw new Error(`未找到与本次勾选数量(${ids.length})一致的“已选视频 → 删除”入口${seen.length?'（当前看到：'+seen.join('、')+'）':''}；请导出诊断。`);
+    }
     const finalSnapshot=scan();if(finalSnapshot.readError)throw new Error(finalSnapshot.readError);
     const finalRows=finalSnapshot.rows.filter(row=>table.contains(row.el)),finalChecked=finalRows.filter(row=>checkbox(row.el)?.checked()).map(row=>row.id);
     if(finalChecked.length!==ids.length||finalChecked.some(id=>!selected.has(id)))throw new Error('等待删除按钮期间勾选内容已变化，未点击删除。');
@@ -728,7 +736,7 @@ const __qccScope = {};
     if(trigger.length!==1)throw Error('未唯一识别“更多筛选”，不能自动查找问题素材。请导出诊断。');
     const actions=button=>{const targets=[button],scope=D.videoScope();for(let el=button.parentElement,depth=0;el&&scope.contains(el)&&depth<4;el=el.parentElement,depth++){if(!/^更多筛选\s*\d*$/.test(D.rawText(el))||el.querySelector('table'))break;targets.push(el);}return targets.flatMap(target=>[{target,kind:'click'},{target,kind:'mousedown'}]);};
     let attempts=actions(trigger[0]);
-    let attempt=0,nextAttempt=0;const end=Date.now()+8000;
+    let attempt=0,nextAttempt=0;const end=Date.now()+12000;
     while(Date.now()<end){
       check(expected,guard);const candidates=filterPanels();
       if(candidates.length>1)throw Error('多个筛选面板同时打开，已停止。');
@@ -737,14 +745,15 @@ const __qccScope = {};
         let action=attempts[attempt++];
         if(!action.target.isConnected||!D.visible(action.target)){
           const fresh=filterButton();if(fresh.length>1)throw Error('更多筛选入口不唯一，已停止。');
-          if(!fresh.length){attempt--;await sleep(60);continue;}
+          if(!fresh.length){attempt--;await sleep(100);continue;}
           attempts=actions(fresh[0]);attempt=1;action=attempts[0];trace('panel-control-refreshed','更多筛选',{trigger:fresh[0]});
         }
         trace('panel-open-'+action.kind,'更多筛选',{trigger:action.target});
         if(action.kind==='mousedown')mouseDown(action.target);else action.target.click();
-        nextAttempt=Date.now()+800;
+        // Qianchuan takes ~2.7-2.9s to render the filter panel; retrying earlier toggles it closed.
+        nextAttempt=Date.now()+4000;
       }
-      await sleep(50);
+      await sleep(150);
     }
     throw Error('未等到“更多筛选”面板，请导出诊断。');
   }
@@ -981,27 +990,79 @@ const __qccScope = {};
   const localTest = location.hostname === '127.0.0.1' && document.querySelector('[data-qcc-test]');
   if (!allowedHost && !localTest) { alert('请先打开千川商品计划的“素材 → 视频”页，再点这个扩展图标。'); return; }
   const singleton = '__qccOneClickScannerV1';
-  if (window[singleton]) { if(window[singleton].version!=='1.5.4'){alert('扩展已更新为 1.5.4（跳过无标签残留行防断队），请先刷新当前千川网页，再重新打开清理面板。');return;}window[singleton].start(); return; }
+  if (window[singleton]) { if(window[singleton].version!=='1.5.5'){alert('扩展已更新为 1.5.5（极简侧边栏 + 修复筛选/删除重试），请先刷新当前千川网页，再重新打开清理面板。');return;}window[singleton].start(); return; }
   document.querySelectorAll('[data-qcc-host]').forEach(el => { el.style.display = 'none'; });
   const host = document.createElement('div'); host.dataset.qccHost = 'oneclick';
   host.style.cssText = 'position:fixed;right:16px;top:16px;z-index:2147483646;display:block;';
   const shadow = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
   style.textContent = `
-  *{box-sizing:border-box}.panel{width:450px;max-width:calc(100vw - 24px);max-height:calc(100vh - 32px);overflow:auto;background:#f6f8fc;color:#17243b;border:1px solid #d6dfee;border-radius:14px;box-shadow:0 12px 55px #10204040;font:13px/1.65 system-ui,"Microsoft YaHei",sans-serif}header{background:#1e419d;color:white;padding:15px 18px;display:flex;justify-content:space-between;align-items:center}header strong{font-size:18px}.body{padding:14px}button{font:inherit;padding:7px 11px;border:1px solid #d2dcec;background:white;color:#243b65;border-radius:7px;cursor:pointer}button:disabled{opacity:.45;cursor:default}.primary{background:#2855df;color:white;border-color:#2855df}.danger{background:#b93831;color:white;border-color:#b93831}.bar{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.note{background:#eaf0ff;border-radius:8px;padding:10px}.muted{font-size:12px;color:#63748c}.status{white-space:pre-wrap;margin:10px 0}.error{color:#ad302a}details{margin:9px 0;border:1px solid #dbe2ed;border-radius:8px;background:white;padding:10px}summary{font-weight:600;cursor:pointer}.item{border-top:1px solid #e3e8f1;margin-top:9px;padding-top:9px}.id{font:12px Consolas,monospace;overflow-wrap:anywhere}label{cursor:pointer}.pill{display:inline-block;background:#fff0cf;color:#8e5714;border-radius:4px;padding:1px 6px;font-size:11px;margin:5px 5px 0 0}.done{color:#187b53}.logs{font-size:11px;white-space:pre-wrap;max-height:160px;overflow:auto}.review{background:#fff3da;padding:10px;border:1px solid #e3b267;border-radius:8px;white-space:pre-wrap}.panel.compact{width:370px;max-height:250px}.panel.compact header{display:none}.panel.compact .body>:not(#status):not(#pendingControls){display:none}#close{background:transparent;color:white;border-color:#6481c4}[hidden]{display:none!important}
+  *{box-sizing:border-box}
+  .panel{width:368px;max-width:calc(100vw - 24px);max-height:calc(100vh - 108px);overflow:auto;background:rgba(255,255,255,.97);color:#0f172a;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 42px rgba(15,23,42,.18),0 2px 6px rgba(15,23,42,.06);font:12.5px/1.55 system-ui,-apple-system,"Microsoft YaHei",sans-serif;backdrop-filter:blur(10px)}
+  .panel::-webkit-scrollbar{width:5px}.panel::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px}
+  header{position:sticky;top:0;z-index:2;background:#161a24;color:#f8fafc;padding:11px 13px;border-radius:13px 13px 0 0;display:flex;justify-content:space-between;align-items:center;cursor:move;touch-action:none;user-select:none;border-bottom:1px solid rgba(255,255,255,.06)}
+  .hdr-title{display:flex;align-items:center;gap:7px;min-width:0}
+  .hdr-dot{width:7px;height:7px;border-radius:99px;background:linear-gradient(135deg,#ec4899,#f43f5e);box-shadow:0 0 8px rgba(244,63,94,.65);flex-shrink:0}
+  header strong{font-size:13.5px;font-weight:600;letter-spacing:.2px;white-space:nowrap}
+  .ver-badge{font-size:10px;color:#cbd5e1;background:rgba(255,255,255,.1);padding:1px 6px;border-radius:99px;font-weight:500}
+  .window-actions{display:flex;gap:5px;flex-shrink:0}
+  .window-actions button{background:rgba(255,255,255,.08);color:#e2e8f0;border:1px solid rgba(255,255,255,.12);padding:3px 8px;border-radius:6px;font-size:11.5px}
+  .window-actions button:hover{background:rgba(255,255,255,.18)}
+  .body{padding:11px 12px 12px}
+  button{font:inherit;font-size:12px;font-weight:500;padding:6px 10px;border:1px solid #e2e8f0;background:#fff;color:#334155;border-radius:8px;cursor:pointer;transition:background .15s,border-color .15s,transform .08s,opacity .15s}
+  button:hover:not(:disabled){background:#f8fafc;border-color:#cbd5e1}
+  button:active:not(:disabled){transform:scale(.98)}
+  button:disabled{opacity:.42;cursor:default}
+  .primary{background:linear-gradient(135deg,#ec4899,#f43f5e);color:#fff;border-color:transparent;box-shadow:0 3px 10px rgba(236,72,153,.28)}
+  .primary:hover:not(:disabled){filter:brightness(1.06);background:linear-gradient(135deg,#ec4899,#f43f5e);border-color:transparent}
+  .danger{background:#ef4444;color:#fff;border-color:transparent}
+  .danger:hover:not(:disabled){background:#dc2626;border-color:transparent}
+  .ghost{background:#f8fafc;border-color:#e2e8f0;color:#475569;padding:4px 8px;font-size:11.5px}
+  .bar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+  .bar-main{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:6px;margin:0 0 6px}
+  .bar-sub{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:6px;margin:0 0 10px}
+  .muted{font-size:11px;color:#64748b;margin:4px 0}
+  #scope{font-size:11px;color:#64748b;padding:5px 8px;background:#f8fafc;border:1px solid #eef2f7;border-radius:7px;margin:0 0 6px}
+  .status{white-space:pre-wrap;margin:0 0 8px;padding:7px 9px;background:#f1f5f9;border-radius:8px;font-size:12px;color:#1e293b;border-left:3px solid #94a3b8;word-break:break-word}
+  .status.error{background:#fef2f2;color:#b91c1c;border-left-color:#ef4444}
+  #plans>p{font-size:11.5px;font-weight:600;color:#475569;margin:8px 0 4px}
+  #groups>p{font-size:11px;font-weight:600;color:#64748b;margin:8px 0 4px}
+  details{margin:5px 0;border:1px solid #e2e8f0;border-radius:9px;background:#fff;padding:7px 9px}
+  details[open]{border-color:#cbd5e1}
+  summary{font-size:12px;font-weight:600;color:#1e293b;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:6px}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"›";font-size:13px;color:#94a3b8;transition:transform .15s;flex-shrink:0}
+  details[open]>summary::after{transform:rotate(90deg)}
+  .item{border-top:1px solid #f1f5f9;margin-top:7px;padding-top:7px}
+  .id{font:11.5px ui-monospace,Consolas,monospace;overflow-wrap:anywhere;color:#334155}
+  label{cursor:pointer}
+  .pill{display:inline-block;background:#fff1f2;color:#be123c;border:1px solid #fecdd3;border-radius:99px;padding:1px 7px;font-size:10.5px;margin:4px 4px 0 0}
+  .done{color:#059669}
+  .logs{font:11px/1.5 ui-monospace,Consolas,monospace;color:#475569;white-space:pre-wrap;max-height:140px;overflow:auto;margin-top:6px}
+  .review{background:#fffbeb;padding:8px 10px;border:1px solid #fcd34d;border-radius:8px;white-space:pre-wrap;font-size:12px;margin:6px 0}
+  .panel.compact{width:330px;max-height:240px}
+  .panel.compact header{display:flex}
+  .panel.compact .body>:not(#status):not(#pendingControls){display:none}
+  .panel.collapsed{width:260px}
+  .panel.collapsed header{padding:9px 11px}
+  .panel.collapsed .ver-badge,.panel.collapsed .body{display:none}
+  #miniStatus{display:none}
+  .panel.collapsed #miniStatus{display:block;padding:6px 11px;max-height:46px;overflow:hidden;font-size:11.5px;color:#334155;background:#f8fafc}
+  #miniStatus.error{color:#b91c1c;background:#fef2f2}
+  .sec-fold{margin-top:8px;background:#f8fafc}
+  [hidden]{display:none!important}
   `;
   shadow.append(style);
-  style.textContent += `
-  .panel{max-height:calc(100vh - 136px)}header{position:sticky;top:0;z-index:1;cursor:move;touch-action:none;user-select:none}.window-actions{display:flex;gap:6px;flex-shrink:0}#collapse{background:transparent;color:white;border-color:#6481c4}.panel.compact header{display:flex}.panel.collapsed{width:300px}.panel.collapsed header{padding:10px 12px}.panel.collapsed header strong{font-size:15px}.panel.collapsed header small,.panel.collapsed header br,.panel.collapsed .body{display:none}#miniStatus{display:none}.panel.collapsed #miniStatus{display:block;padding:6px 12px;max-height:52px;overflow:hidden;font-size:12px}
-  `;
   const panel = document.createElement('section'); panel.className = 'panel';
-  panel.innerHTML = `<header title="拖动标题栏可移动面板"><div><strong>千川自动清理</strong><br><small>1.5.4 · 兼容乘方与全域 · 队列清理</small></div><div class="window-actions"><button id="collapse" aria-expanded="true">收起</button><button id="close">关闭</button></div></header><div id="miniStatus" role="status"></div><div class="body">
-  <div class="note">点击图标先把带“限”、“生态建议”或“审核建议”的计划汇总到待处理队列，再点“按队列逐条清理”。黄色“限”和“生态建议”只选素材评估问题项；“审核建议”只选素材状态问题项。每组最多四项，菜单提供几项就选几项，缺少项会显示在记录中。两种标记都有时分两轮，先清掉上一组标签。命中视频自动多选→删除→确定。队列按顺序逐条处理，当前计划完成或筛选为空后自动下一条；结果不明确时暂停，不重复提交。</div>
-  <div class="bar"><button id="scanQueue">只扫描到队列</button><button id="runQueue" class="primary">按队列逐条清理</button><button id="discover">扫描并按队列清理</button><button id="rescan">仅清理当前计划</button><button id="export">导出扫描结果</button><button id="diagnose">导出诊断</button></div><div id="scope" class="muted"></div><div id="status" class="status" role="status"></div><div id="plans"></div>
-  <div id="groups"></div><div id="review" class="review" hidden></div>
-  <div class="bar"><button id="prepare" class="danger">删除并继续下一条</button><button id="resumeConfirmation" class="primary" hidden>继续当前待确认弹窗</button><button id="stop" hidden>停止后续处理</button></div>
-  <div id="pendingControls" hidden><div class="bar"><button id="checkPending" class="primary">继续确认并检查结果</button><button id="skipPending">保留待确认，结束本批</button><button id="stopPending">停止</button></div></div>
-  <details><summary>本次操作记录</summary><div id="logs" class="logs"></div></details><p class="muted">只查找当前列表状态区有“限”、“生态建议”或“审核建议”的计划，按“限 / 生态建议”筛选素材评估四项、按“审核建议”筛选素材状态四项，并检查素材分页。计划列表其他分页未检查；会话记录用于跳过已提交视频。</p></div>`;
+  panel.innerHTML = `<header title="拖动移动"><div class="hdr-title"><span class="hdr-dot"></span><strong>千川自动清理</strong><span class="ver-badge">v1.5.5</span></div><div class="window-actions"><button id="collapse" aria-expanded="true">收起</button><button id="close">关闭</button></div></header><div id="miniStatus" role="status"></div><div class="body">
+  <div class="bar-main"><button id="runQueue" class="primary">按队列清理</button><button id="scanQueue">扫描队列</button><button id="rescan">当前计划</button></div>
+  <div class="bar-sub"><button id="discover" class="ghost">扫并清理</button><button id="export" class="ghost" title="导出扫描结果 CSV">导出CSV</button><button id="diagnose" class="ghost" title="导出识别诊断 JSON">导出诊断</button></div>
+  <div id="scope" class="muted"></div><div id="status" class="status" role="status"></div><div id="plans"></div>
+  <div class="bar"><button id="prepare" class="danger">删除并下一条</button><button id="resumeConfirmation" class="primary" hidden>继续确认弹窗</button><button id="stop" hidden>停止</button></div>
+  <div id="pendingControls" hidden><div class="bar"><button id="checkPending" class="primary">继续检查</button><button id="skipPending">保留并结束</button><button id="stopPending">停止</button></div></div>
+  <div id="review" class="review" hidden></div>
+  <details class="sec-fold"><summary>标签分组明细</summary><div id="groups"></div></details>
+  <details class="sec-fold"><summary>操作记录</summary><div id="logs" class="logs"></div></details></div>`;
   shadow.append(panel); document.documentElement.append(host);
   const $ = id => shadow.getElementById(id);
   const state = { hidden: false, snapshot: null, planId: '', accountId: '', key: '', receipts: {}, selected: new Set(), label: C.TARGET_LABELS[0], busy: false, stopped: false, queue: [], pending: '', messages: [], storageOk: true, baseline: new Map(), successMessage: '', plans: [], mode: '', mismatch: null, confirmationSent:false, confirmationIssue:'', checkingPending:false,autoRunning:false,autoRemoved:0,autoSkipped:0,readHistory:[] };
@@ -1437,7 +1498,7 @@ const __qccScope = {};
     for (const record of Object.values(state.receipts).filter(record => !state.snapshot.rows.some(row => row.id === record.id))) rows.push([state.planId, record.id, (record.labels||[record.label]).join('；'), record.result, record.at]);
     const url = URL.createObjectURL(new Blob([C.csv(rows)], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = '千川一键扫描结果.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
   });
-  $('diagnose').addEventListener('click',()=>{const data={version:'1.5.4',at:new Date().toISOString(),expected:{planId:state.planId,accountId:state.accountId},lastMismatch:state.mismatch,page:D.diagnosis(),filterControls:D.filterDiagnosis(),plans:state.plans,receipts:state.receipts,logs:state.messages,readHistory:state.readHistory,displayedSnapshot:state.snapshot&&{...context(state.snapshot),rowCount:state.snapshot.rows.length,matched:state.snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:state.snapshot.declaredVideoCount,empty:state.snapshot.empty,emptyEvidence:state.snapshot.emptyEvidence,filterState:state.snapshot.filterState}};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='千川识别诊断.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
+  $('diagnose').addEventListener('click',()=>{const data={version:'1.5.5',at:new Date().toISOString(),expected:{planId:state.planId,accountId:state.accountId},lastMismatch:state.mismatch,page:D.diagnosis(),filterControls:D.filterDiagnosis(),plans:state.plans,receipts:state.receipts,logs:state.messages,readHistory:state.readHistory,displayedSnapshot:state.snapshot&&{...context(state.snapshot),rowCount:state.snapshot.rows.length,matched:state.snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:state.snapshot.declaredVideoCount,empty:state.snapshot.empty,emptyEvidence:state.snapshot.emptyEvidence,filterState:state.snapshot.filterState}};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='千川识别诊断.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
   let refreshTimer,refreshScheduled=false;
   const runIdleScan=()=>{
     refreshScheduled=false;
@@ -1461,7 +1522,7 @@ const __qccScope = {};
     },2500);
   }); observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes:true, attributeFilter:['hidden','aria-busy','aria-selected'] });
   function start(){state.hidden=false;scan();if(state.busy)return;if((state.snapshot.planView&&state.planId)||D.planRows().length)discover({scanOnly:true});}
-  window[singleton] = { scan,start,version:'1.5.4' };
+  window[singleton] = { scan,start,version:'1.5.5' };
   start();
 })();
 
