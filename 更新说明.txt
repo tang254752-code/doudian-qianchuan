@@ -1,3 +1,19 @@
+Izumi Konata 1.0.57（千川一键清理 1.5.2 · 彻底修复前台卡顿与鼠标失灵）
+
+1. **消除强制同步重排（最大卡顿根因）**（`cleaner/scanner.js`）：
+   - `text()` 从 `el.innerText` 改为 `el.textContent`：原先 `innerText` 在 80+ 视频行与 `TreeWalker` 循环中会触发成千上万次强制同步布局重排，直接卡死主线程导致鼠标失灵；
+   - `visible()` 改为先判 `el.hidden` 和 `getClientRects().length` 再调 `getComputedStyle`，并在 `scan()` / `dialogs()` 内增加单次作用域 `WeakMap` 可见性缓存；
+   - `materialAnchors()` 当文本节点已含素材 ID 时跳过嵌套的二次 `TreeWalker`。
+2. **大幅降频 `MutationObserver` 并避开鼠标/悬停噪音**（`cleaner/scanner.js`）：
+   - 移除 `style` 和 `class` 属性监听（鼠标移动/悬停会每秒触发海量无意义回调），忽略面板自身（`[data-qcc-host]`）DOM 变动；
+   - 空闲自动复扫节流从 `800ms` 放宽至 `2500ms`，并改用 `requestIdleCallback` 在浏览器空闲帧执行，不再抢占点击与滚动主线程。
+3. **减少清理期间冗余克隆与高频轮询**（`cleaner/scanner.js`）：
+   - `controlText()` 无 `svg/img/[aria-hidden]` 子元素时跳过 `cloneNode(true)`；
+   - `findRows()` 先判行/单元格候选再调用 `checkbox()`/`controls()`；
+   - `waitPlan()` 轮询间隔放宽至 `220ms`、`inspectBatch()` 放宽至 `300ms`，保留稳定判定阈值不变，为鼠标移动与点击让出主线程。
+
+------ 以下为 1.0.56 说明 ------
+
 Izumi Konata 1.0.56（千川 1.4.53 / 抖店 0.3.28 · 全量体检修复 5 处细节隐患）
 
 1. **避免搜索/下拉框误触回车**（`qianchuan/content.js`）：`setInput()` 派发的 `keyup` 从固定 `Enter` 改为末字符键（空时 `Unidentified`），保留标题校验刷新效果，不再误提交标签或商品搜索框。
