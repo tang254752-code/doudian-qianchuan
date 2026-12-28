@@ -6,7 +6,7 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.50"
+      "version": "1.4.51"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -53,16 +53,16 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "c59e3a5b2faa3ea5dcd7e684f99613aec3b1fc305ca026ca5096a74452aee642",
-      "note": "1.0.53 (qianchuan 1.4.50): bump moduleVersion to 1.4.50"
+      "sha256": "e39546edde8a454001242cab54b36b610eb3a79d2306a7a0ddd292a91cf9d86b",
+      "note": "1.0.54 (qianchuan 1.4.51): bump moduleVersion to 1.4.51"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "2999afc905d905d4116f68b16dcf39109bbd4d2b7c3294a01d27edf859b07d9d",
-      "note": "1.0.53 (qianchuan 1.4.50): detect .oc-creative-title / .title-item-box error at depth n=6 and dispatch InputEvent + keyup to actually clear bogus 5-55 char error"
+      "sha256": "c6e2283b6d12c9fc7556df7fb04e626ec2b755df0e90d391867e4e0311b737f0",
+      "note": "1.0.54 (qianchuan 1.4.51): bridge __qcBgTimer req/res via lock-free SLEEP with ready/off handshake; bump 1.4.51"
     },
     "qianchuan/background.js": {
       "sha256": "93361f950ff4476ba36dbcbdc0ed814de89c5062355fd3f2ae54f1601db96aaa",
@@ -101,8 +101,8 @@
       "note": "1.0.39 (doudian 0.3.26): relax pixel MAE/closeRatio (7.5/0.90/ch22) + omit/include credential fallback for CDN"
     },
     "qianchuan/raf-bg.js": {
-      "sha256": "0340771d3f926214dd40bdb934d7da61ed8c3ce7465afe22ff2c2e4de20647c1",
-      "note": "1.0.48 (qianchuan 1.4.45): main-world requestAnimationFrame timer fallback when document.hidden is true"
+      "sha256": "7a15d3d3474711658ab51e2bd0fbc89a08ecf7f4253e6dca1047ad4d9f16967a",
+      "note": "1.0.54 (qianchuan 1.4.51): bridge short hidden setTimeout (16..1500ms, max 30) via postMessage->SLEEP once content.js signals ready; flush & revert on off"
     }
   }
 }

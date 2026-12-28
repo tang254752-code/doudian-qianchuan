@@ -1,3 +1,11 @@
+Izumi Konata 1.0.54（千川 1.4.51 · 后台桥接千川短定时器，彻底解决后台标题校验卡死与运行慢）
+
+1. 根据 `1.0.53` 导出 JSON（`lengthErrCount: 5, disabled: true`）与你切到标签页后红字瞬间全部消失、`确定` 自动变蓝的对比，确认 Chrome 后台节流不仅卡住 `requestAnimationFrame`，还会把千川自己的 `setTimeout` 防抖/校验（`16~1500ms`）压到 1s～60s：
+   - 升级 `qianchuan/raf-bg.js` + `qianchuan/content.js`：仅在 `document.hidden === true` 时，把千川页面 `16~1500ms` 的短 `setTimeout`（并发上限 30 个，支持 `clearTimeout` 安全取消）经 `postMessage` 桥接到后台无锁 `SLEEP` 服务，切回前台零开销走原生 `setTimeout`；
+   - `requestAnimationFrame` 兜底同步复用该桥接，后台窗口不弹前台也能按接近前台的速度完成标题校验、抽屉过渡、搜索防抖与翻页。
+
+------ 以下为 1.0.53 说明 ------
+
 Izumi Konata 1.0.53（千川 1.4.50 · 实测修复标题校验层级 n=6 与 InputEvent 清除红字）
 
 1. 在真实千川「添加自选素材」抽屉复现 `请输入5-55个字的创意标题` 后发现两个根因（`qianchuan/content.js`）：
