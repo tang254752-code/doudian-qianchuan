@@ -1,3 +1,11 @@
+Izumi Konata 1.0.52（千川 1.4.49 · 点击停止后不再自动重新勾选未选中的计划）
+
+1. 修复点击「停止」时工作台把未勾选的 `queued` 旧计划（如图中 #1–#7）全部重新勾选的 bug（`qianchuan/manager.js`）：
+   - 原先 `stop.onclick` 调用 `paint(await send('STOP'))` 未传入当前勾选集合，导致 `s.running === false` 时 `paint()` 回退为全选 `true`；
+   - 现抽出 `keptSelection()`，在停止时严格保留停止前的勾选状态并排除已完成/已中断行；刷新工作台时也会继续尊重 `s.batchIds`，不再误勾本批以外的行。
+
+------ 以下为 1.0.51 说明 ------
+
 Izumi Konata 1.0.51（千川 1.4.48 · 后台无锁 SLEEP、消除多标签 ROW 风暴与高频 CHECK 节流提速）
 
 1. **`SLEEP` 移出后台串行 `chain` 锁 + 轻量内存状态缓存**（`qianchuan/background.js`）：

@@ -6,7 +6,7 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.48"
+      "version": "1.4.49"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -53,8 +53,8 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "bfea58cc4a06bdc1fb40d64e29a3000b25d34a42cfb608ac460ef6c53ab65158",
-      "note": "1.0.51 (qianchuan 1.4.48): bump moduleVersion to 1.4.48"
+      "sha256": "721730537117d1da2ffaf18512d8f472a1f0e6c738f47ec76e77637575dbcfdb",
+      "note": "1.0.52 (qianchuan 1.4.49): preserve user selection on STOP via keptSelection() and honor batchIds after reload"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
