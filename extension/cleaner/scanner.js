@@ -1,4 +1,4 @@
-/* 千川一键扫描 1.5.3：兼容乘方与全域，自动筛选八类问题（生态建议按“限”处理），逐页多选删除并确认。 */
+/* 千川一键扫描 1.5.4：兼容乘方与全域，自动筛选八类问题（生态建议按“限”处理 + 跳过无标签残留行防断队），逐页多选删除并确认。 */
 (function(){
 const __qccScope = {};
 (function (root) {
@@ -981,7 +981,7 @@ const __qccScope = {};
   const localTest = location.hostname === '127.0.0.1' && document.querySelector('[data-qcc-test]');
   if (!allowedHost && !localTest) { alert('请先打开千川商品计划的“素材 → 视频”页，再点这个扩展图标。'); return; }
   const singleton = '__qccOneClickScannerV1';
-  if (window[singleton]) { if(window[singleton].version!=='1.5.3'){alert('扩展已更新为 1.5.3（生态建议按“限”处理 + 修复计划列表识别），请先刷新当前千川网页，再重新打开清理面板。');return;}window[singleton].start(); return; }
+  if (window[singleton]) { if(window[singleton].version!=='1.5.4'){alert('扩展已更新为 1.5.4（跳过无标签残留行防断队），请先刷新当前千川网页，再重新打开清理面板。');return;}window[singleton].start(); return; }
   document.querySelectorAll('[data-qcc-host]').forEach(el => { el.style.display = 'none'; });
   const host = document.createElement('div'); host.dataset.qccHost = 'oneclick';
   host.style.cssText = 'position:fixed;right:16px;top:16px;z-index:2147483646;display:block;';
@@ -995,7 +995,7 @@ const __qccScope = {};
   .panel{max-height:calc(100vh - 136px)}header{position:sticky;top:0;z-index:1;cursor:move;touch-action:none;user-select:none}.window-actions{display:flex;gap:6px;flex-shrink:0}#collapse{background:transparent;color:white;border-color:#6481c4}.panel.compact header{display:flex}.panel.collapsed{width:300px}.panel.collapsed header{padding:10px 12px}.panel.collapsed header strong{font-size:15px}.panel.collapsed header small,.panel.collapsed header br,.panel.collapsed .body{display:none}#miniStatus{display:none}.panel.collapsed #miniStatus{display:block;padding:6px 12px;max-height:52px;overflow:hidden;font-size:12px}
   `;
   const panel = document.createElement('section'); panel.className = 'panel';
-  panel.innerHTML = `<header title="拖动标题栏可移动面板"><div><strong>千川自动清理</strong><br><small>1.5.3 · 兼容乘方与全域 · 队列清理</small></div><div class="window-actions"><button id="collapse" aria-expanded="true">收起</button><button id="close">关闭</button></div></header><div id="miniStatus" role="status"></div><div class="body">
+  panel.innerHTML = `<header title="拖动标题栏可移动面板"><div><strong>千川自动清理</strong><br><small>1.5.4 · 兼容乘方与全域 · 队列清理</small></div><div class="window-actions"><button id="collapse" aria-expanded="true">收起</button><button id="close">关闭</button></div></header><div id="miniStatus" role="status"></div><div class="body">
   <div class="note">点击图标先把带“限”、“生态建议”或“审核建议”的计划汇总到待处理队列，再点“按队列逐条清理”。黄色“限”和“生态建议”只选素材评估问题项；“审核建议”只选素材状态问题项。每组最多四项，菜单提供几项就选几项，缺少项会显示在记录中。两种标记都有时分两轮，先清掉上一组标签。命中视频自动多选→删除→确定。队列按顺序逐条处理，当前计划完成或筛选为空后自动下一条；结果不明确时暂停，不重复提交。</div>
   <div class="bar"><button id="scanQueue">只扫描到队列</button><button id="runQueue" class="primary">按队列逐条清理</button><button id="discover">扫描并按队列清理</button><button id="rescan">仅清理当前计划</button><button id="export">导出扫描结果</button><button id="diagnose">导出诊断</button></div><div id="scope" class="muted"></div><div id="status" class="status" role="status"></div><div id="plans"></div>
   <div id="groups"></div><div id="review" class="review" hidden></div>
@@ -1199,7 +1199,8 @@ const __qccScope = {};
           state.mode='filter';runGuard(expected);
           // A stable empty first page proves this group is exhausted. Reopening the form adds no coverage.
           const freshPager=D.pagination();
-          if(onlyFirstPage&&fresh.empty&&!fresh.loading&&!fresh.readError&&D.hasFilter(labels,fresh)&&freshPager.page===1&&!freshPager.next){groupEmpty=true;log(`${groupName}已确认筛选结果为空，结束本组并继续后续队列。`);break;}
+          const freshNoMatch=!fresh.empty&&fresh.rows.length>0&&fresh.rows.every(row=>!D.matchesLabels(row,labels)&&!state.receipts[row.id]);
+          if(onlyFirstPage&&(fresh.empty||freshNoMatch)&&!fresh.loading&&!fresh.readError&&D.hasFilter(labels,fresh)&&freshPager.page===1&&!freshPager.next){groupEmpty=true;log(fresh.empty?`${groupName}已确认筛选结果为空，结束本组并继续后续队列。`:`${groupName}：筛选结果稳定显示 ${fresh.rows.length} 行，但均未显示目标问题标签（未误删），结束本组并继续后续队列。`);break;}
           const beforePage=fresh.rows.map(row=>row.id).join('|');if(!D.nextVideoPage(expected,()=>runGuard(expected)))break;
           snapshot=await waitPlan(expected.planId,page,{labels,groupName,enter:false,previousRows:beforePage});
         }
@@ -1295,14 +1296,19 @@ const __qccScope = {};
         const value=snapshotSignature(snapshot);
         lastReadError=snapshot.readError;
         const empty=snapshot.empty;
-        const matchesFilter=!wanted.length||(D.hasFilter(wanted,snapshot)&&snapshot.rows.every(row=>D.matchesLabels(row,wanted)));
+        const hasFilter=wanted.length>0&&D.hasFilter(wanted,snapshot);
+        const matchesFilter=!wanted.length||(hasFilter&&snapshot.rows.every(row=>D.matchesLabels(row,wanted)));
+        // After deleting or applying a filter, Qianchuan can keep/return rows that have no visible target badge
+        // (e.g. 素材状态 "-" with 0 matched tags). Wait longer to confirm stability, then accept without deleting them.
+        const stableUnlabeled=wanted.length>0&&hasFilter&&!empty&&snapshot.rows.length>0&&snapshot.rows.every(row=>!D.matchesLabels(row,wanted)&&!state.receipts[row.id]);
         const rowsChanged=options.previousRows===undefined||snapshot.rows.map(row=>row.id).join('|')!==options.previousRows;
-        if(!snapshot.readError&&(snapshot.rows.length||empty)&&!snapshot.loading&&matchesFilter&&rowsChanged){
-          if(value!==signature||!stableSince){signature=value;stableSince=Date.now();state.readHistory.push({at:new Date().toISOString(),planId,phase:'changed',declaredVideoCount:snapshot.declaredVideoCount,filterState:snapshot.filterState,rows:snapshot.rows.map(({id,labels})=>({id,labels}))});state.readHistory=state.readHistory.slice(-60);}
+        if(!snapshot.readError&&(snapshot.rows.length||empty)&&!snapshot.loading&&(matchesFilter||stableUnlabeled)&&rowsChanged){
+          if(value!==signature||!stableSince){signature=value;stableSince=Date.now();state.readHistory.push({at:new Date().toISOString(),planId,phase:stableUnlabeled?'changed-unlabeled':'changed',declaredVideoCount:snapshot.declaredVideoCount,filterState:snapshot.filterState,rows:snapshot.rows.map(({id,labels})=>({id,labels}))});state.readHistory=state.readHistory.slice(-60);}
           // A normal first screen may be replaced by the saved filter result after the drawer opens.
-          const hasProblems=snapshot.rows.some(row=>row.labels.length),settle=hasProblems?250:options.afterDelete?450:wanted.length?(empty?500:900):1000;
-          if(Date.now()-stableSince>=settle){state.readHistory.push({at:new Date().toISOString(),planId,phase:'accepted',rowCount:snapshot.rows.length,matched:snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:snapshot.declaredVideoCount,filterState:snapshot.filterState});return snapshot;}
-          if(!hasProblems)status(`计划 ${planId}：核对“${description}”筛选空结果……`);
+          const hasProblems=snapshot.rows.some(row=>row.labels.length);
+          const settle=hasProblems?250:stableUnlabeled?(options.afterDelete?1800:3000):options.afterDelete?450:wanted.length?(empty?500:900):1000;
+          if(Date.now()-stableSince>=settle){state.readHistory.push({at:new Date().toISOString(),planId,phase:stableUnlabeled?'accepted-unlabeled':'accepted',rowCount:snapshot.rows.length,matched:snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:snapshot.declaredVideoCount,filterState:snapshot.filterState});return snapshot;}
+          if(!hasProblems)status(stableUnlabeled?`计划 ${planId}：核对“${description}”无标签结果（不误删）……`:`计划 ${planId}：核对“${description}”筛选空结果……`);
         }else stableSince=0;
       }
       await delay(220);
@@ -1431,7 +1437,7 @@ const __qccScope = {};
     for (const record of Object.values(state.receipts).filter(record => !state.snapshot.rows.some(row => row.id === record.id))) rows.push([state.planId, record.id, (record.labels||[record.label]).join('；'), record.result, record.at]);
     const url = URL.createObjectURL(new Blob([C.csv(rows)], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = '千川一键扫描结果.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
   });
-  $('diagnose').addEventListener('click',()=>{const data={version:'1.5.3',at:new Date().toISOString(),expected:{planId:state.planId,accountId:state.accountId},lastMismatch:state.mismatch,page:D.diagnosis(),filterControls:D.filterDiagnosis(),plans:state.plans,receipts:state.receipts,logs:state.messages,readHistory:state.readHistory,displayedSnapshot:state.snapshot&&{...context(state.snapshot),rowCount:state.snapshot.rows.length,matched:state.snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:state.snapshot.declaredVideoCount,empty:state.snapshot.empty,emptyEvidence:state.snapshot.emptyEvidence,filterState:state.snapshot.filterState}};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='千川识别诊断.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
+  $('diagnose').addEventListener('click',()=>{const data={version:'1.5.4',at:new Date().toISOString(),expected:{planId:state.planId,accountId:state.accountId},lastMismatch:state.mismatch,page:D.diagnosis(),filterControls:D.filterDiagnosis(),plans:state.plans,receipts:state.receipts,logs:state.messages,readHistory:state.readHistory,displayedSnapshot:state.snapshot&&{...context(state.snapshot),rowCount:state.snapshot.rows.length,matched:state.snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:state.snapshot.declaredVideoCount,empty:state.snapshot.empty,emptyEvidence:state.snapshot.emptyEvidence,filterState:state.snapshot.filterState}};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='千川识别诊断.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
   let refreshTimer,refreshScheduled=false;
   const runIdleScan=()=>{
     refreshScheduled=false;
@@ -1455,7 +1461,7 @@ const __qccScope = {};
     },2500);
   }); observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes:true, attributeFilter:['hidden','aria-busy','aria-selected'] });
   function start(){state.hidden=false;scan();if(state.busy)return;if((state.snapshot.planView&&state.planId)||D.planRows().length)discover({scanOnly:true});}
-  window[singleton] = { scan,start,version:'1.5.3' };
+  window[singleton] = { scan,start,version:'1.5.4' };
   start();
 })();
 

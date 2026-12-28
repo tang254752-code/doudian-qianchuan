@@ -10,7 +10,7 @@
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
-      "version": "1.5.3"
+      "version": "1.5.4"
     }
   },
   "unchangedCore": {
@@ -57,8 +57,8 @@
       "note": "1.0.56 (qianchuan 1.4.53): honor savedSelectedIds on reload after SAVE; bump moduleVersion 1.4.53"
     },
     "cleaner/scanner.js": {
-      "sha256": "8ecc2424cf84d51c8020cb745e75c8bba5c9ee1020af91a2ab7b33c9e729b990",
-      "note": "1.0.58 (cleaner 1.5.3): treat 生态建议 as 限 (hasLimit=true -> 素材评估 4 items); match both 计划状态 and 投放状态 headers in planIndicators(); block-aware zero-reflow text() with WeakMap textCache fixing planRows()/LABEL_PATTERNS adjacent-div regression; exclude accountId from planContext genericIds"
+      "sha256": "06e2cd77d8679c22bba7767cb5cce402a78d1b954ee624b47d813418da70f9a7",
+      "note": "1.0.59 (cleaner 1.5.4): accept stable unlabeled filter rows after 1800ms/3000ms settle without deleting them so residual rows after batch delete never abort the queue"
     },
     "qianchuan/content.js": {
       "sha256": "542a8519cd98d0d2c268881d732d9c65e44dfd5bad1b66cf01cb2a615a64555b",
