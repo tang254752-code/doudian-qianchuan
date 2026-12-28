@@ -10,7 +10,7 @@
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
-      "version": "1.5.2"
+      "version": "1.5.3"
     }
   },
   "unchangedCore": {
@@ -57,8 +57,8 @@
       "note": "1.0.56 (qianchuan 1.4.53): honor savedSelectedIds on reload after SAVE; bump moduleVersion 1.4.53"
     },
     "cleaner/scanner.js": {
-      "sha256": "e95e1c215e1c618981076a3845a30cbbda940b38bc98a665af75ea3446c06363",
-      "note": "1.0.57 (cleaner 1.5.2): replace innerText with textContent, add scoped WeakMap visible() cache in scan()/dialogs(), skip cloneNode in controlText() when no svg/img/aria-hidden, short-circuit row candidate check before controls() in findRows(), skip nested TreeWalker in materialAnchors(), ignore [data-qcc-host] & remove style/class from MutationObserver attributeFilter, throttle idle rescan to 2500ms + requestIdleCallback, and widen waitPlan/inspectBatch poll to 220/300ms"
+      "sha256": "8ecc2424cf84d51c8020cb745e75c8bba5c9ee1020af91a2ab7b33c9e729b990",
+      "note": "1.0.58 (cleaner 1.5.3): treat 生态建议 as 限 (hasLimit=true -> 素材评估 4 items); match both 计划状态 and 投放状态 headers in planIndicators(); block-aware zero-reflow text() with WeakMap textCache fixing planRows()/LABEL_PATTERNS adjacent-div regression; exclude accountId from planContext genericIds"
     },
     "qianchuan/content.js": {
       "sha256": "542a8519cd98d0d2c268881d732d9c65e44dfd5bad1b66cf01cb2a615a64555b",
