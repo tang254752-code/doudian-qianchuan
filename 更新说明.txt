@@ -1,3 +1,11 @@
+Izumi Konata 1.0.63（千川一键清理 1.5.8 · 修复清标签瞬态消失/下拉卡死 + 失败自动跳过汇总）
+
+1. **修复清标签后控件瞬态消失**（`cleaner/scanner.js`）：`clearMaterialGroup()` 新增 `waitField()`（最高轮询 `1200ms`，每 `80ms` 重查），不再因 React 切回空输入框的 1 帧闪烁就中止整条计划。
+2. **修复下拉空占位导致放弃重试**（`cleaner/scanner.js`）：`choose()` 当 `opened` 出现但超过 `1500ms` 仍未识别到目标选项时，允许继续尝试 `focus` / `mousedown` / 外层箭头重试，并将 `opened` 的 `className` 与文本摘要写入诊断 `filterSteps`（`opened-empty`）。
+3. **单条计划失败自动跳过并继续下一条 + 失败汇总**（`cleaner/scanner.js`）：`discover()` 在无待确认弹窗、未手动停止、未切换账户/页面、未停用旧实例的前提下，单条计划打开或清理失败会自动记录原因并继续下一条；全部跑完后在状态栏和日志里列出完整失败清单。
+
+------ 以下为 1.0.62 说明 ------
+
 Izumi Konata 1.0.62（千川一键清理 1.5.7 · 生态建议分两轮先评估后状态）
 
 1. **「生态建议」改为两组分开两轮清理**（`cleaner/scanner.js`）：

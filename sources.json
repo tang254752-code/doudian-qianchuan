@@ -10,7 +10,7 @@
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
-      "version": "1.5.7"
+      "version": "1.5.8"
     }
   },
   "unchangedCore": {
@@ -57,8 +57,8 @@
       "note": "1.0.60 (qianchuan 1.4.54): bump moduleVersion 1.4.54"
     },
     "cleaner/scanner.js": {
-      "sha256": "63c1e4ca746bf8d34f7ee6ef03d51bd5274cde08fd0794993f52a0baccc3a68a",
-      "note": "1.0.62 (cleaner 1.5.7): 生态建议 now runs both filter groups separately (素材评估 4 items -> clear -> 素材状态 4 items); add hasReviewBadge for accurate queue labels; preserve badge flags in autoCurrent()"
+      "sha256": "abc2f5fababd4f81d7216cdb6646ddb9fab8427dc866711db407b9ee327b41f8",
+      "note": "1.0.63 (cleaner 1.5.8): add waitField(1200ms) in clearMaterialGroup(); retry choose() fallback actions when opened placeholder stays stuck >1500ms + trace opened-empty; auto-skip transient failed plans in discover() and output failure summary"
     },
     "qianchuan/content.js": {
       "sha256": "ce7758ecc3bc4893db9d8b375db6f7dca4d18066c8519456ca3586b3cf88bc88",

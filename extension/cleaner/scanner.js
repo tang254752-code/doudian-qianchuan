@@ -1,4 +1,4 @@
-/* 千川一键扫描 1.5.7：兼容乘方与全域，生态建议分开两轮清理（先素材评估→再素材状态），紧凑滑动队列+互斥防重叠+逐条勾选同步。 */
+/* 千川一键扫描 1.5.8：兼容乘方与全域，修复清标签瞬态消失与下拉空占位卡死；单条失败自动跳过并汇总失败清单。 */
 (function(){
 const __qccScope = {};
 (function (root) {
@@ -876,14 +876,26 @@ const __qccScope = {};
     const baselineMenus=new Set(menus(entry.trigger));
     const targets=openingTargets(entry),attempts=targets.flatMap(target=>[{target,kind:'click'},{target,kind:'mousedown'}]);
     if(entry.trigger.matches('input')&&typeof entry.trigger.focus==='function')attempts.splice(1,0,{target:entry.trigger,kind:'focus'});
-    let menu=null,attempt=0,nextAttempt=0;const deadline=Date.now()+Math.max(4200,attempts.length*420+600);
+    let menu=null,attempt=0,nextAttempt=0,openedSince=0,tracedOpened=false;const deadline=Date.now()+Math.max(5200,attempts.length*550+800);
     while(Date.now()<deadline){
       check(expected,guard);if(!D.visible(panel)){trace('panel-closed',name,entry);throw Error('点击“'+name+'”下方的请选择后筛选面板已关闭，请导出诊断。');}
       const available=menus(entry.trigger),opened=available.filter(scope=>!baselineMenus.has(scope));
       const candidates=available.filter(scope=>value===null?D.controls(scope,options).length>0:wanted.some(label=>D.controls(scope,[label]).length===1)||(allowMissing&&D.controls(scope,['首发素材','优质素材','审核通过']).length>0));
       if(candidates.length>1)throw Error('出现多个“'+(value||name)+'”选项列表，已停止。');if(candidates.length===1){menu=candidates[0];break;}
-      // Check after each action; wait long enough (>320ms) for async popups to mount before trying fallback actions.
-      if(attempt<attempts.length&&Date.now()>=nextAttempt&&!opened.length){const action=attempts[attempt++];trace('open-'+action.kind,name,entry,action.target.tagName+'.'+String(action.target.className));if(action.kind==='mousedown')mouseDown(action.target);else if(action.kind==='focus')action.target.focus({preventScroll:true});else action.target.click();nextAttempt=Date.now()+420;}await sleep(45);
+      if(opened.length){
+        if(!openedSince)openedSince=Date.now();
+        if(!tracedOpened){tracedOpened=true;trace('opened-empty',name,entry,opened.slice(0,2).map(el=>el.tagName+'.'+String(el.className||'').slice(0,60)+':'+D.text(el).slice(0,80)).join(' | '));}
+      }else{openedSince=0;tracedOpened=false;}
+      // Retry fallback actions if nothing opened OR if an empty/loading placeholder stayed stuck >1500ms.
+      const stuckOpened=openedSince>0&&Date.now()-openedSince>=1500;
+      if(attempt<attempts.length&&Date.now()>=nextAttempt&&(!opened.length||stuckOpened)){
+        const action=attempts[attempt++];
+        trace('open-'+action.kind,name,entry,action.target.tagName+'.'+String(action.target.className)+(stuckOpened?' [retry-after-empty]':''));
+        if(action.kind==='mousedown')mouseDown(action.target);else if(action.kind==='focus')action.target.focus({preventScroll:true});else action.target.click();
+        nextAttempt=Date.now()+480;
+        if(stuckOpened)openedSince=Date.now();
+      }
+      await sleep(60);
     }
     if(!menu)throw Error('“'+name+'”下拉未展开或未识别到选项，已停止，未提交删除。请导出诊断。');
     trace('menu-open',name,entry);
@@ -931,26 +943,37 @@ const __qccScope = {};
     for(const input of el.querySelectorAll('input[readonly],input[role="combobox"]'))if(D.visible(input)&&input.value?.trim())parts.push(input.value);
     return C.norm(parts.join(' '));
   }
+  async function waitField(panel,name,expected,guard,timeoutMs=1200){
+    const end=Date.now()+timeoutMs;
+    while(Date.now()<end){
+      check(expected,guard);
+      const match=field(panel,name);
+      if(match)return match;
+      await sleep(80);
+    }
+    return field(panel,name);
+  }
   async function clearMaterialGroup(panel,name,expected,guard){
     const isEmpty=value=>!value||/^(?:请选择.*|全部|不限|选择.*)$/.test(value);
     let entry=field(panel,name);if(!entry||isEmpty(displayedValue(entry.valueRoot||entry.trigger)))return;
     const hover=el=>{const EventType=el.ownerDocument.defaultView?.MouseEvent;if(EventType){el.dispatchEvent(new EventType('mouseenter',{bubbles:true}));el.dispatchEvent(new EventType('mouseover',{bubbles:true}));}};
     // Filled selects may replace the placeholder input with collapsed tags. Remove only this field's tags.
     for(let pass=0;pass<30;pass++){
-      check(expected,guard);entry=field(panel,name);if(!entry)throw Error('清除“'+name+'”标签后控件消失，请导出诊断。');
+      check(expected,guard);entry=await waitField(panel,name,expected,guard,1200);if(!entry)throw Error('清除“'+name+'”标签后控件消失，请导出诊断。');
       const root=entry.valueRoot||entry.trigger,before=displayedValue(root);if(isEmpty(before)){trace('chips-cleared',name,entry);return;}
       hover(root);
       const allClear=[...root.querySelectorAll('[class*="select__clear" i],[class*="select-clear" i],[class*="selectClear" i],[class*="clear-icon" i],[class*="clearIcon" i]')].filter(el=>D.visible(el)&&!el.closest('[class*="tag" i],[class*="choice" i]'));
       const tagCloses=[...root.querySelectorAll('[class*="close" i],[class*="choice-remove" i],[class*="choice__remove" i],[aria-label="移除标签"],[aria-label="删除标签"]')].filter(el=>D.visible(el)&&!el.closest(MENU)&&Boolean(el.closest('[class*="tag" i],[class*="choice" i]')));
       const nodes=allClear.length?allClear:tagCloses,targets=[...new Set(nodes)].filter(el=>!nodes.some(other=>other!==el&&other.contains(el)));
       if(!targets.length)break;if(allClear.length&&targets.length!==1)throw Error('素材字段清除入口不唯一，已停止。');
-      trace('clear-tag',name,entry);targets[0].click();await sleep(70);
-      const fresh=field(panel,name);if(!fresh)throw Error('清除素材标签后控件消失，已停止。');
+      trace('clear-tag',name,entry);targets[0].click();await sleep(80);
+      // React briefly unmounts the collapsed chip box while restoring the empty input; wait up to 1200ms.
+      const fresh=await waitField(panel,name,expected,guard,1200);if(!fresh)throw Error('清除素材标签后控件消失，已停止。');
       if(displayedValue(fresh.valueRoot||fresh.trigger)===before)break;
     }
-    entry=field(panel,name);if(entry&&isEmpty(displayedValue(entry.valueRoot||entry.trigger))){trace('chips-cleared',name,entry);return;}
+    entry=await waitField(panel,name,expected,guard,1200);if(entry&&isEmpty(displayedValue(entry.valueRoot||entry.trigger))){trace('chips-cleared',name,entry);return;}
     await choose(panel,name,null,expected,guard);check(expected,guard);
-    const after=field(panel,name);if(!after)throw Error('清除“'+name+'”标签后控件消失，请导出诊断。');if(!isEmpty(displayedValue(after.valueRoot||after.trigger)))throw Error('“'+name+'”旧标签仍在，已停止切换组别。');
+    const after=await waitField(panel,name,expected,guard,1200);if(!after)throw Error('清除“'+name+'”标签后控件消失，请导出诊断。');if(!isEmpty(displayedValue(after.valueRoot||after.trigger)))throw Error('“'+name+'”旧标签仍在，已停止切换组别。');
   }
   async function applyProblemFilter(label,expected,{guard}={}){
     const labels=[...new Set(Array.isArray(label)?label:[label])];
@@ -1045,7 +1068,7 @@ const __qccScope = {};
   const localTest = location.hostname === '127.0.0.1' && document.querySelector('[data-qcc-test]');
   if (!allowedHost && !localTest) { alert('请先打开千川商品计划的“素材 → 视频”页，再点这个扩展图标。'); return; }
   const singleton = '__qccOneClickScannerV1';
-  if (window[singleton]) { if(window[singleton].version!=='1.5.7'){alert('扩展已更新为 1.5.7（生态建议分两轮先评估后状态），请先刷新当前千川网页，再重新打开清理面板。');return;}window[singleton].start(); return; }
+  if (window[singleton]) { if(window[singleton].version!=='1.5.8'){alert('扩展已更新为 1.5.8（修复清标签/下拉重击 + 单条失败自动跳过汇总），请先刷新当前千川网页，再重新打开清理面板。');return;}window[singleton].start(); return; }
   // Physically remove any previous [data-qcc-host] left by an earlier reloaded extension world
   // and bump shared DOM generation token so any zombie observer/loop stops immediately.
   const myGen = String((Number(document.documentElement.dataset.qccActiveGen || 0) || 0) + 1);
@@ -1121,7 +1144,7 @@ const __qccScope = {};
   `;
   shadow.append(style);
   const panel = document.createElement('section'); panel.className = 'panel';
-  panel.innerHTML = `<header title="拖动移动"><div class="hdr-title"><span class="hdr-dot"></span><strong>千川自动清理</strong><span class="ver-badge">v1.5.7</span></div><div class="window-actions"><button id="collapse" aria-expanded="true">收起</button><button id="close">关闭</button></div></header><div id="miniStatus" role="status"></div><div class="body">
+  panel.innerHTML = `<header title="拖动移动"><div class="hdr-title"><span class="hdr-dot"></span><strong>千川自动清理</strong><span class="ver-badge">v1.5.8</span></div><div class="window-actions"><button id="collapse" aria-expanded="true">收起</button><button id="close">关闭</button></div></header><div id="miniStatus" role="status"></div><div class="body">
   <div class="bar-main"><button id="runQueue" class="primary">按队列清理</button><button id="scanQueue">扫描队列</button><button id="rescan">当前计划</button></div>
   <div class="bar-sub"><button id="discover" class="ghost">扫并清理</button><button id="export" class="ghost" title="导出扫描结果 CSV">导出CSV</button><button id="diagnose" class="ghost" title="导出识别诊断 JSON">导出诊断</button></div>
   <div id="scope" class="muted"></div><div id="status" class="status" role="status"></div><div id="plans"></div>
@@ -1529,22 +1552,46 @@ const __qccScope = {};
       for(let i=0;i<plans.length;i++){
         if(state.stopped)break;if(!samePage(page))throw new Error('账户或页面路径已改变，已停止查找。');
         const plan=plans[i];delete plan.error;plan.stage='reading';state.mode='discover';renderPlans();status(`按队列逐条清理 ${i+1}/${plans.length}：计划 ${plan.planId}（${[plan.hasLimitBadge?'限':'',plan.hasEcoAdvice?'生态建议':'',plan.hasReviewBadge?'审核建议':''].filter(Boolean).join('、')||'限'}）。已跳过 ${skipped} 个无标记计划。`);
-        await switchOrOpenPlan(plan.planId,page);
+        try{await switchOrOpenPlan(plan.planId,page);}
+        catch(error){
+          if(retireIfStale()||state.stopped||state.pending||!samePage(page)||D.blockingDialogs().length)throw error;
+          plan.stage='error';plan.error=error.message;log(`跳过失败计划 ${plan.planId}（${plan.name||''}）：${error.message}`);renderPlans();continue;
+        }
         let snapshot;
         try{snapshot=await waitPlan(plan.planId,page,{readyOnly:true});}
-        catch(error){plan.stage=state.stopped?'stopped':'error';if(state.stopped||!samePage(page))throw error;plan.error=error.message;log(error.message);renderPlans();await closePlanSafe(plan.planId);continue;}
+        catch(error){plan.stage=state.stopped?'stopped':'error';if(retireIfStale()||state.stopped||!samePage(page)||D.blockingDialogs().length)throw error;plan.error=error.message;log(`跳过失败计划 ${plan.planId}：${error.message}`);renderPlans();await closePlanSafe(plan.planId);continue;}
         const rows=snapshot.rows.filter(row=>row.labels.length).map(({id,labels})=>({id,labels})),record=plan;record.rows=[...new Map([...record.rows,...rows].map(row=>[row.id,row])).values()];record.stage='processing';
         capture(snapshot);log('计划 '+plan.planId+'：已加载 '+snapshot.rows.length+' 行，命中 '+rows.length+' 条，立即自动处理。');
-        const before=state.autoRemoved;try{await cleanPlan(record);}catch(error){record.stage=state.stopped?'stopped':'error';record.error=error.message;record.processed+=state.autoRemoved-before;throw error;}record.processed+=state.autoRemoved-before;
+        const before=state.autoRemoved;
+        try{await cleanPlan(record);}
+        catch(error){
+          record.processed+=state.autoRemoved-before;
+          if(retireIfStale()||state.stopped||state.pending||!samePage(page)||D.blockingDialogs().length){record.stage=state.stopped?'stopped':'error';record.error=error.message;throw error;}
+          record.stage='error';record.error=error.message;
+          log(`跳过失败计划 ${plan.planId}（${plan.name||''}）：${error.message}，继续下一条。`);
+          renderPlans();
+          const nextPlan=plans[i+1];
+          if(!nextPlan||!D.canOpenPlanDirectly(nextPlan.planId))await closePlanSafe(plan.planId);
+          continue;
+        }
+        record.processed+=state.autoRemoved-before;
         if(state.pending){record.pending=state.queue.length;record.stage='pending';rememberPending('queue');renderPlans();return;}
         if(state.stopped){record.stage='stopped';break;}record.stage='done';
         renderPlans();
         const nextPlan=plans[i+1];
         if(!nextPlan||!D.canOpenPlanDirectly(nextPlan.planId))await closePlanSafe(plan.planId);
       }
-      const hits=state.plans.filter(plan=>plan.rows.length),unread=state.plans.filter(plan=>plan.error).length;
+      const hits=state.plans.filter(plan=>plan.rows.length),failed=state.plans.filter(plan=>plan.error);
       const checked=state.plans.filter(plan=>plan.stage!=='queued').length,totalProcessed=state.plans.reduce((sum,plan)=>sum+(plan.processed||0),0);
-      state.autoRunning=false;state.busy=false;scan();render();status(`${state.stopped?'已停止':'自动清理完成'}：已跳过 ${skipped} 个无标记计划；检查 ${checked}/${state.plans.length} 个标记计划，${hits.length} 个命中问题视频，已处理 ${totalProcessed} 条，${unread} 个计划未能读取。已按状态标记选择对应组并检查素材分页；${state.queueEarlier?'更早的计划与':''}计划列表其他分页未检查。`);
+      state.autoRunning=false;state.busy=false;scan();render();
+      const summary=`${state.stopped?'已停止':'自动清理完成'}：跳过无标记 ${skipped}；检查 ${checked}/${state.plans.length}，命中 ${hits.length}，已处理 ${totalProcessed} 条，失败 ${failed.length} 条。`;
+      if(failed.length){
+        const failLines=failed.map(p=>`· ${p.name||p.planId}（${p.planId}）：${p.error}`).join('\n');
+        log('失败计划汇总：\n'+failLines);
+        status(`${summary}\n失败清单：\n${failLines}`,true);
+      }else{
+        status(summary);
+      }
     }catch(error){fail(error);}finally{state.autoRunning=false;if(!state.pending)state.busy=false;render();renderPlans();}
   }
   $('prepare').addEventListener('click', event => { if (event.isTrusted) discover({fromCurrent:true}); });
@@ -1582,7 +1629,7 @@ const __qccScope = {};
     for (const record of Object.values(state.receipts).filter(record => !state.snapshot.rows.some(row => row.id === record.id))) rows.push([state.planId, record.id, (record.labels||[record.label]).join('；'), record.result, record.at]);
     const url = URL.createObjectURL(new Blob([C.csv(rows)], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = '千川一键扫描结果.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
   });
-  $('diagnose').addEventListener('click',()=>{const data={version:'1.5.7',at:new Date().toISOString(),expected:{planId:state.planId,accountId:state.accountId},lastMismatch:state.mismatch,page:D.diagnosis(),filterControls:D.filterDiagnosis(),plans:state.plans,receipts:state.receipts,logs:state.messages,readHistory:state.readHistory,displayedSnapshot:state.snapshot&&{...context(state.snapshot),rowCount:state.snapshot.rows.length,matched:state.snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:state.snapshot.declaredVideoCount,empty:state.snapshot.empty,emptyEvidence:state.snapshot.emptyEvidence,filterState:state.snapshot.filterState}};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='千川识别诊断.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
+  $('diagnose').addEventListener('click',()=>{const data={version:'1.5.8',at:new Date().toISOString(),expected:{planId:state.planId,accountId:state.accountId},lastMismatch:state.mismatch,page:D.diagnosis(),filterControls:D.filterDiagnosis(),plans:state.plans,receipts:state.receipts,logs:state.messages,readHistory:state.readHistory,displayedSnapshot:state.snapshot&&{...context(state.snapshot),rowCount:state.snapshot.rows.length,matched:state.snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:state.snapshot.declaredVideoCount,empty:state.snapshot.empty,emptyEvidence:state.snapshot.emptyEvidence,filterState:state.snapshot.filterState}};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='千川识别诊断.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
   let refreshTimer,refreshScheduled=false;
   const runIdleScan=()=>{
     refreshScheduled=false;
@@ -1607,7 +1654,7 @@ const __qccScope = {};
     },2500);
   }); observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes:true, attributeFilter:['hidden','aria-busy','aria-selected'] });
   function start(){if(retireIfStale())return;state.hidden=false;scan();if(state.busy)return;if((state.snapshot.planView&&state.planId)||D.planRows().length)discover({scanOnly:true});}
-  window[singleton] = { scan,start,version:'1.5.7' };
+  window[singleton] = { scan,start,version:'1.5.8' };
   start();
 })();
 
