@@ -1,11 +1,13 @@
 importScripts('qianchuan/core.js','qianchuan/folders.js');
 (function(){
-const DEFAULT={version:3,rows:[],historyRows:[],entryUrl:'',dailyCap:'',videoMode:'skip_video',followPages:false,workerWindowId:null,running:false,paused:false,activeId:null,batchStartedAt:null,log:[]};
+const DEFAULT={version:3,rows:[],historyRows:[],entryUrl:'',dailyCap:'',videoMode:'skip_video',followPages:false,preFillDelaySec:3,workerWindowId:null,running:false,paused:false,activeId:null,batchStartedAt:null,batchEndedAt:null,pausedAt:null,log:[]};
 let chain=Promise.resolve();
 const getState=async()=>{const previous=(await chrome.storage.local.get('state')).state;const s={...DEFAULT,...previous};if(previous&&Number(previous.version||0)<3){s.version=3;s.videoMode='skip_video';s.rows=s.rows.map(r=>({...r,videoMode:'skip_video'}));}return s;};
 const put=async s=>{await chrome.storage.local.set({state:s});return s;};
 function note(s,text){s.log.unshift({at:new Date().toISOString(),text});s.log=s.log.slice(0,150);}
 function setBadge(text,color='#fb2b6d'){try{chrome.action.setBadgeText({text:text||''});if(text)chrome.action.setBadgeBackgroundColor({color});}catch{}}
+function notifyUser(title,message){try{if(!chrome.notifications?.create)return;chrome.notifications.create('qc-'+Date.now(),{type:'basic',iconUrl:chrome.runtime.getURL('icons/icon-128.png'),title,message:String(message||'').slice(0,220)});}catch{}}
+function clampDelaySec(v){const n=Number(v);if(!Number.isFinite(n))return 3;return Math.max(0,Math.min(30,Math.round(n)));}
 async function openWorkerTab(s,url){
   const targetUrl=QCCore.allowedUrl(url);
   let tab=null;
@@ -33,12 +35,14 @@ function content(sender){if(!sender.tab || !sender.url?.startsWith('https://qian
 async function advance(s){
   if(!s.running||s.paused||s.activeId)return s;
   const row=s.rows.find(r=>r.status==='queued'&&(!Array.isArray(s.batchIds)||s.batchIds.includes(r.id)));
-  if(!row){s.running=false;setBadge('✓','#16a34a');note(s,'本批填写结束，所有计划页已保留。请核对后手动发布。');return put(s);}
-  row.status='opening';s.activeId=row.id;row.message=s.followPages===true?'正在打开独立标签页':'正在独立后台窗口打开';await put(s);
+  if(!row){s.running=false;s.paused=false;s.batchEndedAt=new Date().toISOString();setBadge('✓','#16a34a');note(s,'本批填写结束，所有计划页已保留。请核对后手动发布。');const batchRows=Array.isArray(s.batchIds)&&s.batchIds.length?s.rows.filter(r=>s.batchIds.includes(r.id)):s.rows;const okCount=batchRows.filter(r=>['ready','waiting_video'].includes(r.status)).length;notifyUser('Izumi Konata · 千川批量完成',`本批已结束：完成 ${okCount}/${batchRows.length} 条，原页面已保留供核对发布。`);return put(s);}
+  const nowIso=new Date().toISOString();
+  row.status='opening';row.startedAt=nowIso;row.finishedAt=null;row.durationMs=null;row.stepIndex=0;row.stepTotal=8;row.stepLabel='正在打开页面';row.lastProgressAt=nowIso;
+  s.activeId=row.id;s.pausedAt=null;s.batchEndedAt=null;row.message=s.followPages===true?'正在打开独立标签页':'正在独立后台窗口打开';await put(s);
   try{
     const tab=await openWorkerTab(s,s.entryUrl);
     row.tabId=tab.id;row.message='页面加载后自动识别';note(s,`打开：${row.planName}`);
-  }catch(e){row.status='needs_help';row.message=e.message;s.paused=true;setBadge('!','#d97706');}
+  }catch(e){row.status='needs_help';row.message=e.message;row.finishedAt=new Date().toISOString();s.paused=true;s.pausedAt=row.finishedAt;setBadge('!','#d97706');notifyUser('Izumi Konata · 千川需要处理',`${row.planName}：${row.message}`);}
   return put(s);
 }
 async function handle(m,sender){
@@ -72,10 +76,13 @@ async function handle(m,sender){
     if(m.newBatch===true){const history=new Map([...(s.historyRows||[]),...oldRows.filter(r=>r.tabId&&r.status!=='queued').map(r=>({...r,archived:true,archivedAt:new Date().toISOString()}))].map(r=>[r.id,r]));s.historyRows=[...history.values()].slice(-200);note(s,'当前清单另存为新批次，以前打开的计划页保留在历史记录中');}
     s.rows=nextRows;
     s.shared=m.shared?{...QCCore.inferShared(nextRows),videoMode:s.videoMode,videoTags:QCCore.tagList(m.shared.videoTags??m.shared.videoTag),videoTag:QCCore.tagList(m.shared.videoTags??m.shared.videoTag).join('\n')}:null;
-    s.dailyCap=String(m.dailyCap||'');s.entryUrl=QCCore.allowedUrl(m.entryUrl);if(typeof m.followPages==='boolean')s.followPages=m.followPages;s.paused=false;s.batchIds=null;note(s,`已保存${s.rows.length}条，所选${indices.length}条；所选日预算${(indices.reduce((sum,i)=>sum+QCCore.moneyCents(m.rows[i].dailyBudget),0)/100).toFixed(2)}元`);return put(s);
+    s.dailyCap=String(m.dailyCap||'');s.entryUrl=QCCore.allowedUrl(m.entryUrl);if(typeof m.followPages==='boolean')s.followPages=m.followPages;if(m.preFillDelaySec!==undefined)s.preFillDelaySec=clampDelaySec(m.preFillDelaySec);s.paused=false;s.batchIds=null;note(s,`已保存${s.rows.length}条，所选${indices.length}条；所选日预算${(indices.reduce((sum,i)=>sum+QCCore.moneyCents(m.rows[i].dailyBudget),0)/100).toFixed(2)}元`);return put(s);
   }
   if(m.type==='SET_FOLLOW_PAGES'){
     manager(sender);s.followPages=m.followPages===true;return put(s);
+  }
+  if(m.type==='SET_DELAY'){
+    manager(sender);s.preFillDelaySec=clampDelaySec(m.preFillDelaySec);return put(s);
   }
   if(m.type==='ENTRY'){
     content(sender);if(s.running||s.activeId)throw Error('请停止批次后再换入口');s.entryUrl=QCCore.creationEntry(sender.tab.url).url;note(s,'已记录当前账户；本批每条计划将独立打开新建页');return put(s);
@@ -86,19 +93,30 @@ async function handle(m,sender){
     const ids=m.rowIds===undefined?s.rows.filter(r=>r.status==='queued').map(r=>r.id):m.rowIds;
     if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!s.rows.some(r=>r.id===id&&r.status==='queued')))throw Error('请勾选尚未填写的计划；已打开的计划请从原页面继续');
     QCCore.validate(s.rows.filter(r=>ids.includes(r.id)),s.dailyCap);if(s.rows.some(r=>ids.includes(r.id)&&r.videoMode==='tag_library'&&QCCore.tagList(r.videoTag).length!==1))throw Error('请先为每条计划选择对应的一个视频标签');s.batchIds=ids;
-    s.batchStartedAt=new Date().toISOString();s.running=true;s.paused=false;setBadge('');note(s,`开始填写所选${ids.length}条，每条一个标签页`);return advance(s);
+    s.batchStartedAt=new Date().toISOString();s.batchEndedAt=null;s.pausedAt=null;s.running=true;s.paused=false;setBadge('');note(s,`开始填写所选${ids.length}条，每条一个标签页`);return advance(s);
   }
   if(m.type==='STOP'){
     if(sender.url?.startsWith(chrome.runtime.getURL('')))manager(sender);else content(sender);
-    s.running=false;s.paused=true;setBadge('');
-    const r=s.rows.find(r=>r.id===s.activeId);if(r){r.status='interrupted';r.message='已停止；检查原标签页，避免重复添加商品';}
+    s.running=false;s.paused=true;s.pausedAt=new Date().toISOString();setBadge('');
+    const r=s.rows.find(r=>r.id===s.activeId);if(r){r.status='interrupted';r.finishedAt=s.pausedAt;if(r.startedAt)r.durationMs=Math.max(0,Date.now()-Date.parse(r.startedAt));r.message='已停止；检查原标签页，避免重复添加商品';}
     s.activeId=null;note(s,'批次已停止，已打开页面保留');return put(s);
   }
   if(m.type==='CLAIM'){
     content(sender);const r=s.rows.find(r=>r.id===s.activeId&&r.tabId===sender.tab.id);
     if(!r||!s.running||s.paused)return null;
     if(!['opening','filling'].includes(r.status))return null;
-    r.status='filling';r.message='正在识别和填写';await put(s);return {row:r,entryUrl:s.entryUrl};
+    const nowIso=new Date().toISOString();
+    r.status='filling';if(!r.startedAt)r.startedAt=nowIso;r.lastProgressAt=nowIso;r.message='正在识别和填写';await put(s);return {row:r,entryUrl:s.entryUrl,preFillDelaySec:clampDelaySec(s.preFillDelaySec)};
+  }
+  if(m.type==='STEP'){
+    content(sender);const r=s.rows.find(r=>r.id===m.id&&r.tabId===sender.tab.id);
+    if(!r||s.activeId!==r.id||!s.running||s.paused)return {ok:false};
+    const nowIso=new Date().toISOString();
+    if(Number.isInteger(m.stepIndex))r.stepIndex=Math.max(0,Math.min(8,m.stepIndex));
+    if(Number.isInteger(m.stepTotal))r.stepTotal=Math.max(1,Math.min(20,m.stepTotal));
+    if(typeof m.label==='string'&&m.label.trim()){r.stepLabel=m.label.trim().slice(0,120);r.message=r.stepLabel;}
+    r.lastProgressAt=nowIso;
+    await put(s);return {ok:true};
   }
   if(m.type==='CHECK'){
     content(sender);return {ok: s.running&&!s.paused&&s.activeId===m.id&&s.rows.some(r=>r.id===m.id&&r.tabId===sender.tab.id)};
@@ -107,12 +125,14 @@ async function handle(m,sender){
     content(sender);const r=s.rows.find(r=>r.id===m.id&&r.tabId===sender.tab.id);
     if(!r||s.activeId!==r.id)throw Error('此页面已不在当前执行批次');
     if(!['needs_help','waiting_upload','waiting_titles','waiting_video','ready'].includes(m.status))throw Error('状态无效');
-    r.status=m.status;r.message=String(m.message||'').slice(0,500);note(s,`${r.planName}：${r.message}`);
+    const nowIso=new Date().toISOString();
+    r.status=m.status;r.message=String(m.message||'').slice(0,500);r.lastProgressAt=nowIso;r.finishedAt=nowIso;if(r.startedAt)r.durationMs=Math.max(0,Date.now()-Date.parse(r.startedAt));note(s,`${r.planName}：${r.message}`);
+    if(m.status==='ready'||m.status==='waiting_video'){r.stepIndex=8;r.stepTotal=8;r.stepLabel='填写完成';}
     if(m.status==='waiting_titles'||m.status==='needs_help'&&m.diagnostic?.field?.field==='title')r.titleHandoff=true;
     if(m.videoProof&&r.videoMode==='tag_library'&&m.videoProof.tag===r.videoTag&&Number.isInteger(m.videoProof.count)&&m.videoProof.count>0&&m.videoProof.count<=500)r.videoProof={tag:r.videoTag,count:m.videoProof.count};
     if(m.diagnostic){try{const data=JSON.stringify(m.diagnostic);if(data.length<=20000)r.diagnostic=JSON.parse(data);}catch{}}
-    if(['needs_help','waiting_upload','waiting_titles'].includes(m.status)){s.paused=true;setBadge('!','#d97706');return put(s);}
-    s.activeId=null;s.paused=false;await put(s);return advance(s);
+    if(['needs_help','waiting_upload','waiting_titles'].includes(m.status)){s.paused=true;s.pausedAt=nowIso;setBadge('!','#d97706');notifyUser('Izumi Konata · 千川已暂停',`${r.planName}：${r.message}`);return put(s);}
+    s.activeId=null;s.paused=false;s.pausedAt=null;await put(s);return advance(s);
   }
   if(m.type==='ROW'){
     content(sender);return s.rows.find(r=>r.tabId===sender.tab.id)||(s.historyRows||[]).find(r=>r.tabId===sender.tab.id)||null;
@@ -138,12 +158,12 @@ async function handle(m,sender){
     content(sender);const r=s.rows.find(r=>r.tabId===sender.tab.id);
     if(!r||!['needs_help','interrupted','waiting_upload','waiting_titles','skipped'].includes(r.status))throw Error('本页没有待继续的计划');
     if(s.activeId&&s.activeId!==r.id)throw Error('请先处理当前正在执行的计划');
-    s.activeId=r.id;s.running=true;s.paused=false;r.status='opening';setBadge('');await put(s);return r;
+    s.activeId=r.id;s.running=true;s.paused=false;s.pausedAt=null;r.status='opening';r.startedAt=new Date().toISOString();r.finishedAt=null;r.durationMs=null;r.lastProgressAt=r.startedAt;setBadge('');await put(s);return r;
   }
   if(m.type==='SKIP'){
     content(sender);const r=s.rows.find(r=>r.tabId===sender.tab.id&&r.id===s.activeId);if(!r)throw Error('本页不是当前待处理计划');
     if(!['needs_help','waiting_upload','waiting_titles'].includes(r.status))throw Error('当前正在填写，请先停止或等待暂停，再处理本条');
-    r.lastError=r.message;r.status='skipped';r.message='用户跳过，未提交';note(s,`${r.planName}：用户跳过；此前状态：${r.lastError||'无'}`);s.activeId=null;s.paused=false;s.running=true;setBadge('');await put(s);return advance(s);
+    r.lastError=r.message;r.status='skipped';r.finishedAt=new Date().toISOString();if(r.startedAt)r.durationMs=Math.max(0,Date.now()-Date.parse(r.startedAt));r.message='用户跳过，未提交';note(s,`${r.planName}：用户跳过；此前状态：${r.lastError||'无'}`);s.activeId=null;s.paused=false;s.pausedAt=null;s.running=true;setBadge('');await put(s);return advance(s);
   }
   if(m.type==='VIDEO_DATA'){
     content(sender);const r=s.rows.find(r=>r.tabId===sender.tab.id);if(!r)throw Error('没有找到本页计划');
@@ -163,7 +183,7 @@ async function handle(m,sender){
 }
 chrome.runtime.onMessage.addListener((m,sender,reply)=>{if(!SuiteCore.acceptQianchuan(m,sender,chrome.runtime.getURL(''),chrome.runtime.id))return;const p=chain.then(()=>handle(m,sender));chain=p.catch(()=>{});p.then(v=>reply({ok:true,value:v}),e=>reply({ok:false,error:e.message}));return true;});
 
-chrome.tabs.onRemoved.addListener(id=>{chain=chain.then(async()=>{const s=await getState();const r=s.rows.find(r=>r.tabId===id);if(r&&s.activeId===r.id){r.status='needs_help';r.message='标签页已关闭；请先查重，勿直接重建';s.paused=true;setBadge('!','#d97706');note(s,r.message);await put(s);}}).catch(()=>{});});
+chrome.tabs.onRemoved.addListener(id=>{chain=chain.then(async()=>{const s=await getState();const r=s.rows.find(r=>r.tabId===id);if(r&&s.activeId===r.id){const nowIso=new Date().toISOString();r.status='needs_help';r.finishedAt=nowIso;r.message='标签页已关闭；请先查重，勿直接重建';s.paused=true;s.pausedAt=nowIso;setBadge('!','#d97706');note(s,r.message);notifyUser('Izumi Konata · 千川标签页已关闭',`${r.planName}：标签页已关闭，批次已暂停`);await put(s);}}).catch(()=>{});});
 chrome.windows.onRemoved.addListener(winId=>{chain=chain.then(async()=>{const s=await getState();if(s.workerWindowId===winId){s.workerWindowId=null;await put(s);}}).catch(()=>{});});
 
 })();

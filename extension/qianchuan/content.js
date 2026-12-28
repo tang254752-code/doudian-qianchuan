@@ -25,7 +25,7 @@
  const host=document.createElement('div');host.id='qc-plan-helper';document.documentElement.append(host);const shadow=host.attachShadow({mode:'closed'});
  shadow.innerHTML=`<style>:host{all:initial;position:fixed;right:18px;top:90px;width:315px;z-index:2147483647;font:13px/1.6 "Microsoft YaHei",sans-serif;color:#1c304d}*{box-sizing:border-box}section{background:#fff;border:1px solid #d7e3f4;border-radius:13px;box-shadow:0 12px 45px #152b4840;overflow:hidden}header{background:#172b48;color:#fff;display:flex;justify-content:space-between;padding:13px 14px;cursor:move;touch-action:none}header b{font-size:14px}button,select,textarea{font:inherit}button{background:#f2f6fc;border:1px solid #d9e3f0;border-radius:6px;color:#22486e;padding:6px 9px;cursor:pointer;margin:3px 2px}button:hover{background:#e2efff}button.primary{color:white;background:#1269d3;border-color:#1269d3}button.stop{color:#b43838}button:disabled{opacity:.45;cursor:not-allowed}#body{padding:12px}#status{white-space:pre-wrap;max-height:180px;overflow:auto;background:#f3f7fc;border-radius:7px;padding:10px;margin:7px 0;word-break:break-word}#row{font-weight:bold;color:#1269d3}small{display:block;color:#7b8ba0;font-size:11px;margin-top:7px}details{border-top:1px solid #e6edf6;margin-top:10px;padding-top:8px}summary{cursor:pointer}select,textarea{width:100%;border:1px solid #d5dfed;border-radius:5px;margin:6px 0;padding:6px;color:#1c304d;background:#fff}#mini{background:#172b48;color:#fff;display:none;border-radius:25px;padding:11px}label{display:block;font-size:12px}#ack{width:auto}#cal-note{color:#9b671c}</style><section id="panel"><header id="drag"><b>千川批量计划助手</b><span><button id="min" title="收起">−</button></span></header><div id="body"><div id="row">本页尚未关联计划</div><div id="status">先在商品推广的新建计划页面点击“设为入口”。</div><div><button id="entry">设为入口</button><button id="manager">计划工作台 ↗</button></div><div><button id="retry" class="primary">继续本页</button><button id="skip">跳过本条</button><button id="stop" class="stop">停止本批</button></div><details id="cal-details"><summary>识别不到？点选字段校准</summary><small>先展开对应页面或弹窗，再选择字段并点“开始点选”，最后点击网页上的真实控件。Esc 取消。</small><select id="field"></select><button id="pick">开始点选</button><button id="clear">清除本页校准</button><div id="cal-note"></div></details><details><summary>商品已手动选好</summary><label><input type="checkbox" id="ack">我已在本页核对完整商品ID与本条一致</label><small>仅当自动选择无法完成时使用；不会检查其他店铺或商品。</small></details><details id="video-details"><summary>后续补充视频</summary><small>填写千川素材库中已有视频的完整ID或完整文件名，用分号分隔。上传本地新视频请使用千川页面的上传按钮。</small><textarea id="videos" rows="3" placeholder="完整视频ID或完整文件名；多个用分号分隔"></textarea><button id="video-fill">选择这些已有视频</button><button id="video-done">视频已核对完成</button></details><small>使用页面识别与人工校准。不会点击提交或立即投放。遇登录失效需在官方页面处理。</small></div></section><button id="mini">千川助手</button>`;
  const $=id=>shadow.getElementById(id);for(const [k,v] of Object.entries(fields)){const o=document.createElement('option');o.value=k;o.textContent=v.label;$('field').append(o);}
- shadow.querySelector('header b').textContent='千川乘方批量计划助手 1.4.45';
+ shadow.querySelector('header b').textContent='千川乘方批量计划助手 1.4.46';
  $('status').textContent='从计划工作台选择账户、填写公共参数和商品清单后开始。';$('entry').textContent='使用本页账户';
  const scopeLabel=document.createElement('label');scopeLabel.innerHTML='<input type="checkbox" id="scope-ack"> 我已核对当前视频筛选结果全部属于本条商品';$('video-details').append(scopeLabel);
  const explanation=document.createElement('small');explanation.textContent='自动全选仅依据素材内的商品ID/关联商品；无法证明关联时暂停。此勾选仅用于你已手工筛好的当前结果，不会按文件名猜测。';$('video-details').append(explanation);
@@ -53,7 +53,7 @@
  progress.after(titleCopy.panel);$('body').style.maxHeight='calc(100vh - 175px)';$('body').style.overflowY='auto';
  const autoTitles=document.createElement('button');autoTitles.id='auto-titles';autoTitles.className='primary';autoTitles.textContent='继续自动补齐标题';autoTitles.hidden=true;progress.after(autoTitles);
  const tagDetails=document.createElement('details');tagDetails.id='tag-diagnostics';tagDetails.innerHTML='<summary>视频标签与识别详情</summary><small id="tag-wanted">运行时显示本条完整标签名。</small><label>本条对应视频标签<input list="current-video-tags" id="current-video-tag" style="width:100%;font:inherit;padding:6px;border:1px solid #d5dfed;border-radius:5px" placeholder="与千川中的完整标签名一致"><datalist id="current-video-tags"></datalist></label><button id="apply-video-tag">更新本条标签并继续</button><small>每条计划只选其中对应的一个标签；其他计划保留各自选择。</small><button id="copy-tag-diagnostics">复制标签诊断</button><small id="tag-diag-note"></small>';$('cal-details').before(tagDetails);
- $('copy-tag-diagnostics').onclick=async()=>{try{const r=await send('ROW');const d=QCTagVideos.diagnostic(document,visible,r?.videoTag||'');const previous=lastFieldDiagnostic?.field==='videoTag'?lastFieldDiagnostic:r?.diagnostic?.field?.field==='videoTag'?r.diagnostic.field:null;await copyTitle(JSON.stringify({version:'1.4.45',...d,lastFailure:previous},null,2));$('tag-diag-note').textContent='已复制当前状态和上次卡住时的计数，可直接粘贴到聊天里。';}catch(e){$('tag-diag-note').textContent=e.message;}};
+ $('copy-tag-diagnostics').onclick=async()=>{try{const r=await send('ROW');const d=QCTagVideos.diagnostic(document,visible,r?.videoTag||'');const previous=lastFieldDiagnostic?.field==='videoTag'?lastFieldDiagnostic:r?.diagnostic?.field?.field==='videoTag'?r.diagnostic.field:null;await copyTitle(JSON.stringify({version:'1.4.46',...d,lastFailure:previous},null,2));$('tag-diag-note').textContent='已复制当前状态和上次卡住时的计数，可直接粘贴到聊天里。';}catch(e){$('tag-diag-note').textContent=e.message;}};
  $('apply-video-tag').onclick=action(async()=>{if(busy)throw Error('当前步骤仍在执行，请等本页停下后修改标签');await send('SET_VIDEO_TAG',{tag:$('current-video-tag').value});delete steps.videos;delete steps.videoProof;activeRow=null;await send('RETRY');await fill();});
  async function send(type,data={}){const r=await lifecycle.send({type,...data});if(!r?.ok)throw Error(r?.error||'扩展未响应');return r.value;}
  function visible(e){if(!e||!e.isConnected||e===host||host.contains(e))return false;const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden'&&e.getClientRects().length>0&&e.getAttribute('aria-hidden')!=='true';}
@@ -87,7 +87,13 @@
  function textMatches(labels,scope=document){const set=labels.map(norm);const all=[...scope.querySelectorAll('button,a,label,span,div,h1,h2,h3,h4,p,strong,[role=tab],[role=option],[role=combobox],[role=radio],[role=checkbox]')].filter(e=>visible(e)&&set.includes(norm(e.textContent)));return all.filter(e=>!all.some(x=>x!==e&&e.contains(x)));}
  function control(k,scope=document){const known=mapped(k,scope);if(known)return known;const b=findButton(k,scope);if(b)return b;const a=textMatches(fields[k].buttons,scope);return a.length===1?a[0]:null;}
  function on(e){if(!e)return false;for(let p=e,n=0;p&&n<4;p=p.parentElement,n++){const controls=p.querySelectorAll('input[type=checkbox],input[type=radio],[role=checkbox],[role=radio]');if(controls.length>1)break;if(p.getAttribute('aria-checked')==='true'||p.getAttribute('aria-selected')==='true'||p.checked===true)return true;if(/(?:^|[-_\s])(selected|checked|active)(?:$|[-_\s])/i.test(p.className||''))return true;if(controls.length===1&&p.querySelector('input:checked,[aria-checked=true]'))return true;}return false;}
- async function step(k,label,fn){if(steps[k])return;say(label);progress.textContent=label;await fn();steps[k]=true;}
+ function reportStep(label,stepIndex,stepTotal=8){
+   if(!activeRow||!lifecycle.check())return;
+   let idx=stepIndex,tot=stepTotal;
+   if(!Number.isInteger(idx)){const m=String(label||'').match(/^(\d+)\s*\/\s*(\d+)/);if(m){idx=Number(m[1]);tot=Number(m[2]);}}
+   lifecycle.send({type:'STEP',id:activeRow.id,label:String(label||''),...(Number.isInteger(idx)?{stepIndex:idx,stepTotal:tot}:{})}).catch(()=>{});
+ }
+ async function step(k,label,fn){if(steps[k])return;say(label);progress.textContent=label;reportStep(label);await fn();steps[k]=true;}
  function popup(){const a=[...document.querySelectorAll('[role=listbox],[role=menu],[class*="select-popup"],[class*="select-dropdown"],[class*="selectDropdown"]')].filter(visible);const small=a.filter(e=>!a.some(x=>x!==e&&e.contains(x)));return small.length===1?small[0]:null;}
  function findConfirmModal(pattern){
    const raw=[...document.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],[class*="modal" i],[class*="dialog" i]')].filter(e=>visible(e)&&pattern.test(e.textContent||'')&&QCProductPicker.confirm(e,visible));
@@ -479,6 +485,16 @@
      if(stepsRow!==activeRow.id){steps={};stepsRow=activeRow.id;scopeProof=null;$('scope-ack').checked=false;}
      QCCore.validateTitles(activeRow.title);
      await poll(()=>inputs().length>=2,'未识别到建计划表单。请检查入口、登录状态及页面是否加载完成',16000);
+     const delaySec=Math.max(0,Math.min(30,Math.round(Number(claim.preFillDelaySec)||0)));
+     if(delaySec>0&&!steps.product&&!steps.preWaitDone){
+       for(let rem=delaySec;rem>0;rem--){
+         await guard();
+         const label=`0/8 开填前等待页面稳定（剩余 ${rem}s）`;
+         say(label);progress.textContent=label;reportStep(label,0,8);
+         await wait(1000);
+       }
+       steps.preWaitDone=true;
+     }
      await step('product','1/8 添加商品 → 搜索商品ID → 下一步添加抖音号',async()=>{if(!manualProduct&&!selectedProduct(activeRow.productId)){
        if(activeRow.productAttempted&&!QCProductPicker.douyinPanel(document,visible))throw Error('本条已尝试选择商品，请先检查本页，手动核对商品ID并勾选“商品已手动选好”后继续');
        // Local checkpoint: a retry never blindly repeats an uncertain product selection.

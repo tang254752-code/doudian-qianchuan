@@ -6,7 +6,7 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.45"
+      "version": "1.4.46"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -53,20 +53,20 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "969bd33a9dbf37753e288e47385699820d622ba50d56c88334367b84a0bc2b80",
-      "note": "1.0.48 (qianchuan 1.4.45): bump moduleVersion to 1.4.45"
+      "sha256": "db822f8a1df962d2bea9e2c5a6f4fe9a6db65b37187d2883e85cbee60bd5f782",
+      "note": "1.0.49 (qianchuan 1.4.46): live batch progress bar, completion %, elapsed/row/ETA timers, preFillDelay sync, per-row duration badge; bump moduleVersion 1.4.46"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "73f09c38ca6c3de6c91ffbac9571c74a4f5258275ce4bdb5cd6eedeb5b5d6364",
-      "note": "1.0.48 (qianchuan 1.4.45): dispatch FocusEvent in unfocused windows, retry openMaterialButton once, nudge inline title blur in materialConfirm; bump 1.4.45"
+      "sha256": "6e7bc569e070ec666cc6c7e1733ec119e3a8ce50f93f18ed2c55bd54d9845b7e",
+      "note": "1.0.49 (qianchuan 1.4.46): report live STEP progress and run pre-fill countdown via background-safe wait(); bump 1.4.46"
     },
     "qianchuan/background.js": {
-      "sha256": "79bd46e44ab1bd121e369a0b331d54cf24dde026425d8a76ec4047c3f964d285",
-      "note": "1.0.48 (qianchuan 1.4.45): stop forcing minimized worker window; create/restore as unfocused normal 1280x860 window"
+      "sha256": "0d0836d84057bf9ee87f5ac661cbaa10e20ca61f201fa5599e50b1cff27aac09",
+      "note": "1.0.49 (qianchuan 1.4.46): add STEP live progress handler, preFillDelaySec config/SET_DELAY, row/batch timestamps, and paused/done desktop notifications"
     },
     "qianchuan/product-picker.js": {
       "sha256": "bef98332d20e9ee7df415954c472136e87cad155654b612f51848593fe634194",

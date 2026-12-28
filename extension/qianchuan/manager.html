@@ -2,7 +2,7 @@
 <header class="topbar">
   <div class="topbar-left">
     <span class="topbar-title">千川乘方批量计划</span>
-    <span class="badge">v1.4.45</span>
+    <span class="badge">v1.4.46</span>
   </div>
   <div class="topbar-right">
     <a class="text-link" href="https://qianchuan.jinritemai.com/" target="_blank" rel="noreferrer">打开巨量千川 ↗</a>
@@ -45,6 +45,27 @@
       </div>
 
       <div id="validation" role="status" aria-live="polite"></div>
+      <div id="batchProgress" class="batch-progress" hidden role="status" aria-live="polite">
+        <div class="bp-top">
+          <div class="bp-status-group">
+            <span id="bpDot" class="bp-dot"></span>
+            <b id="bpTitle">正在运行</b>
+            <span id="bpPercent" class="bp-percent">0%</span>
+          </div>
+          <div class="bp-timers">
+            <span id="bpElapsed">已用 00:00</span>
+            <span id="bpRowTimer" hidden>本条 00:00</span>
+            <span id="bpEta" hidden>预计剩余 --:--</span>
+          </div>
+        </div>
+        <div class="bp-track" aria-label="批次完成进度">
+          <div id="bpFill" class="bp-fill" style="width:0%"></div>
+        </div>
+        <div class="bp-bottom">
+          <span id="bpStep" class="bp-step"></span>
+          <button id="bpFocusBtn" type="button" class="btn-xs bp-focus-btn" hidden>打开当前页</button>
+        </div>
+      </div>
       <div id="message" role="status" aria-live="polite"></div>
 
       <div class="table-wrap">
@@ -103,6 +124,7 @@
           <label class="side-field"><span>计划日预算 (元)</span><input id="sharedBudget" inputmode="decimal" placeholder="如 300" title="每条新计划的日预算金额"></label>
         </div>
         <label class="side-field"><span>视频处理方式</span><select id="videoMode"><option value="tag_library">“本地上传”按标签全选</option><option value="skip_video">跳过视频，手动添加</option></select></label>
+        <label class="side-field"><span>开填前等待 (秒)</span><input id="preFillDelay" type="number" min="0" max="30" step="1" value="3" placeholder="3" title="每条新计划打开并加载完表单后，先倒计时等待几秒再开始自动填写（0-30秒）"></label>
         <div id="tagActions" class="tag-actions">
           <span>视频标签候选</span>
           <button id="addTag" type="button" class="text-action-btn">＋ 添加标签</button>
