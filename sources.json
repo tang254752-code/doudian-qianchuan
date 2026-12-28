@@ -6,7 +6,7 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.49"
+      "version": "1.4.50"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -53,16 +53,16 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "721730537117d1da2ffaf18512d8f472a1f0e6c738f47ec76e77637575dbcfdb",
-      "note": "1.0.52 (qianchuan 1.4.49): preserve user selection on STOP via keptSelection() and honor batchIds after reload"
+      "sha256": "c59e3a5b2faa3ea5dcd7e684f99613aec3b1fc305ca026ca5096a74452aee642",
+      "note": "1.0.53 (qianchuan 1.4.50): bump moduleVersion to 1.4.50"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "3d25b1da4b7a74afbb3d38aaae3e6b9798287792b08a22293a824dc3aadc3eca",
-      "note": "1.0.51 (qianchuan 1.4.48): eliminate O(N^2) ROW storm via rowSig filter, throttle guard CHECK to 1s with force on step boundaries, background poll 180ms->110ms; bump 1.4.48"
+      "sha256": "2999afc905d905d4116f68b16dcf39109bbd4d2b7c3294a01d27edf859b07d9d",
+      "note": "1.0.53 (qianchuan 1.4.50): detect .oc-creative-title / .title-item-box error at depth n=6 and dispatch InputEvent + keyup to actually clear bogus 5-55 char error"
     },
     "qianchuan/background.js": {
       "sha256": "93361f950ff4476ba36dbcbdc0ed814de89c5062355fd3f2ae54f1601db96aaa",

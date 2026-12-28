@@ -1,3 +1,11 @@
+Izumi Konata 1.0.53（千川 1.4.50 · 实测修复标题校验层级 n=6 与 InputEvent 清除红字）
+
+1. 在真实千川「添加自选素材」抽屉复现 `请输入5-55个字的创意标题` 后发现两个根因（`qianchuan/content.js`）：
+   - **层级深度不足**：红字提示位于输入框向上第 **6** 层 `.oc-creative-title` / `.title-item-box`，旧版 `hasLengthErr` 只查 `n < 4`，导致 `lengthErrCount` 永远是 `0`；现直接匹配 `.title-item-box,.oc-creative-title` 并放宽到 `n < 9`；
+   - **事件类型不对**：实测普通 `new Event('input')` **不会**清除红字，只有 `InputEvent('input', { inputType, data })` + `KeyboardEvent('keyup')` + `change` + `blur` 才会立刻清除；现已同时升级 `setInput()` 与 `nudgeTitleInput()`（`maxlength=999999` 时仍严格按 `55` 字封顶，临时补 `1` 或去末字后再精确恢复原文）。
+
+------ 以下为 1.0.52 说明 ------
+
 Izumi Konata 1.0.52（千川 1.4.49 · 点击停止后不再自动重新勾选未选中的计划）
 
 1. 修复点击「停止」时工作台把未勾选的 `queued` 旧计划（如图中 #1–#7）全部重新勾选的 bug（`qianchuan/manager.js`）：
