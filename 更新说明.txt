@@ -1,3 +1,13 @@
+Izumi Konata 1.0.56（千川 1.4.53 / 抖店 0.3.28 · 全量体检修复 5 处细节隐患）
+
+1. **避免搜索/下拉框误触回车**（`qianchuan/content.js`）：`setInput()` 派发的 `keyup` 从固定 `Enter` 改为末字符键（空时 `Unidentified`），保留标题校验刷新效果，不再误提交标签或商品搜索框。
+2. **降低后台动画桥接负载**（`qianchuan/raf-bg.js`）：后台 `requestAnimationFrame` 兜底间隔从 `16ms`（60fps）改为 `50ms`（20fps），把无谓的 IPC 频次降 3 倍，避免挤占标题防抖校验槽位。
+3. **「暂存」后刷新保持勾选记忆**（`qianchuan/background.js`、`qianchuan/manager.js`）：`SAVE` 时新增保存 `savedSelectedIds`（`START` 时清空并转交 `batchIds`），刷新工作台后不再误勾未选中的旧行。
+4. **抖店后台窗口策略同步千川**（`doudian/manager.js`）：不再强行重新最小化已放到副屏的工作窗口，新建时仅在原本聚焦 Chrome 时保留原焦点，不抢其他软件焦点。
+5. **清理死代码**（`qianchuan/background.js`）：移除 `handle()` 内已永不可达的旧 `SLEEP` 分支。
+
+------ 以下为 1.0.55 说明 ------
+
 Izumi Konata 1.0.55（千川 1.4.52 · 修复独立后台工作窗口偶尔弹到前台抢焦点）
 
 1. 修复 Windows 下新建/续跑后台计划时工作窗口弹到前台的 bug（`qianchuan/background.js`）：

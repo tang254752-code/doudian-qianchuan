@@ -58,7 +58,7 @@
   const tid=window.setTimeout(()=>{
    rafTimers.delete(id);
    try{cb(performance.now());}catch(e){nativeSetTimeout(()=>{throw e;},0);}
-  },16);
+  },50);
   rafTimers.set(id,{tid,cb});
   return id;
  };

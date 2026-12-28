@@ -2,11 +2,11 @@
   "sources": {
     "doudian": {
       "name": "抖店相似品填写助手",
-      "version": "0.3.27"
+      "version": "0.3.28"
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.52"
+      "version": "1.4.53"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -41,8 +41,8 @@
       "note": "1.0.19 (doudian 0.3.16): never fall back to historical pre-batch records when publish window is present"
     },
     "doudian/manager.js": {
-      "sha256": "cc7f72bc6d1fd7d0ce3224cd5d5e708ba660ce2c084e5f0f678d36643b20fcd1",
-      "note": "1.0.41 (doudian 0.3.27): lazy-render JSON snapshot only when drawer is open"
+      "sha256": "0ab979d7ab1f3c6b2fb95a527191afb688dab8865abee1f16c27232b17dfe94b",
+      "note": "1.0.56 (doudian 0.3.28): avoid re-minimizing normal worker window and preserve prev focused Chrome window on create; bump 0.3.28"
     },
     "doudian/floating.js": {
       "sha256": "46e13c5f4e33c7c98d7d5263685f05ee7b3435afff7040f9a1b60e18bc8469ac",
@@ -53,20 +53,20 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "1d64444c341864dc9316185b6ff63c67fa554225b847dca4b7b0107e1fe8110c",
-      "note": "1.0.55 (qianchuan 1.4.52): bump moduleVersion to 1.4.52"
+      "sha256": "e7e87400dd83bf28c6818a42ffb5108e718fcfbc036d27c55c0e8f7d76921555",
+      "note": "1.0.56 (qianchuan 1.4.53): honor savedSelectedIds on reload after SAVE; bump moduleVersion 1.4.53"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "bb383b58a4e9040cd3bcbc786538a3460dd997231636b7efb1b9fbf82eb4812c",
-      "note": "1.0.55 (qianchuan 1.4.52): bump version to 1.4.52"
+      "sha256": "542a8519cd98d0d2c268881d732d9c65e44dfd5bad1b66cf01cb2a615a64555b",
+      "note": "1.0.56 (qianchuan 1.4.53): replace fake Enter keyup in setInput() with last char/Unidentified; bump 1.4.53"
     },
     "qianchuan/background.js": {
-      "sha256": "a78fd787557e96dd0f6a15563d136b2283a6e01f685d9a40fbc0c641d2084074",
-      "note": "1.0.55 (qianchuan 1.4.52): stop restoring minimized worker window to normal; create worker window minimized and keep prev Chrome window focused only if already focused"
+      "sha256": "f9a3ee8326a3a99db02dc114d7ce8c2de7fab68bb26d01fa86b5ebb59481a37e",
+      "note": "1.0.56 (qianchuan 1.4.53): remove dead SLEEP branch inside handle(); persist savedSelectedIds on SAVE and clear on START"
     },
     "qianchuan/product-picker.js": {
       "sha256": "bef98332d20e9ee7df415954c472136e87cad155654b612f51848593fe634194",
@@ -101,8 +101,8 @@
       "note": "1.0.39 (doudian 0.3.26): relax pixel MAE/closeRatio (7.5/0.90/ch22) + omit/include credential fallback for CDN"
     },
     "qianchuan/raf-bg.js": {
-      "sha256": "7a15d3d3474711658ab51e2bd0fbc89a08ecf7f4253e6dca1047ad4d9f16967a",
-      "note": "1.0.54 (qianchuan 1.4.51): bridge short hidden setTimeout (16..1500ms, max 30) via postMessage->SLEEP once content.js signals ready; flush & revert on off"
+      "sha256": "5fb6248156b6e6565ee6a4a8e9781384e3bc7474e4275148d83a26ab24aa242f",
+      "note": "1.0.56 (qianchuan 1.4.53): throttle hidden rAF fallback to 50ms (20fps) to cut background IPC load 3x"
     }
   }
 }

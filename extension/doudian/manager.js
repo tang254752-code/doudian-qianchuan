@@ -18,7 +18,7 @@ function formatDdBatchJson(){
  const payload={
   tool:'doudian',
   version:ver,
-  moduleVersion:'0.3.27',
+  moduleVersion:'0.3.28',
   exportedAt:new Date().toISOString(),
   batchStartedAt:model.batchStartedAt?new Date(model.batchStartedAt).toISOString():null,
   template:tpl?{shop:tpl.shop||'',productId:tpl.productId||'',categoryId:tpl.categoryId||'',imageCount:tpl.imageCount||0,portraitCount:tpl.portraitCount||0}:null,
@@ -140,11 +140,12 @@ async function openBackgroundTab(url,{active=true}={}){
   let win=null;
   if(Number.isInteger(workerWindowId))win=await chrome.windows.get(workerWindowId).catch(()=>null);
   if(win){
-   if(win.state!=='minimized')await chrome.windows.update(win.id,{state:'minimized'}).catch(()=>{});
    tab=await chrome.tabs.create({windowId:win.id,url,active});
   }else{
+   const prevWin=await chrome.windows.getLastFocused({windowTypes:['normal']}).catch(()=>null);
    let created=null;
    try{created=await chrome.windows.create({url,state:'minimized'});}catch{created=await chrome.windows.create({url,focused:false});}
+   if(prevWin?.focused&&prevWin.id!==created?.id)chrome.windows.update(prevWin.id,{focused:true}).catch(()=>{});
    workerWindowId=created.id;tab=created.tabs?.[0]||null;
    if(!tab)throw Error('未能创建抖店独立后台窗口');
   }

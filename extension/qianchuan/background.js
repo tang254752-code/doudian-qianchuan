@@ -54,7 +54,6 @@ async function advance(s){
 async function handle(m,sender){
   let s=await getState();
   if(m.type==='GET') {if(!sender.url?.startsWith(chrome.runtime.getURL(''))&&!sender.url?.startsWith('https://qianchuan.jinritemai.com/'))throw Error('来源无效');return s;}
-  if(m.type==='SLEEP'){content(sender);const ms=Math.max(0,Math.min(5000,Number(m.ms)||0));await new Promise(r=>setTimeout(r,ms));return {ok:true};}
   if(m.type==='MANAGER'){content(sender);await SuiteOpen('qianchuan');return {};}
   if(m.type==='DISCOVER_ENTRIES'){
     manager(sender);const tabs=await chrome.tabs.query({url:'https://qianchuan.jinritemai.com/create-ad/overall-product*'});const accounts=new Map();
@@ -82,7 +81,7 @@ async function handle(m,sender){
     if(m.newBatch===true){const history=new Map([...(s.historyRows||[]),...oldRows.filter(r=>r.tabId&&r.status!=='queued').map(r=>({...r,archived:true,archivedAt:new Date().toISOString()}))].map(r=>[r.id,r]));s.historyRows=[...history.values()].slice(-200);note(s,'当前清单另存为新批次，以前打开的计划页保留在历史记录中');}
     s.rows=nextRows;
     s.shared=m.shared?{...QCCore.inferShared(nextRows),videoMode:s.videoMode,videoTags:QCCore.tagList(m.shared.videoTags??m.shared.videoTag),videoTag:QCCore.tagList(m.shared.videoTags??m.shared.videoTag).join('\n')}:null;
-    s.dailyCap=String(m.dailyCap||'');s.entryUrl=QCCore.allowedUrl(m.entryUrl);if(typeof m.followPages==='boolean')s.followPages=m.followPages;if(m.preFillDelaySec!==undefined)s.preFillDelaySec=clampDelaySec(m.preFillDelaySec);s.paused=false;s.batchIds=null;note(s,`已保存${s.rows.length}条，所选${indices.length}条；所选日预算${(indices.reduce((sum,i)=>sum+QCCore.moneyCents(m.rows[i].dailyBudget),0)/100).toFixed(2)}元`);return put(s);
+    s.dailyCap=String(m.dailyCap||'');s.entryUrl=QCCore.allowedUrl(m.entryUrl);if(typeof m.followPages==='boolean')s.followPages=m.followPages;if(m.preFillDelaySec!==undefined)s.preFillDelaySec=clampDelaySec(m.preFillDelaySec);s.paused=false;s.batchIds=null;s.savedSelectedIds=indices.map(i=>nextRows[i].id);note(s,`已保存${s.rows.length}条，所选${indices.length}条；所选日预算${(indices.reduce((sum,i)=>sum+QCCore.moneyCents(m.rows[i].dailyBudget),0)/100).toFixed(2)}元`);return put(s);
   }
   if(m.type==='SET_FOLLOW_PAGES'){
     manager(sender);s.followPages=m.followPages===true;return put(s);
@@ -98,7 +97,7 @@ async function handle(m,sender){
     if(s.activeId)throw Error('当前计划待处理，请先在对应页面处理或停止本批');
     const ids=m.rowIds===undefined?s.rows.filter(r=>r.status==='queued').map(r=>r.id):m.rowIds;
     if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!s.rows.some(r=>r.id===id&&r.status==='queued')))throw Error('请勾选尚未填写的计划；已打开的计划请从原页面继续');
-    QCCore.validate(s.rows.filter(r=>ids.includes(r.id)),s.dailyCap);if(s.rows.some(r=>ids.includes(r.id)&&r.videoMode==='tag_library'&&QCCore.tagList(r.videoTag).length!==1))throw Error('请先为每条计划选择对应的一个视频标签');s.batchIds=ids;
+    QCCore.validate(s.rows.filter(r=>ids.includes(r.id)),s.dailyCap);if(s.rows.some(r=>ids.includes(r.id)&&r.videoMode==='tag_library'&&QCCore.tagList(r.videoTag).length!==1))throw Error('请先为每条计划选择对应的一个视频标签');s.batchIds=ids;s.savedSelectedIds=null;
     s.batchStartedAt=new Date().toISOString();s.batchEndedAt=null;s.pausedAt=null;s.running=true;s.paused=false;setBadge('');note(s,`开始填写所选${ids.length}条，每条一个标签页`);return advance(s);
   }
   if(m.type==='STOP'){
