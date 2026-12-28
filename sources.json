@@ -10,7 +10,7 @@
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
-      "version": "1.5.5"
+      "version": "1.5.6"
     }
   },
   "unchangedCore": {
@@ -57,8 +57,8 @@
       "note": "1.0.60 (qianchuan 1.4.54): bump moduleVersion 1.4.54"
     },
     "cleaner/scanner.js": {
-      "sha256": "27fa48527190bc894a351635ecd01b9d5fe8785ca8bf1cf4b938f15e4392212d",
-      "note": "1.0.60 (cleaner 1.5.5): bump openFilterPanel retry 800ms->4000ms (end 12s) to prevent toggle-close; bump openBatchDelete wait 3s->6s + broaden 已选N个/条/项视频/素材 + fallback videoScope(); minimalist Izumi Konata sidebar UI"
+      "sha256": "3803774911384cae9a5176da21c36f9b6c54f8012968acd4f259aaa5219a906f",
+      "note": "1.0.61 (cleaner 1.5.6): physical remove old [data-qcc-host] + qccActiveGen mutex lock; sequential row checkbox ticking waiting for 已选X个 toolbar sync + reconcile pass; compact 316px sidebar with scrollable .plans-list (152px) & #groups (176px)"
     },
     "qianchuan/content.js": {
       "sha256": "ce7758ecc3bc4893db9d8b375db6f7dca4d18066c8519456ca3586b3cf88bc88",

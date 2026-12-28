@@ -1,3 +1,16 @@
+Izumi Konata 1.0.61（千川一键清理 1.5.6 · 防重叠互斥 + 逐条勾选计数同步 + 紧凑滑动队列）
+
+1. **彻底消除新旧面板重叠与双实例打架**（`cleaner/scanner.js`）：
+   - 新实例挂载时物理 `remove()` 所有旧 `[data-qcc-host]` 并递增 `document.documentElement.dataset.qccActiveGen`；
+   - 旧实例在 `scan`、`observer`、`runIdleScan`、`runGuard`、`waitPlan`、`inspectBatch`、`start` 检测到代数变更即自动 `observer.disconnect()`、清定时器并移除自身节点。
+2. **修复非全选批量勾选只选中 1 条的问题**（`cleaner/scanner.js`）：
+   - 诊断 `(3)` 显示 8 次同步 `cb.click()` 被千川 React 吞成 `已选1个 视频`；现改为逐条勾选并等待工具栏 `已选X个` 计数同步后再点下一条（未生效时尝试点包裹 `<label>`），末尾附带一次遗漏项对账重试。
+3. **侧边栏更紧凑 + 内部 3–4 条滑动查看**（`cleaner/scanner.js`）：
+   - 宽度从 `368px` 收窄至 `316px`，收紧标题/按钮/卡片内边距与字号；
+   - `清理队列`（`.plans-list`，`max-height: 152px`）与 `标签分组明细`（`#groups`，`max-height: 176px`）均改为固定高度细滚动条滑动区域，默认露出约 3–4 条；精简队列卡片文案。
+
+------ 以下为 1.0.60 说明 ------
+
 Izumi Konata 1.0.60（千川清理 1.5.5 / 千川投放 1.4.54 · 修复筛选/删除重试 + 双侧边栏极简美化）
 
 1. **修复「更多筛选」重试误关问题**（`cleaner/scanner.js`）：根据 `1.5.4` 诊断 JSON，千川点击「更多筛选」后约 `2.7–2.8s` 才渲染出面板；旧版 `800ms` 重试间隔过短，在 `-04` 上提前二次点击把面板关掉了。现放宽重试间隔至 `4000ms`、总超时 `12000ms`、轮询 `150ms`。
