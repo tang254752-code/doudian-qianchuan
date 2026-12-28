@@ -6,7 +6,7 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.46"
+      "version": "1.4.47"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -53,16 +53,16 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "db822f8a1df962d2bea9e2c5a6f4fe9a6db65b37187d2883e85cbee60bd5f782",
-      "note": "1.0.49 (qianchuan 1.4.46): live batch progress bar, completion %, elapsed/row/ETA timers, preFillDelay sync, per-row duration badge; bump moduleVersion 1.4.46"
+      "sha256": "905bbb298ec51ff8ee0e71b45829880c246ba136ba33b7144f718f31b086fc7a",
+      "note": "1.0.50 (qianchuan 1.4.47): bump moduleVersion to 1.4.47"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "6e7bc569e070ec666cc6c7e1733ec119e3a8ce50f93f18ed2c55bd54d9845b7e",
-      "note": "1.0.49 (qianchuan 1.4.46): report live STEP progress and run pre-fill countdown via background-safe wait(); bump 1.4.46"
+      "sha256": "071631c8c9d4b06b40f1c073f043b497d828b826b0e67d61e10526e83291dcbd",
+      "note": "1.0.50 (qianchuan 1.4.47): auto-nudge title inputs (append/remove 1 and verify exact restore) when Qianchuan falsely flags 5-55 char error leaving confirm disabled; bump 1.4.47"
     },
     "qianchuan/background.js": {
       "sha256": "0d0836d84057bf9ee87f5ac661cbaa10e20ca61f201fa5599e50b1cff27aac09",

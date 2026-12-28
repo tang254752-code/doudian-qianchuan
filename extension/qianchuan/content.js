@@ -25,7 +25,7 @@
  const host=document.createElement('div');host.id='qc-plan-helper';document.documentElement.append(host);const shadow=host.attachShadow({mode:'closed'});
  shadow.innerHTML=`<style>:host{all:initial;position:fixed;right:18px;top:90px;width:315px;z-index:2147483647;font:13px/1.6 "Microsoft YaHei",sans-serif;color:#1c304d}*{box-sizing:border-box}section{background:#fff;border:1px solid #d7e3f4;border-radius:13px;box-shadow:0 12px 45px #152b4840;overflow:hidden}header{background:#172b48;color:#fff;display:flex;justify-content:space-between;padding:13px 14px;cursor:move;touch-action:none}header b{font-size:14px}button,select,textarea{font:inherit}button{background:#f2f6fc;border:1px solid #d9e3f0;border-radius:6px;color:#22486e;padding:6px 9px;cursor:pointer;margin:3px 2px}button:hover{background:#e2efff}button.primary{color:white;background:#1269d3;border-color:#1269d3}button.stop{color:#b43838}button:disabled{opacity:.45;cursor:not-allowed}#body{padding:12px}#status{white-space:pre-wrap;max-height:180px;overflow:auto;background:#f3f7fc;border-radius:7px;padding:10px;margin:7px 0;word-break:break-word}#row{font-weight:bold;color:#1269d3}small{display:block;color:#7b8ba0;font-size:11px;margin-top:7px}details{border-top:1px solid #e6edf6;margin-top:10px;padding-top:8px}summary{cursor:pointer}select,textarea{width:100%;border:1px solid #d5dfed;border-radius:5px;margin:6px 0;padding:6px;color:#1c304d;background:#fff}#mini{background:#172b48;color:#fff;display:none;border-radius:25px;padding:11px}label{display:block;font-size:12px}#ack{width:auto}#cal-note{color:#9b671c}</style><section id="panel"><header id="drag"><b>千川批量计划助手</b><span><button id="min" title="收起">−</button></span></header><div id="body"><div id="row">本页尚未关联计划</div><div id="status">先在商品推广的新建计划页面点击“设为入口”。</div><div><button id="entry">设为入口</button><button id="manager">计划工作台 ↗</button></div><div><button id="retry" class="primary">继续本页</button><button id="skip">跳过本条</button><button id="stop" class="stop">停止本批</button></div><details id="cal-details"><summary>识别不到？点选字段校准</summary><small>先展开对应页面或弹窗，再选择字段并点“开始点选”，最后点击网页上的真实控件。Esc 取消。</small><select id="field"></select><button id="pick">开始点选</button><button id="clear">清除本页校准</button><div id="cal-note"></div></details><details><summary>商品已手动选好</summary><label><input type="checkbox" id="ack">我已在本页核对完整商品ID与本条一致</label><small>仅当自动选择无法完成时使用；不会检查其他店铺或商品。</small></details><details id="video-details"><summary>后续补充视频</summary><small>填写千川素材库中已有视频的完整ID或完整文件名，用分号分隔。上传本地新视频请使用千川页面的上传按钮。</small><textarea id="videos" rows="3" placeholder="完整视频ID或完整文件名；多个用分号分隔"></textarea><button id="video-fill">选择这些已有视频</button><button id="video-done">视频已核对完成</button></details><small>使用页面识别与人工校准。不会点击提交或立即投放。遇登录失效需在官方页面处理。</small></div></section><button id="mini">千川助手</button>`;
  const $=id=>shadow.getElementById(id);for(const [k,v] of Object.entries(fields)){const o=document.createElement('option');o.value=k;o.textContent=v.label;$('field').append(o);}
- shadow.querySelector('header b').textContent='千川乘方批量计划助手 1.4.46';
+ shadow.querySelector('header b').textContent='千川乘方批量计划助手 1.4.47';
  $('status').textContent='从计划工作台选择账户、填写公共参数和商品清单后开始。';$('entry').textContent='使用本页账户';
  const scopeLabel=document.createElement('label');scopeLabel.innerHTML='<input type="checkbox" id="scope-ack"> 我已核对当前视频筛选结果全部属于本条商品';$('video-details').append(scopeLabel);
  const explanation=document.createElement('small');explanation.textContent='自动全选仅依据素材内的商品ID/关联商品；无法证明关联时暂停。此勾选仅用于你已手工筛好的当前结果，不会按文件名猜测。';$('video-details').append(explanation);
@@ -53,7 +53,7 @@
  progress.after(titleCopy.panel);$('body').style.maxHeight='calc(100vh - 175px)';$('body').style.overflowY='auto';
  const autoTitles=document.createElement('button');autoTitles.id='auto-titles';autoTitles.className='primary';autoTitles.textContent='继续自动补齐标题';autoTitles.hidden=true;progress.after(autoTitles);
  const tagDetails=document.createElement('details');tagDetails.id='tag-diagnostics';tagDetails.innerHTML='<summary>视频标签与识别详情</summary><small id="tag-wanted">运行时显示本条完整标签名。</small><label>本条对应视频标签<input list="current-video-tags" id="current-video-tag" style="width:100%;font:inherit;padding:6px;border:1px solid #d5dfed;border-radius:5px" placeholder="与千川中的完整标签名一致"><datalist id="current-video-tags"></datalist></label><button id="apply-video-tag">更新本条标签并继续</button><small>每条计划只选其中对应的一个标签；其他计划保留各自选择。</small><button id="copy-tag-diagnostics">复制标签诊断</button><small id="tag-diag-note"></small>';$('cal-details').before(tagDetails);
- $('copy-tag-diagnostics').onclick=async()=>{try{const r=await send('ROW');const d=QCTagVideos.diagnostic(document,visible,r?.videoTag||'');const previous=lastFieldDiagnostic?.field==='videoTag'?lastFieldDiagnostic:r?.diagnostic?.field?.field==='videoTag'?r.diagnostic.field:null;await copyTitle(JSON.stringify({version:'1.4.46',...d,lastFailure:previous},null,2));$('tag-diag-note').textContent='已复制当前状态和上次卡住时的计数，可直接粘贴到聊天里。';}catch(e){$('tag-diag-note').textContent=e.message;}};
+ $('copy-tag-diagnostics').onclick=async()=>{try{const r=await send('ROW');const d=QCTagVideos.diagnostic(document,visible,r?.videoTag||'');const previous=lastFieldDiagnostic?.field==='videoTag'?lastFieldDiagnostic:r?.diagnostic?.field?.field==='videoTag'?r.diagnostic.field:null;await copyTitle(JSON.stringify({version:'1.4.47',...d,lastFailure:previous},null,2));$('tag-diag-note').textContent='已复制当前状态和上次卡住时的计数，可直接粘贴到聊天里。';}catch(e){$('tag-diag-note').textContent=e.message;}};
  $('apply-video-tag').onclick=action(async()=>{if(busy)throw Error('当前步骤仍在执行，请等本页停下后修改标签');await send('SET_VIDEO_TAG',{tag:$('current-video-tag').value});delete steps.videos;delete steps.videoProof;activeRow=null;await send('RETRY');await fill();});
  async function send(type,data={}){const r=await lifecycle.send({type,...data});if(!r?.ok)throw Error(r?.error||'扩展未响应');return r.value;}
  function visible(e){if(!e||!e.isConnected||e===host||host.contains(e))return false;const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden'&&e.getClientRects().length>0&&e.getAttribute('aria-hidden')!=='true';}
@@ -520,30 +520,88 @@
          if(!titleProof(titleSection(),QCCore.getTitles(activeRow.title))){delete steps.titles;throw Error('标题目标数量或新增内容尚未核实，请在原页继续');}
          await step('materialConfirm','7/8 保存“添加自选素材”抽屉',async()=>{
            if(!QCProductPicker.materialDrawer(document,visible))return;
-           let btn;
-           try{
-             const startedAt=Date.now();
-             let nudgedBlur=false;
-             btn=await poll(()=>{
-               const curBox=QCProductPicker.materialDrawer(document,visible);
-               if(!curBox)return null;
-               const readyBtn=QCProductPicker.confirm(curBox,visible)||QCProductPicker.drawerConfirm(document,visible);
-               if(readyBtn)return readyBtn;
-               if(!nudgedBlur&&Date.now()-startedAt>1500){
-                 nudgedBlur=true;
-                 const inline=QCTitleFill.inlineInputs(curBox,visible);
-                 for(const inp of inline){
-                   if(document.activeElement===inp)inp.blur();
-                   inp.dispatchEvent(new FocusEvent('blur',{bubbles:false}));
-                   inp.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));
-                 }
+           const findReadyConfirm=()=>{
+             const curBox=QCProductPicker.materialDrawer(document,visible);
+             if(!curBox)return null;
+             return QCProductPicker.confirm(curBox,visible)||QCProductPicker.drawerConfirm(document,visible);
+           };
+           const setRawVal=(inp,val)=>{
+             if(inp.isContentEditable)inp.textContent=val;
+             else{
+               const proto=inp instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
+               Object.getOwnPropertyDescriptor(proto,'value').set.call(inp,val);
+             }
+             inp.dispatchEvent(new Event('input',{bubbles:true}));
+           };
+           const hasLengthErr=(inp,scope)=>{
+             for(let p=inp.parentElement,n=0;p&&p!==scope&&n<4;p=p.parentElement,n++){
+               if(QCTitleFill.inlineInputs(p,visible).length>1)break;
+               if(/请输入\s*5\s*[-~～]\s*55\s*个字/.test(p.textContent||''))return true;
+             }
+             return false;
+           };
+           const nudgeTitleInput=async(inp)=>{
+             if(!inp||!inp.isConnected||inp.disabled||inp.readOnly)return false;
+             const orig=String(inp.isContentEditable?inp.textContent:inp.value||'');
+             if(!orig||orig.length<5)return false;
+             const limit=inp.maxLength>0?inp.maxLength:55;
+             const temp=orig.length<limit?orig+'1':orig.slice(0,-1);
+             await guard();
+             inp.focus();
+             if(!document.hasFocus()){inp.dispatchEvent(new FocusEvent('focus',{bubbles:false}));inp.dispatchEvent(new FocusEvent('focusin',{bubbles:true}));}
+             setRawVal(inp,temp);
+             await wait(120);
+             if(!inp.isConnected)return false;
+             await guard();
+             setRawVal(inp,orig);
+             inp.dispatchEvent(new Event('change',{bubbles:true}));
+             inp.blur();
+             if(!document.hasFocus()){inp.dispatchEvent(new FocusEvent('blur',{bubbles:false}));inp.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));}
+             await wait(120);
+             const actual=String(inp.isContentEditable?inp.textContent:inp.value||'');
+             if(actual!==orig)throw Error('标题刷新校验后未恢复原文，已暂停以免改动标题内容');
+             return true;
+           };
+           let btn=await poll(findReadyConfirm,'wait-confirm-fast',1200).catch(()=>null);
+           if(!btn&&QCProductPicker.materialDrawer(document,visible)){
+             const curBox=QCProductPicker.materialDrawer(document,visible);
+             const inline=curBox?QCTitleFill.inlineInputs(curBox,visible):[];
+             const flagged=inline.filter(inp=>hasLengthErr(inp,curBox));
+             const nudged=new Set();
+             if(flagged.length){
+               say('检测到千川标题框误报“请输入5-55个字”，正在自动补输1并删除以刷新校验…');
+               for(const inp of flagged){
+                 nudged.add(inp);
+                 await nudgeTitleInput(inp);
+                 btn=findReadyConfirm();if(btn)break;
                }
-               return null;
-             },'“添加自选素材”右下角确定按钮不可用，请检查素材/标题提示',20000);
+             }
+             if(!btn)btn=await poll(findReadyConfirm,'wait-confirm-after-flagged',800).catch(()=>null);
+             if(!btn&&inline.length){
+               for(const inp of inline){
+                 if(nudged.has(inp))continue;
+                 if(document.activeElement===inp)inp.blur();
+                 inp.dispatchEvent(new FocusEvent('blur',{bubbles:false}));
+                 inp.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));
+               }
+               btn=await poll(findReadyConfirm,'wait-confirm-after-blur',800).catch(()=>null);
+             }
+             if(!btn&&inline.length){
+               say('“确定”按钮仍不可用，正在逐个刷新标题校验（临时加1后立即删回原文）…');
+               for(const inp of inline){
+                 if(nudged.has(inp))continue;
+                 await nudgeTitleInput(inp);
+                 btn=findReadyConfirm();if(btn)break;
+               }
+             }
+           }
+           try{
+             if(!btn)btn=await poll(findReadyConfirm,'“添加自选素材”右下角确定按钮不可用，请检查素材/标题提示',15000);
            }catch(e){
              const curBox=QCProductPicker.materialDrawer(document,visible);
              const allConf=[...(curBox||document).querySelectorAll('button,[role=button]')].filter(b=>visible(b)&&/^(确定|确认)/.test(norm(b.textContent||''))).map(b=>({text:b.textContent.trim().slice(0,30),disabled:b.disabled,ariaDisabled:b.getAttribute('aria-disabled'),cls:clsStr(b).slice(0,80)}));
-             lastFieldDiagnostic={field:'materialConfirm',drawerFound:Boolean(curBox),confirmButtons:allConf,reason:e.message};
+             const lengthErrCount=curBox?QCTitleFill.inlineInputs(curBox,visible).filter(inp=>hasLengthErr(inp,curBox)).length:0;
+             lastFieldDiagnostic={field:'materialConfirm',drawerFound:Boolean(curBox),confirmButtons:allConf,lengthErrCount,reason:e.message};
              throw e;
            }
            await click(btn);
