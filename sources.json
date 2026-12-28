@@ -6,7 +6,7 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.51"
+      "version": "1.4.52"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -53,20 +53,20 @@
       "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
     },
     "qianchuan/manager.js": {
-      "sha256": "e39546edde8a454001242cab54b36b610eb3a79d2306a7a0ddd292a91cf9d86b",
-      "note": "1.0.54 (qianchuan 1.4.51): bump moduleVersion to 1.4.51"
+      "sha256": "1d64444c341864dc9316185b6ff63c67fa554225b847dca4b7b0107e1fe8110c",
+      "note": "1.0.55 (qianchuan 1.4.52): bump moduleVersion to 1.4.52"
     },
     "cleaner/scanner.js": {
       "sha256": "77bed454ea20adb03271ad9424e36ac1f8b0cc3bcfe729c038203ce5178d5168",
       "note": "1.0.9 (cleaner 1.5.1): stop toolbar vmok-plugin-dropdown buttons being mistaken for open menus (dropdown never clicked); baseline menu diff + 420ms retry; empty-table 350ms recheck; reuse queue plan flags"
     },
     "qianchuan/content.js": {
-      "sha256": "c6e2283b6d12c9fc7556df7fb04e626ec2b755df0e90d391867e4e0311b737f0",
-      "note": "1.0.54 (qianchuan 1.4.51): bridge __qcBgTimer req/res via lock-free SLEEP with ready/off handshake; bump 1.4.51"
+      "sha256": "bb383b58a4e9040cd3bcbc786538a3460dd997231636b7efb1b9fbf82eb4812c",
+      "note": "1.0.55 (qianchuan 1.4.52): bump version to 1.4.52"
     },
     "qianchuan/background.js": {
-      "sha256": "93361f950ff4476ba36dbcbdc0ed814de89c5062355fd3f2ae54f1601db96aaa",
-      "note": "1.0.51 (qianchuan 1.4.48): bypass chain mutex for SLEEP; add cloned in-memory stateCache invalidated on storage.onChanged"
+      "sha256": "a78fd787557e96dd0f6a15563d136b2283a6e01f685d9a40fbc0c641d2084074",
+      "note": "1.0.55 (qianchuan 1.4.52): stop restoring minimized worker window to normal; create worker window minimized and keep prev Chrome window focused only if already focused"
     },
     "qianchuan/product-picker.js": {
       "sha256": "bef98332d20e9ee7df415954c472136e87cad155654b612f51848593fe634194",
