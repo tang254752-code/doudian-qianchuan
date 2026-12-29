@@ -77,10 +77,28 @@
    return {row:option,control:option,target:labelNode,checked:check,labelFallback:true};
  }
  function onlyTag(field,tag){const value=compact(controlText(field)).replace(/^标签[:：]/,'');if(!value.includes(compact(tag)))return false;const rest=value.replace(compact(tag),'');return /^[×✕xX⌄⌃∨∧vV\s]*(?:1)?[⌄⌃∨∧vV\s]*$/.test(rest);}
+ function matchesSelectedTags(field,wantedTags){
+   if(!wantedTags.length)return false;
+   if(wantedTags.length===1)return onlyTag(field,wantedTags[0]);
+   const raw=compact(controlText(field)).replace(/^标签[:：]/,'');
+   let rest=raw,shown=0;
+   for(const t of [...wantedTags].sort((a,b)=>b.length-a.length)){
+     const ct=compact(t);
+     if(ct&&rest.includes(ct)){rest=rest.split(ct).join('');shown++;}
+   }
+   if(!shown)return false;
+   const m=rest.match(/^[×✕xX⌄⌃∨∧vV\s+]*(\d+)?[⌄⌃∨∧vV\s]*$/);
+   if(!m)return false;
+   if(shown===wantedTags.length&&(!m[1]||Number(m[1])===wantedTags.length))return true;
+   const num=m[1]?Number(m[1]):0;
+   return num===wantedTags.length||num===wantedTags.length-shown;
+ }
  function selectedChoices(pop,visible){const all=QCProductPicker.choices(pop,visible);for(const name of tagNames(pop,visible)){const c=tagChoice(pop,name,visible);if(c?.labelFallback&&c.checked()&&!all.some(x=>x.control===c.control))all.push(c);}return all.filter(c=>c.checked());}
  function diagnostic(doc,visible,wanted=''){
-   const box=panel(doc,visible),source=box&&trigger(box,'来源',visible),field=box&&trigger(box,'标签',visible),pop=tagPopup(doc,box,visible),choice=pop&&tagChoice(pop,wanted,visible),next=box&&nextPageButton(box,visible);
-   return {wantedTag:wanted,videoPanelFound:Boolean(box),currentSourceText:controlText(source).slice(0,150),tagTriggerFound:Boolean(field),selectedTagText:controlText(field).slice(0,150),tagTrigger:field?{tag:field.tagName,role:field.getAttribute('role')||'',class:typeof field.className==='string'?field.className:'',inputs:nodes(field,'input:not([type=password])',visible).slice(0,5).map(e=>({placeholder:e.getAttribute('placeholder')||'',readOnly:e.readOnly,disabled:e.disabled,displayValue:e.readOnly?String(e.value||'').slice(0,100):''}))}:null,tagPopupFound:Boolean(pop),visibleTags:pop?tagNames(pop,visible):[],targetFound:Boolean(choice),targetSelected:Boolean(choice?.checked()),labelFallback:Boolean(choice?.labelFallback),searchFound:Boolean(pop&&QCProductPicker.searchInput(pop,visible)),optionControls:pop?nodes(pop,'input,[role=checkbox],[role=option],[class*="check" i]',visible).slice(0,15).map(e=>({tag:e.tagName,type:e.type||'',role:e.getAttribute('role')||'',class:typeof e.className==='string'?e.className:'',selected:selected(e)})):[],pagination:box?{currentPage:currentPage(box,visible),total:count(box,'total',visible),pageSize:controlText(pageSize(box,visible)),nextArrowFound:Boolean(next),confirmFound:Boolean(videoConfirm(box,visible)),nextArrow:next?{tag:next.tagName,class:next.getAttribute('class')||'',label:next.getAttribute('aria-label')||''}:null}:null,selectedVideos:box?count(box,'selected',visible):null};
+   const wantedTags=typeof QCCore!=='undefined'&&QCCore.tagList?QCCore.tagList(wanted):[String(wanted||'').trim()].filter(Boolean);
+   const primaryTag=wantedTags[0]||wanted;
+   const box=panel(doc,visible),source=box&&trigger(box,'来源',visible),field=box&&trigger(box,'标签',visible),pop=tagPopup(doc,box,visible),choice=pop&&tagChoice(pop,primaryTag,visible),next=box&&nextPageButton(box,visible);
+   return {wantedTag:wanted,wantedTags,videoPanelFound:Boolean(box),currentSourceText:controlText(source).slice(0,150),tagTriggerFound:Boolean(field),selectedTagText:controlText(field).slice(0,150),tagTrigger:field?{tag:field.tagName,role:field.getAttribute('role')||'',class:typeof field.className==='string'?field.className:'',inputs:nodes(field,'input:not([type=password])',visible).slice(0,5).map(e=>({placeholder:e.getAttribute('placeholder')||'',readOnly:e.readOnly,disabled:e.disabled,displayValue:e.readOnly?String(e.value||'').slice(0,100):''}))}:null,tagPopupFound:Boolean(pop),visibleTags:pop?tagNames(pop,visible):[],targetFound:Boolean(choice),targetSelected:Boolean(choice?.checked()),labelFallback:Boolean(choice?.labelFallback),searchFound:Boolean(pop&&QCProductPicker.searchInput(pop,visible)),optionControls:pop?nodes(pop,'input,[role=checkbox],[role=option],[class*="check" i]',visible).slice(0,15).map(e=>({tag:e.tagName,type:e.type||'',role:e.getAttribute('role')||'',class:typeof e.className==='string'?e.className:'',selected:selected(e)})):[],pagination:box?{currentPage:currentPage(box,visible),total:count(box,'total',visible),pageSize:controlText(pageSize(box,visible)),nextArrowFound:Boolean(next),confirmFound:Boolean(videoConfirm(box,visible)),nextArrow:next?{tag:next.tagName,class:next.getAttribute('class')||'',label:next.getAttribute('aria-label')||''}:null}:null,selectedVideos:box?count(box,'selected',visible):null};
  }
  function pageSize(box,visible){const a=nodes(box,'select,[role=combobox],input:not([type=hidden]):not([type=password]),button,div,span',visible).filter(e=>/^\d+条\/页$/.test(compact(controlText(e)))&&e.getBoundingClientRect().height<=65);const leaf=a.filter(e=>!a.some(x=>x!==e&&e.contains(x)));return leaf.length===1?leaf[0]:null;}
  function pager(box,visible){const size=pageSize(box,visible);if(!size)return null;for(let p=size.parentElement,n=0;p&&p!==box&&n<6;p=p.parentElement,n++){if(count(p,'total',visible))return p;}return null;}
@@ -110,12 +128,12 @@
  }
  async function runInternal(row,api){
    const {doc,visible,click,poll,setInput,guard,store,read,planCount,say}=api;
-   const tag=String(row.videoTag||'').trim(),key='qc_tag_video:'+row.id;
-   if(!tag)throw Error('本条未填写完整视频标签，请回工作台填写');
-   if(QCCore.tagList(tag).length!==1)throw Error('当前填写的是多个标签候选，请在“视频标签与识别详情”中为本条选择一个对应标签后继续');
+   const tagRaw=String(row.videoTag||'').trim(),wantedTags=QCCore.tagList(tagRaw),tag=wantedTags.join('、'),key='qc_tag_video:'+row.id;
+   if(!wantedTags.length)throw Error('本条未选择视频标签，请回工作台选择');
    say(`视频标签：${tag}\n正在核对“本地上传”素材窗口…`);
    let checkpoint=await read(key);const before=planCount();let box=panel(doc,visible);
-   if(!box&&checkpoint?.productId===row.productId&&checkpoint.tag===tag&&checkpoint.count>0&&before===checkpoint.count){return {tag,count:before};}
+   const sameSavedTag=cp=>Boolean(cp&&(cp.tag===tagRaw||QCCore.sameTags(cp.tag,tagRaw)));
+   if(!box&&checkpoint?.productId===row.productId&&sameSavedTag(checkpoint)&&checkpoint.count>0&&before===checkpoint.count){return {tag:tagRaw,count:before};}
    if(checkpoint?.phase==='confirming')throw Error('上次视频确认结果尚未核实，请先核对本页视频数量；工具不会直接重复添加');
    if(!box&&before!==0)throw Error('本页已有视频或数量无法识别，请先核对素材，避免重复添加');
    if(!box){const open=api.open();if(!open)throw Error('找不到可用的“添加视频”按钮，请核对素材商品勾选');await click(open);box=await poll(()=>panel(doc,visible),'未识别到视频素材窗口，请手动打开“添加视频”后继续');}
@@ -130,20 +148,54 @@
    let pop=await ensureTags();const initialSearch=QCProductPicker.searchInput(pop,visible);if(initialSearch?.value)await setInput(initialSearch,'');
    pop=await poll(()=>{const p=tagPopup(doc,getBox(),visible);return p&&tagNames(p,visible).length?p:null;},'标签已展开，但没有加载出可选标签；请核对千川标签列表后继续');
    say(`要选择的完整标签：${tag}\n已识别列表：${tagNames(pop,visible).join('、')||'等待选项加载'}\n正在查找对应选项…`);
-   for(let limit=0;limit<30;limit++){pop=await ensureTags();const target=tagChoice(pop,tag,visible),other=selectedChoices(pop,visible).find(c=>c.control!==target?.control);if(!other)break;if(limit===29)throw Error('其他标签未能清除');await click(other.target);}
-   let choice=tagChoice(pop,tag,visible);
-   if(!choice){const search=QCProductPicker.searchInput(pop,visible);if(search)await setInput(search,tag);try{choice=await poll(()=>tagChoice(tagPopup(doc,getBox(),visible)||pop,tag,visible),`找不到完整标签“${tag}”`);}catch(e){await guard();const current=tagPopup(doc,getBox(),visible)||pop,currentSearch=QCProductPicker.searchInput(current,visible);if(currentSearch?.value)await setInput(currentSearch,'');const available=await poll(()=>{const p=tagPopup(doc,getBox(),visible);return p&&tagNames(p,visible).length?tagNames(p,visible):null;},'未找到指定标签，清空搜索后也未加载出标签列表');throw Error(`未找到完整标签“${tag}”。当前可见标签：${available.slice(0,12).join('、')}。请将本条视频标签改为列表中的完整名称；尚未勾选其他标签。`);}}
-   // Remove other selected tags before applying the exact user-supplied tag.
-   for(let limit=0;limit<30;limit++){pop=await ensureTags();choice=tagChoice(pop,tag,visible);if(!choice)throw Error('标签列表更新后无法核对目标标签');const others=selectedChoices(pop,visible).filter(c=>c.control!==choice.control);if(!others.length)break;if(limit===29)throw Error('其他标签未能清除');await click(others[0].target);}
-   say(`正在勾选完整标签：${tag}\n${choice.labelFallback?'通过标签文字定位自定义选项':'已定位对应复选框'}，选中后会核对上方标签。`);
-   if(!choice.checked()&&!onlyTag(filter('标签'),tag))await click(choice.target);
-   await poll(()=>{const p=tagPopup(doc,getBox(),visible),current=p&&tagChoice(p,tag,visible);return onlyTag(filter('标签'),tag)||current?.checked();},`标签“${tag}”复选框没有变为选中，请在原页面核对；尚未选择视频`);
+   for(let limit=0;limit<30;limit++){
+     pop=await ensureTags();
+     const targets=wantedTags.map(t=>tagChoice(pop,t,visible)).filter(Boolean);
+     const other=selectedChoices(pop,visible).find(c=>!targets.some(tc=>tc.control===c.control));
+     if(!other)break;
+     if(limit===29)throw Error('其他标签未能清除');
+     await click(other.target);
+   }
+   for(const singleTag of wantedTags){
+     pop=await ensureTags();
+     let choice=tagChoice(pop,singleTag,visible);
+     let usedSearch=false;
+     if(!choice){
+       const search=QCProductPicker.searchInput(pop,visible);
+       if(search){await setInput(search,singleTag);usedSearch=true;}
+       try{choice=await poll(()=>tagChoice(tagPopup(doc,getBox(),visible)||pop,singleTag,visible),`找不到完整标签“${singleTag}”`);}
+       catch(e){
+         await guard();const current=tagPopup(doc,getBox(),visible)||pop,currentSearch=QCProductPicker.searchInput(current,visible);
+         if(currentSearch?.value)await setInput(currentSearch,'');
+         const available=await poll(()=>{const p=tagPopup(doc,getBox(),visible);return p&&tagNames(p,visible).length?tagNames(p,visible):null;},'未找到指定标签，清空搜索后也未加载出标签列表');
+         throw Error(`未找到完整标签“${singleTag}”。当前可见标签：${available.slice(0,12).join('、')}。请将视频标签改为列表中的完整名称；尚未提交确认。`);
+       }
+     }
+     say(`正在勾选完整标签：${singleTag}（共 ${wantedTags.length} 个）\n${choice.labelFallback?'通过标签文字定位自定义选项':'已定位对应复选框'}，选中后会核对上方标签。`);
+     if(!choice.checked()&&!(wantedTags.length===1&&onlyTag(filter('标签'),singleTag)))await click(choice.target);
+     await poll(()=>{const p=tagPopup(doc,getBox(),visible),current=p&&tagChoice(p,singleTag,visible);return (wantedTags.length===1&&onlyTag(filter('标签'),singleTag))||current?.checked();},`标签“${singleTag}”复选框没有变为选中，请在原页面核对；尚未选择视频`);
+     if(usedSearch){
+       const pNow=tagPopup(doc,getBox(),visible);const sNow=pNow&&QCProductPicker.searchInput(pNow,visible);
+       if(sNow?.value){await setInput(sNow,'');await poll(()=>{const p=tagPopup(doc,getBox(),visible);return p&&tagNames(p,visible).length?p:null;},'清空标签搜索后未恢复标签列表');}
+     }
+   }
+   // Final reconciliation: remove any non-target checked tags visible in the full list.
+   for(let limit=0;limit<30;limit++){
+     const pNow=tagPopup(doc,getBox(),visible);
+     if(!pNow&&wantedTags.length===1&&onlyTag(filter('标签'),wantedTags[0]))break;
+     pop=await ensureTags();
+     const targets=wantedTags.map(t=>tagChoice(pop,t,visible)).filter(Boolean);
+     const others=selectedChoices(pop,visible).filter(c=>!targets.some(tc=>tc.control===c.control));
+     if(!others.length)break;
+     if(limit===29)throw Error('其他标签未能清除');
+     await click(others[0].target);
+   }
    if(tagPopup(doc,getBox(),visible)){
      await click(filter('标签'),{selectTrigger:true});await poll(()=>!tagPopup(doc,getBox(),visible),'标签下拉框未收起');
    }
-   await poll(()=>onlyTag(filter('标签'),tag),`点击后未显示唯一标签“${tag}”，请复制悬浮窗的标签诊断`,5000);
-   const tagText=compact(controlText(filter('标签'))),tagValue=tagText.replace(/^标签[:：]/,'');const residue=tagValue.replace(compact(tag),'');
-   if(!tagValue.includes(compact(tag))||!/^\s*[×✕xX⌄⌃∨∧vV\s]*(?:1)?[⌄⌃∨∧vV\s]*$/.test(residue))throw Error('标签筛选不是唯一的目标标签，请在原页仅保留“'+tag+'”后继续');
+   await poll(()=>matchesSelectedTags(filter('标签'),wantedTags),`点击后未显示所选标签“${tag}”，请复制悬浮窗的标签诊断`,5000);
+   const tagText=compact(controlText(filter('标签')));
+   if(!matchesSelectedTags(filter('标签'),wantedTags))throw Error('标签筛选与所选标签不一致，请在原页仅保留“'+tag+'”后继续');
    for(const label of ['类型','素材评估','素材评价']){const e=filter(label);if(e&&!new RegExp('^(?:'+label+'[:：])?(?:请选择|全部)$').test(compact(controlText(e))))throw Error(`视频“${label}”还有限制条件，请先清空该条件，再在原页继续，避免漏选视频`);}
    const videoSearch=nodes(getBox(),'input:not([type=checkbox])',visible).filter(e=>/视频.*(?:名称|ID)|(?:名称|ID).*视频/i.test(e.getAttribute('placeholder')||''));if(videoSearch.length===1&&videoSearch[0].value)await setInput(videoSearch[0],'');
    let size=await poll(()=>pageSize(getBox(),visible),'找不到每页条数设置');
@@ -163,17 +215,17 @@
      if(settled)info=await stable(current=>current.total>0&&current.total<=limit,`标签“${tag}”的视频筛选结果仍未就绪，已保留当前页面，请稍后点“继续本页”`,15000,600);
    }
    const total=info.total;if(total>Math.min(info.max,500))throw Error(`标签“${tag}”共${total}条视频，超过本计划500条限制，请拆分标签后再填写；没有截断添加`);
-   const pages=Math.ceil(total/90);let resumable=checkpoint?.phase==='selecting'&&checkpoint.productId===row.productId&&checkpoint.tag===tag&&checkpoint.total===total&&checkpoint.selected===info.selected&&Number.isInteger(checkpoint.page)&&checkpoint.page>=0&&checkpoint.page<=pages&&checkpoint.selected===Math.min(checkpoint.page*90,total);
+   const pages=Math.ceil(total/90);let resumable=checkpoint?.phase==='selecting'&&checkpoint.productId===row.productId&&sameSavedTag(checkpoint)&&checkpoint.total===total&&checkpoint.selected===info.selected&&Number.isInteger(checkpoint.page)&&checkpoint.page>=0&&checkpoint.page<=pages&&checkpoint.selected===Math.min(checkpoint.page*90,total);
    // A fully checked first page plus its exact selected count proves that
    // every current selection belongs to this already verified tag filter.
-   const sameIdentity=!checkpoint||checkpoint.phase==='selecting'&&checkpoint.productId===row.productId&&checkpoint.tag===tag;
+   const sameIdentity=!checkpoint||checkpoint.phase==='selecting'&&checkpoint.productId===row.productId&&sameSavedTag(checkpoint);
    if(!resumable&&sameIdentity&&before===0&&info.page===1&&currentPage(getBox(),visible)===1&&compact(controlText(filter('标签')))===tagText&&count(getBox(),'total',visible)?.count===total&&count(getBox(),'selected',visible)?.count===info.selected&&info.selected===Math.min(90,total)&&fullPageChecked(getBox(),visible)){
-     checkpoint={productId:row.productId,tag,total,page:1,selected:info.selected,phase:'selecting',recoveredFromPage:true};await store(key,checkpoint);resumable=true;
+     checkpoint={productId:row.productId,tag:tagRaw,total,page:1,selected:info.selected,phase:'selecting',recoveredFromPage:true};await store(key,checkpoint);resumable=true;
      say(`标签：${tag}\n已核对第一页全部${info.selected}条选择，将保留并继续${pages>1?'下一页':'确定添加'}。`);
    }
    if(info.selected!==0&&!resumable)throw Error('已有视频选择，但当前页未能核对为完整第一页，或商品、标签记录不一致；请在原页面核对，已有选择已保留');
    let previousCount=info.selected,startPage=resumable?checkpoint.page+1:1;
-   if(!resumable)await store(key,{productId:row.productId,tag,total,page:0,selected:0,phase:'selecting'});
+   if(!resumable)await store(key,{productId:row.productId,tag:tagRaw,total,page:0,selected:0,phase:'selecting'});
    for(let page=startPage;page<=pages;page++){
      let previousContent=null;
      if(currentPage(getBox(),visible)!==page){previousContent=pageContent(getBox(),visible);const previous=currentPage(getBox(),visible),next=previous===page-1&&nextPageButton(getBox(),visible),b=next||pageButton(getBox(),page,visible);if(!b)throw Error(`找不到下一页箭头或第${page}页按钮，尚未选完全部视频`);say(`标签：${tag}\n已选${previousCount}/${total}条，正在点击${next?'下一页箭头':'第'+page+'页按钮'}…`);await click(b);await poll(()=>currentPage(getBox(),visible)===page,`点击后未切换到第${page}页；保留已选${previousCount}条，请在原页面继续`);}
@@ -215,16 +267,16 @@
        error.videoDiagnostic={...diagnostic(doc,visible,tag),selectionCheck:{page,expected,total,actual:actual??null,currentTotal:currentTotal??null,previousCount,fullPageChecked:fullPageChecked(b,visible),listChanged,clickAttempts:attempts,reason:cause.message}};throw error;
      }
      previousCount=now.selected;
-     await store(key,{productId:row.productId,tag,total,page,selected:now.selected,phase:'selecting'});
+     await store(key,{productId:row.productId,tag:tagRaw,total,page,selected:now.selected,phase:'selecting'});
    }
    info=await stable();if(info.selected!==total)throw Error(`应添加${total}条，实际已选${info.selected}条，尚未确认添加`);
    say(`标签：${tag}\n已选${info.selected}/${total}条，正在点击视频窗口右下角“确定”…`);
    const confirm=videoConfirm(getBox(),visible);if(!confirm)throw Error('已选完视频，但视频窗口的确定按钮不可用');
-   await store(key,{productId:row.productId,tag,count:total,phase:'confirming'});await click(confirm);
+   await store(key,{productId:row.productId,tag:tagRaw,count:total,phase:'confirming'});await click(confirm);
    await poll(()=>!getBox(),'视频窗口未关闭，请检查平台提示；不要重复确认');
    await poll(()=>planCount()===total,`确认后页面视频数未达到${total}条，请在原页核对，避免重复添加`,20000);
-   await store(key,{productId:row.productId,tag,count:total,phase:'confirmed'});return {tag,count:total};
+   await store(key,{productId:row.productId,tag:tagRaw,count:total,phase:'confirmed'});return {tag:tagRaw,count:total};
  }
  async function run(row,api){try{return await runInternal(row,api);}catch(e){if(!e.videoDiagnostic)e.videoDiagnostic=diagnostic(api.doc,api.visible,row.videoTag);throw e;}}
- root.QCTagVideos={controlText,panel,trigger,count,tagPopup,tagChoice,tagNames,diagnostic,pageSize,pager,pageButton,currentPage,nextPageButton,videoConfirm,pageAll,fullPageChecked,pageContent,run};
+ root.QCTagVideos={controlText,panel,trigger,count,tagPopup,tagChoice,tagNames,onlyTag,matchesSelectedTags,diagnostic,pageSize,pager,pageButton,currentPage,nextPageButton,videoConfirm,pageAll,fullPageChecked,pageContent,run};
 })(globalThis);

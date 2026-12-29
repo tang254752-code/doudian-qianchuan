@@ -73,11 +73,11 @@ async function handle(m,sender){
     if(m.shared){m={...m,rows:QCCore.sharedRows(m.rows,m.shared),videoMode:m.shared.videoMode==='tag_library'?'tag_library':'skip_video',entryUrl:QCCore.creationEntry(m.entryUrl).url};}
     const v=QCCore.validate(indices.map(i=>m.rows[i]),m.dailyCap);
     s.videoMode=['tag_library','associated_library','manual_upload','folder_upload'].includes(m.videoMode)?m.videoMode:'skip_video';
-    if(s.videoMode==='tag_library'&&indices.some(i=>QCCore.tagList(m.rows[i].videoTag).length!==1))throw Error('有多项标签时，请在每条计划中选择对应的一个视频标签');
+    if(s.videoMode==='tag_library'&&indices.some(i=>{const tl=QCCore.tagList(m.rows[i].videoTag);return !tl.length||tl.length>100||tl.some(t=>t.length>100);}))throw Error('请先为计划选择至少 1 个视频标签');
     if(s.videoMode==='folder_upload')for(const i of indices){if(!/^[a-f0-9-]{36}$/i.test(m.rows[i].folderKey||''))throw Error(`第${i+1}条计划请先选择视频文件夹`);await QCFolders.list(m.rows[i].folderKey);}
     const oldRows=s.rows;
     let prevEntry='';try{prevEntry=QCCore.creationEntry(s.entryUrl).url;}catch{}
-    const nextRows=m.rows.map((raw,i)=>{const chosen=indices.indexOf(i);const r=chosen>=0?v.rows[chosen]:Object.fromEntries(QCCore.columns.map(k=>[k,String(raw[k]??'').trim()]));const previous=m.newBatch===true?null:oldRows.find(x=>x.id===raw.id);const videoTag=String(raw.videoTag||'').trim();const same=previous&&QCCore.columns.every(k=>String(previous[k]??'').trim()===(k==='title'?QCCore.getTitles(r[k]).join(' || '):String(r[k]??'').trim()))&&previous.videoMode===s.videoMode&&String(previous.videoTag||'')===videoTag&&(!m.shared||prevEntry===m.entryUrl);if(previous&&previous.status!=='queued'){if(!same)throw Error(`第${i+1}条关联以前打开的计划。继续旧计划请打开原页；要用当前内容创建新计划，请点“作为新批次填写”`);return previous;}return {...r,id:previous?.id||crypto.randomUUID(),folderKey:String(raw.folderKey||''),folderLabel:String(raw.folderLabel||''),videoTag,videoTagOptions:QCCore.tagList(raw.videoTagOptions||m.shared?.videoTags||m.shared?.videoTag||videoTag),videoMode:s.videoMode,status:'queued',tabId:null,message:''};});
+    const nextRows=m.rows.map((raw,i)=>{const chosen=indices.indexOf(i);const r=chosen>=0?v.rows[chosen]:Object.fromEntries(QCCore.columns.map(k=>[k,String(raw[k]??'').trim()]));const previous=m.newBatch===true?null:oldRows.find(x=>x.id===raw.id);const videoTag=QCCore.tagList(raw.videoTag).join('\n');const same=previous&&QCCore.columns.every(k=>String(previous[k]??'').trim()===(k==='title'?QCCore.getTitles(r[k]).join(' || '):String(r[k]??'').trim()))&&previous.videoMode===s.videoMode&&QCCore.sameTags(previous.videoTag,videoTag)&&(!m.shared||prevEntry===m.entryUrl);if(previous&&previous.status!=='queued'){if(!same)throw Error(`第${i+1}条关联以前打开的计划。继续旧计划请打开原页；要用当前内容创建新计划，请点“作为新批次填写”`);return previous;}return {...r,id:previous?.id||crypto.randomUUID(),folderKey:String(raw.folderKey||''),folderLabel:String(raw.folderLabel||''),videoTag,videoTagOptions:QCCore.tagList(raw.videoTagOptions||m.shared?.videoTags||m.shared?.videoTag||videoTag),videoMode:s.videoMode,status:'queued',tabId:null,message:''};});
     if(m.newBatch===true){const history=new Map([...(s.historyRows||[]),...oldRows.filter(r=>r.tabId&&r.status!=='queued').map(r=>({...r,archived:true,archivedAt:new Date().toISOString()}))].map(r=>[r.id,r]));s.historyRows=[...history.values()].slice(-200);note(s,'当前清单另存为新批次，以前打开的计划页保留在历史记录中');}
     s.rows=nextRows;
     s.shared=m.shared?{...QCCore.inferShared(nextRows),videoMode:s.videoMode,videoTags:QCCore.tagList(m.shared.videoTags??m.shared.videoTag),videoTag:QCCore.tagList(m.shared.videoTags??m.shared.videoTag).join('\n')}:null;
@@ -97,7 +97,7 @@ async function handle(m,sender){
     if(s.activeId)throw Error('当前计划待处理，请先在对应页面处理或停止本批');
     const ids=m.rowIds===undefined?s.rows.filter(r=>r.status==='queued').map(r=>r.id):m.rowIds;
     if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!s.rows.some(r=>r.id===id&&r.status==='queued')))throw Error('请勾选尚未填写的计划；已打开的计划请从原页面继续');
-    QCCore.validate(s.rows.filter(r=>ids.includes(r.id)),s.dailyCap);if(s.rows.some(r=>ids.includes(r.id)&&r.videoMode==='tag_library'&&QCCore.tagList(r.videoTag).length!==1))throw Error('请先为每条计划选择对应的一个视频标签');s.batchIds=ids;s.savedSelectedIds=null;
+    QCCore.validate(s.rows.filter(r=>ids.includes(r.id)),s.dailyCap);if(s.rows.some(r=>ids.includes(r.id)&&r.videoMode==='tag_library'&&!QCCore.tagList(r.videoTag).length))throw Error('请先为每条计划选择至少 1 个视频标签');s.batchIds=ids;s.savedSelectedIds=null;
     s.batchStartedAt=new Date().toISOString();s.batchEndedAt=null;s.pausedAt=null;s.running=true;s.paused=false;setBadge('');note(s,`开始填写所选${ids.length}条，每条一个标签页`);return advance(s);
   }
   if(m.type==='STOP'){
@@ -134,7 +134,7 @@ async function handle(m,sender){
     r.status=m.status;r.message=String(m.message||'').slice(0,500);r.lastProgressAt=nowIso;r.finishedAt=nowIso;if(r.startedAt)r.durationMs=Math.max(0,Date.now()-Date.parse(r.startedAt));note(s,`${r.planName}：${r.message}`);
     if(m.status==='ready'||m.status==='waiting_video'){r.stepIndex=8;r.stepTotal=8;r.stepLabel='填写完成';}
     if(m.status==='waiting_titles'||m.status==='needs_help'&&m.diagnostic?.field?.field==='title')r.titleHandoff=true;
-    if(m.videoProof&&r.videoMode==='tag_library'&&m.videoProof.tag===r.videoTag&&Number.isInteger(m.videoProof.count)&&m.videoProof.count>0&&m.videoProof.count<=500)r.videoProof={tag:r.videoTag,count:m.videoProof.count};
+    if(m.videoProof&&r.videoMode==='tag_library'&&QCCore.sameTags(m.videoProof.tag,r.videoTag)&&Number.isInteger(m.videoProof.count)&&m.videoProof.count>0&&m.videoProof.count<=500)r.videoProof={tag:r.videoTag,count:m.videoProof.count};
     if(m.diagnostic){try{const data=JSON.stringify(m.diagnostic);if(data.length<=20000)r.diagnostic=JSON.parse(data);}catch{}}
     if(['needs_help','waiting_upload','waiting_titles'].includes(m.status)){s.paused=true;s.pausedAt=nowIso;setBadge('!','#d97706');notifyUser('Izumi Konata · 千川已暂停',`${r.planName}：${r.message}`);return put(s);}
     s.activeId=null;s.paused=false;s.pausedAt=null;await put(s);return advance(s);
@@ -152,12 +152,12 @@ async function handle(m,sender){
     content(sender);const r=s.rows.find(r=>r.tabId===sender.tab.id);
     if(!r||r.videoMode!=='tag_library'||r.videoProof||!['opening','filling','needs_help','interrupted','skipped'].includes(r.status))throw Error('本页不能再修改视频标签，请核对已添加的素材');
     if(s.activeId&&s.activeId!==r.id)throw Error('请先处理当前正在填写的计划');
-    const tags=QCCore.tagList(m.tag),tag=tags[0];if(tags.length!==1||tag.length>100)throw Error('请为本条选择一个完整视频标签，不能把多个标签一起填入');
+    const tags=QCCore.tagList(m.tag),tag=tags.join('\n');if(!tags.length||tags.length>100||tags.some(t=>t.length>100))throw Error('请为本条选择至少 1 个完整视频标签（多个可用逗号分隔）');
     const old=r.videoTag;r.videoTag=tag;
     for(const next of s.rows)if(m.applyToQueued===true&&next.status==='queued'&&(!Array.isArray(s.batchIds)||s.batchIds.includes(next.id)))next.videoTag=tag;
-    r.videoTagOptions=QCCore.tagList([...(r.videoTagOptions||QCCore.tagList(old)),tag]);if(s.shared){s.shared.videoTags=QCCore.tagList([...QCCore.tagList(s.shared.videoTags??s.shared.videoTag),tag]);s.shared.videoTag=s.shared.videoTags.join('\n');}
+    r.videoTagOptions=QCCore.tagList([...(r.videoTagOptions||QCCore.tagList(old)),...tags]);if(s.shared){s.shared.videoTags=QCCore.tagList([...QCCore.tagList(s.shared.videoTags??s.shared.videoTag),...tags]);s.shared.videoTag=s.shared.videoTags.join('\n');}
     r.status='needs_help';r.message='视频标签已调整，继续在原页选择';r.diagnostic=null;s.running=true;s.paused=true;s.activeId=r.id;
-    note(s,`本条视频标签由“${old||'未设置'}”改为“${tag}”，本页继续，不新开计划`);await put(s);return r;
+    note(s,`本条视频标签由“${QCCore.tagList(old).join('、')||'未设置'}”改为“${tags.join('、')}”，本页继续，不新开计划`);await put(s);return r;
   }
   if(m.type==='RETRY'){
     content(sender);const r=s.rows.find(r=>r.tabId===sender.tab.id);

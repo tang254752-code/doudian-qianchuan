@@ -84,22 +84,25 @@
     return {accountId,url:u.origin+'/create-ad/overall-product?aavid='+accountId+'&smartBidType=0'};
   }
   function tagList(value){return [...new Set((Array.isArray(value)?value:String(value??'').split(/[,，;；、\r\n]+/)).map(v=>String(v).trim()).filter(Boolean))];}
-  function rowTag(row,shared){const tags=tagList(shared.videoTags??shared.videoTag),chosen=tagList(row.videoTag);return chosen.length===1&&tags.includes(chosen[0])?chosen[0]:tags.length===1?tags[0]:'';}
+  function sameTags(a,b){const la=tagList(a),lb=tagList(b);return la.length===lb.length&&la.every(t=>lb.includes(t));}
+  function rowTag(row,shared){const tags=tagList(shared.videoTags??shared.videoTag),chosen=tagList(row.videoTag);if(chosen.length&&chosen.every(t=>tags.includes(t)))return chosen.join('\n');return tags.join('\n');}
   function sharedRows(pairs,shared) {
     if(!shared||typeof shared!=='object')throw Error('请填写本批公共参数');
     const videoMode=shared.videoMode==='tag_library'?'tag_library':'skip_video';
     const videoTags=tagList(shared.videoTags??shared.videoTag);
-    if(videoMode==='tag_library'&&(!videoTags.length||videoTags.length>100||videoTags.some(t=>t.length>100)))throw Error('请填写视频标签候选列表，每行一个完整名称');
+    if(videoMode==='tag_library'&&(!videoTags.length||videoTags.length>100||videoTags.some(t=>t.length>100)))throw Error('请至少选择 1 个视频标签');
     return pairs.map(r=>({...r,roi:String(shared.roi??'').trim(),dailyBudget:String(shared.dailyBudget??'').trim(),title:getTitles(shared.title).join(' || '),videos:'',videoMode,videoTag:rowTag(r,shared),videoTagOptions:videoTags}));
   }
   function inferShared(rows) {
     const shared={};
     for(const k of ['roi','dailyBudget','title','videoMode','videoTag']){
-      const values=[...new Set(rows.map(r=>k==='title'?getTitles(r[k]).join('\n'):String(r[k]??(k==='videoMode'?'skip_video':'')).trim()))];
+      const values=[...new Set(rows.map(r=>k==='title'?getTitles(r[k]).join('\n'):k==='videoTag'?tagList(r[k]).join('\n'):String(r[k]??(k==='videoMode'?'skip_video':'')).trim()))];
       shared[k]=values.length===1?values[0]:'';
     }
     if(!['tag_library','skip_video'].includes(shared.videoMode))shared.videoMode='skip_video';
-    shared.videoTags=tagList(rows.flatMap(r=>tagList(r.videoTagOptions||r.videoTag)));shared.videoTag=shared.videoTags.join('\n');
+    const selectedUnion=tagList(rows.flatMap(r=>tagList(r.videoTag)));
+    shared.videoTags=selectedUnion.length?selectedUnion:tagList(rows.flatMap(r=>tagList(r.videoTagOptions||r.videoTag)));
+    if(!shared.videoTag&&shared.videoTags.length)shared.videoTag=shared.videoTags.join('\n');
     return shared;
   }
   function parsePairs(text) {
@@ -115,7 +118,7 @@
   function truncateUtf16(str,maxLen){let out='';for(const ch of Array.from(String(str||''))){if(out.length+ch.length>maxLen)break;out+=ch;}return out;}
   function normalizePlanPrefix(raw){return String(raw??'').trim().replace(/\/-\d{1,3}$/,'').replace(/\/+$/,'').trim();}
   function formatPrefixPlanName(prefix,index){const base=normalizePlanPrefix(prefix);if(!base)return '';const suffix='/-'+String(index+1).padStart(2,'0');return truncateUtf16(base,Math.max(1,50-suffix.length))+suffix;}
-  const api={columns,labels,statusLabels,moneyCents,validate,parseTable,csv,allowedUrl,getTitles,creationEntry,sharedRows,inferShared,parsePairs,tagList,rowTag,MAX_TITLES,titleAnalysis,validateTitles,normalizePlanPrefix,formatPrefixPlanName};
+  const api={columns,labels,statusLabels,moneyCents,validate,parseTable,csv,allowedUrl,getTitles,creationEntry,sharedRows,inferShared,parsePairs,tagList,sameTags,rowTag,MAX_TITLES,titleAnalysis,validateTitles,normalizePlanPrefix,formatPrefixPlanName};
   root.QCCore=api;
   if(typeof module!=='undefined') module.exports=api;
 })(globalThis);

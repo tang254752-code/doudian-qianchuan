@@ -1,15 +1,15 @@
 'use strict';
 const $=id=>document.getElementById(id),trs=()=>[...$('rows').children];
 let state=null,dirty=false,pending=false,draftTimer,entries=[],deletedRows=null,consumedImportId='',uiReady=false,validationExpanded=false;
-let accountProfiles={},qcSnapshots=[],activeProfileAccountId='',bpTimerId=null;
+let accountProfiles={},qcSnapshots=[],savedTagLibrary=[],qcPresets=[],activePresetId='',activeProfileAccountId='',bpTimerId=null;
 const draftKey='qc_manager_draft_v140',legacyDraftKey='qc_manager_draft_v130',prefixKey='qc_plan_prefix';
-const ACCOUNT_PROFILES_KEY='qc_account_profiles_v1',QC_SNAPSHOTS_KEY='qc_snapshots_v1';
+const ACCOUNT_PROFILES_KEY='qc_account_profiles_v1',QC_SNAPSHOTS_KEY='qc_snapshots_v1',SAVED_TAGS_KEY='qc_saved_tags_v1',PRESETS_KEY='qc_presets_v1',ACTIVE_PRESET_KEY='qc_active_preset_v1';
 const locked=()=>Boolean(pending||state?.running||state?.activeId);
 async function send(type,data={}){const r=await chrome.runtime.sendMessage({type,...data});if(!r?.ok)throw Error(r?.error||'扩展未响应，请重新打开工作台');return r.value;}
 function msg(t,error=false){for(const id of ['message','runStatus']){$(id).textContent=t;$(id).className=error?'error':'';}}
 const run=fn=>async()=>{try{await fn();}catch(e){msg(e.message,true);}};
-function shared(){return {roi:$('sharedRoi').value.trim(),dailyBudget:$('sharedBudget').value.trim(),title:titleEditor.values().join('\n'),videoMode:$('videoMode').value,videoTag:$('videoTag').value.trim(),videoTags:QCCore.tagList($('videoTag').value)};}
-function setShared(s={}){$('sharedRoi').value=s.roi||'';$('sharedBudget').value=s.dailyBudget||'';titleEditor.set(s.title);$('videoMode').value=s.videoMode||'tag_library';$('videoTag').value=QCCore.tagList(s.videoTags??s.videoTag).join('\n');}
+function shared(){const tags=QCCore.tagList($('videoTag').value);return {roi:$('sharedRoi').value.trim(),dailyBudget:$('sharedBudget').value.trim(),title:titleEditor.values().join('\n'),videoMode:$('videoMode').value,videoTag:tags.join('\n'),videoTags:tags};}
+function setShared(s={}){$('sharedRoi').value=s.roi||'';$('sharedBudget').value=s.dailyBudget||'';titleEditor.set(s.title);$('videoMode').value=s.videoMode||'tag_library';$('videoTag').value=QCCore.tagList(s.videoTags??s.videoTag).join('\n');renderTagPicker();}
 function pairs(){return trs().map(tr=>({id:tr.dataset.rowId||'',productId:tr.querySelector('[data-key=productId]').value.trim(),planName:tr.querySelector('[data-key=planName]').value.trim(),videoTag:tr.querySelector('[data-key=videoTag]').value}));}
 const selectedIndices=()=>trs().flatMap((tr,i)=>tr.querySelector('[data-select]').checked?[i]:[]);
 function signature(s){return JSON.stringify({rows:(s?.rows||[]).map(r=>r.id),entry:s?.entryUrl||'',cap:s?.dailyCap||''});}
@@ -111,11 +111,141 @@ async function keepDraft(){
 }
 function changed(){if(trs().length)deletedRows=null;dirty=true;refresh();clearTimeout(draftTimer);draftTimer=setTimeout(()=>keepDraft().catch(e=>msg('未能保留未保存内容：'+e.message,true)),250);}
 function todayDatePrefix(){const d=new Date();return `${d.getMonth()+1}.${d.getDate()}号`;}
+function extractPrefixSuffix(raw){const s=String(raw??'').trim(),m=s.match(/^(\d{1,2})\s*[.月/-]\s*(\d{1,2})\s*[号日]\s*/);return m&&Number(m[1])>=1&&Number(m[1])<=12&&Number(m[2])>=1&&Number(m[2])<=31?s.slice(m[0].length).trim():s;}
+function buildTodayPrefix(suffix){return todayDatePrefix()+extractPrefixSuffix(suffix);}
 function refreshPrefixDate(raw){
  const today=todayDatePrefix(),s=String(raw||'').trim();
  if(!s)return today;
- if(/^\d{1,2}\.\d{1,2}号/.test(s))return s.replace(/^\d{1,2}\.\d{1,2}号/,today);
+ const m=s.match(/^(\d{1,2})\s*[.月/-]\s*(\d{1,2})\s*[号日]/);
+ if(m&&Number(m[1])>=1&&Number(m[1])<=12&&Number(m[2])>=1&&Number(m[2])<=31)return buildTodayPrefix(s);
  return s;
+}
+function persistSavedTags(){
+ savedTagLibrary=QCCore.tagList(savedTagLibrary).slice(0,100);
+ return chrome.storage?.local?.set({[SAVED_TAGS_KEY]:savedTagLibrary}).catch(()=>{});
+}
+function persistPresets(){
+ return chrome.storage?.local?.set({[PRESETS_KEY]:qcPresets,[ACTIVE_PRESET_KEY]:activePresetId}).catch(()=>{});
+}
+function openTagMenu(open){
+ const menu=$('tagPickerMenu'),trig=$('tagPickerTrigger');
+ if(!menu||!trig)return;
+ const next=open===undefined?menu.hidden:Boolean(open);
+ if(next&&locked())return;
+ menu.hidden=!next;
+ trig.classList.toggle('is-open',next);
+ trig.setAttribute('aria-expanded',String(next));
+}
+function setSelectedVideoTags(tags,{triggerChange=true}={}){
+ $('videoTag').value=QCCore.tagList(tags).join('\n');
+ renderTagPicker();
+ if(triggerChange)changed();
+}
+function renderTagPicker(){
+ const chips=$('tagPickerChips'),menu=$('tagPickerMenu'),trig=$('tagPickerTrigger');
+ if(!chips||!menu||!trig)return;
+ const busy=locked(),selected=QCCore.tagList($('videoTag').value),selectedSet=new Set(selected);
+ trig.classList.toggle('is-disabled',busy);
+ chips.replaceChildren();
+ if(!selected.length){
+  const ph=document.createElement('span');ph.className='tag-picker-placeholder';ph.textContent='请选择视频标签（可单选或多选）';chips.append(ph);
+ }else{
+  for(const tag of selected){
+   const chip=document.createElement('span');chip.className='tag-chip';
+   const txt=document.createElement('span');txt.className='tag-chip-text';txt.textContent=tag;txt.title=tag;
+   const del=document.createElement('button');del.type='button';del.className='tag-chip-del';del.textContent='×';del.disabled=busy;
+   del.title=`取消选中「${tag}」（仍保留在下拉列表中）`;del.setAttribute('aria-label',`取消选中 ${tag}`);
+   del.onclick=e=>{e.stopPropagation();if(locked())return;setSelectedVideoTags(selected.filter(x=>x!==tag));};
+   chip.append(txt,del);chips.append(chip);
+  }
+ }
+ menu.replaceChildren();
+ const allOptions=[...savedTagLibrary,...selected.filter(t=>!savedTagLibrary.includes(t))];
+ if(!allOptions.length){
+  const empty=document.createElement('div');empty.className='tag-picker-empty';empty.textContent='暂无常用标签，请点右上角「＋ 添加标签」保存';menu.append(empty);
+  return;
+ }
+ for(const tag of allOptions){
+  const checked=selectedSet.has(tag);
+  const row=document.createElement('div');row.className='tag-opt'+(checked?' is-checked':'');row.setAttribute('role','option');row.setAttribute('aria-selected',String(checked));
+  const main=document.createElement('div');main.className='tag-opt-main';
+  const box=document.createElement('span');box.className='tag-opt-box';box.textContent='✓';
+  const name=document.createElement('span');name.className='tag-opt-name';name.textContent=tag;name.title=tag;
+  main.append(box,name);
+  row.onclick=()=>{
+   if(locked())return;
+   const cur=QCCore.tagList($('videoTag').value);
+   const next=cur.includes(tag)?cur.filter(x=>x!==tag):[...cur,tag];
+   setSelectedVideoTags(next);
+  };
+  row.append(main);
+  if(savedTagLibrary.includes(tag)){
+   const rm=document.createElement('button');rm.type='button';rm.className='tag-opt-del';rm.textContent='×';rm.disabled=busy;
+   rm.title=`从常用标签库删除「${tag}」`;rm.setAttribute('aria-label',`删除常用标签 ${tag}`);
+   rm.onclick=e=>{
+    e.stopPropagation();if(locked())return;
+    savedTagLibrary=savedTagLibrary.filter(x=>x!==tag);
+    void persistSavedTags();
+    const cur=QCCore.tagList($('videoTag').value);
+    if(cur.includes(tag))setSelectedVideoTags(cur.filter(x=>x!==tag));
+    else renderTagPicker();
+   };
+   row.append(rm);
+  }
+  menu.append(row);
+ }
+}
+function renderPresets(){
+ const sel=$('presetSelect'),saveBtn=$('savePreset'),newBtn=$('newPreset'),applyBtn=$('applyPreset'),delBtn=$('deletePreset');
+ if(!sel)return;
+ const busy=locked();
+ if(activePresetId&&!qcPresets.some(p=>p.id===activePresetId))activePresetId='';
+ sel.replaceChildren();
+ const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=qcPresets.length?`选择预设（共 ${qcPresets.length} 个，自动同步今天日期）…`:'暂无预设，填好参数后点右上角「＋ 存为预设」';
+ sel.append(placeholder);
+ for(const p of qcPresets){
+  const opt=document.createElement('option');opt.value=p.id;
+  const parts=[p.name];
+  if(p.priceSuffix)parts.push(p.priceSuffix);
+  else if(p.videoTags?.length)parts.push(p.videoTags.join('+'));
+  opt.textContent=parts.join(' · ');
+  sel.append(opt);
+ }
+ sel.value=activePresetId;
+ const hasActive=Boolean(activePresetId);
+ if(saveBtn){saveBtn.hidden=!hasActive;saveBtn.disabled=busy;}
+ if(applyBtn){applyBtn.hidden=!hasActive;applyBtn.disabled=busy;}
+ if(delBtn){delBtn.hidden=!hasActive;delBtn.disabled=busy;}
+ if(newBtn)newBtn.disabled=busy;
+ sel.disabled=busy||!qcPresets.length;
+}
+function buildPresetPayload(existingId,name){
+ const s=shared(),priceSuffix=extractPrefixSuffix($('planPrefix').value);
+ return {id:existingId||crypto.randomUUID(),name:name.trim(),roi:s.roi,dailyBudget:s.dailyBudget,videoMode:s.videoMode,videoTags:s.videoTags,title:s.title,priceSuffix,updatedAt:Date.now()};
+}
+function applyPresetById(id){
+ if(locked())return;
+ const p=qcPresets.find(x=>x.id===id);
+ if(!p){activePresetId='';void persistPresets();renderPresets();return;}
+ activePresetId=p.id;void persistPresets();
+ const pTags=QCCore.tagList(p.videoTags);
+ if(pTags.some(t=>!savedTagLibrary.includes(t))){savedTagLibrary=QCCore.tagList([...savedTagLibrary,...pTags]);void persistSavedTags();}
+ const keepUndo=deletedRows;
+ setShared({
+  roi:p.roi??$('sharedRoi').value,
+  dailyBudget:p.dailyBudget??$('sharedBudget').value,
+  title:p.title??shared().title,
+  videoMode:p.videoMode||'tag_library',
+  videoTags:pTags
+ });
+ const nextPrefix=buildTodayPrefix(p.priceSuffix||'');
+ $('planPrefix').value=nextPrefix;
+ chrome.storage?.local?.set({[prefixKey]:nextPrefix}).catch(()=>{});
+ if(trs().length&&QCCore.normalizePlanPrefix(nextPrefix))applyPrefixToRows();
+ else changed();
+ if(keepUndo){deletedRows=keepUndo;refresh();}
+ renderPresets();
+ msg(`已应用预设「${p.name}」：前缀已同步今日日期（${nextPrefix}），标题/ROI/视频标签已带出，商品清单保持不变。`);
 }
 function accountIdFromUrl(url){try{return QCCore.creationEntry(url).accountId;}catch{return '';}}
 function updateQcSnapshotLabel(){if($('openSnapshots'))$('openSnapshots').textContent=`最近快照 (${qcSnapshots.length})`;}
@@ -201,21 +331,17 @@ function addRow(r={},selected=true){
  const preview=document.createElement('small');preview.className='plan-preview-tag';preview.dataset.planPreview='true';preview.textContent=r.planName||'';
  idCell.append(idInput,preview);tr.append(idCell);
  const nameCell=document.createElement('td'),nameInput=document.createElement('input');nameCell.hidden=true;nameInput.type='hidden';nameInput.dataset.key='planName';nameInput.value=r.planName||'';nameInput.setAttribute('aria-label',QCCore.labels.planName);nameCell.append(nameInput);tr.append(nameCell);
- const tagCell=document.createElement('td'),tagSelect=document.createElement('select');tagCell.hidden=true;tagSelect.dataset.key='videoTag';tagSelect.dataset.savedTag=QCCore.tagList(r.videoTag).length===1?r.videoTag:'';tagSelect.setAttribute('aria-label','本条视频标签');tagCell.append(tagSelect);tr.append(tagCell);
+ const tagCell=document.createElement('td'),tagInput=document.createElement('input');tagCell.hidden=true;tagInput.type='hidden';tagInput.dataset.key='videoTag';tagInput.value=QCCore.tagList(r.videoTag).join('\n');tagInput.setAttribute('aria-label','本条视频标签');tagCell.append(tagInput);tr.append(tagCell);
  const status=document.createElement('td');status.dataset.status='true';status.append(document.createTextNode(QCCore.statusLabels[r.status]||'未保存'));const small=document.createElement('small');small.textContent=r.message||'';status.append(small);if(Number.isFinite(r.durationMs)&&r.durationMs>0){const dur=document.createElement('span');dur.className='row-duration-pill';dur.textContent=formatDuration(r.durationMs);status.append(dur);}if(r.tabId){const b=document.createElement('button');b.textContent='打开本页';b.onclick=run(()=>send('FOCUS',{id:r.id}));status.append(b);}tr.append(status);
  const last=document.createElement('td'),del=document.createElement('button');del.type='button';del.className='row-remove-btn';del.textContent='×';del.title='删除';del.onclick=()=>{if(!locked()){tr.remove();changed();}};last.append(del);tr.append(last);$('rows').append(tr);
 }
 function syncRowTags(){
- const tags=QCCore.tagList($('videoTag').value);
+ const joined=QCCore.tagList($('videoTag').value).join('\n');
  const heading=$('tagColumn');if(heading)heading.hidden=true;
  for(const tr of trs()){
   const e=tr.querySelector('[data-key=videoTag]');
   e.parentElement.hidden=true;
-  const chosen=e.value||e.dataset.savedTag||'';
-  e.replaceChildren();
-  for(const tag of tags){const option=document.createElement('option');option.value=tag;option.textContent=tag;e.append(option);}
-  e.value=tags.includes(chosen)?chosen:(tags[0]||'');
-  e.dataset.savedTag='';
+  e.value=joined;
   const preview=tr.querySelector('[data-plan-preview]'),nameInput=tr.querySelector('[data-key=planName]');
   if(preview&&nameInput)preview.textContent=nameInput.value.trim();
  }
@@ -225,8 +351,8 @@ function checkList(){
  if(!/^\d+(\.\d+)?$/.test(s.roi)||!Number.isFinite(Number(s.roi))||Number(s.roi)<=0)issues.push({id:'sharedRoi',message:'请填写大于0的公共ROI'});
  try{per=QCCore.moneyCents(s.dailyBudget);}catch(e){issues.push({id:'sharedBudget',message:e.message});}
  try{QCCore.validateTitles(s.title);}catch(e){issues.push({id:'sharedTitles',message:e.message});}
- if(s.videoMode==='tag_library'&&(!s.videoTags.length||s.videoTags.length>100||s.videoTags.some(t=>t.length>100)))issues.push({id:'videoTag',message:'请填写标签候选列表，每行一个完整标签名'});
- for(const i of indices){const r=rows[i];if(s.videoMode==='tag_library'&&!r.videoTag&&s.videoTags.length)r.videoTag=s.videoTags[0];if(!/^\d{5,40}$/.test(r.productId))issues.push({row:i,key:'productId',message:`第${i+1}条：商品ID需要5到40位数字`});if(!r.planName)issues.push({row:i,key:'planName',message:`第${i+1}条：请填写上方前缀生成计划名称`});else if(r.planName.length>50)issues.push({row:i,key:'planName',message:`第${i+1}条：计划名称不能超过50字`});else if(names.has(r.planName))issues.push({row:i,key:'planName',message:`第${i+1}条：与第${names.get(r.planName)+1}条名称重复，请点“应用前缀”`});else names.set(r.planName,i);}
+ if(s.videoMode==='tag_library'&&(!s.videoTags.length||s.videoTags.length>100||s.videoTags.some(t=>t.length>100)))issues.push({id:'videoTag',message:'请选择至少 1 个视频标签（点“＋ 添加标签”可保存常用标签）'});
+ for(const i of indices){const r=rows[i];if(s.videoMode==='tag_library'&&!r.videoTag&&s.videoTags.length)r.videoTag=s.videoTags.join('\n');if(!/^\d{5,40}$/.test(r.productId))issues.push({row:i,key:'productId',message:`第${i+1}条：商品ID需要5到40位数字`});if(!r.planName)issues.push({row:i,key:'planName',message:`第${i+1}条：请填写上方前缀生成计划名称`});else if(r.planName.length>50)issues.push({row:i,key:'planName',message:`第${i+1}条：计划名称不能超过50字`});else if(names.has(r.planName))issues.push({row:i,key:'planName',message:`第${i+1}条：与第${names.get(r.planName)+1}条名称重复，请点“应用前缀”`});else names.set(r.planName,i);}
  if(rows.length>200)issues.push({message:'每批最多200条，请拆分清单'});if(!indices.length)issues.push({message:'请先勾选要填写的计划'});
  const chosenTotal=per*indices.length,total=per*rows.length;
  if($('dailyCap').value.trim()){try{if(chosenTotal>QCCore.moneyCents($('dailyCap').value))issues.push({id:'dailyCap',message:`所选${indices.length}条日预算合计 ¥${(chosenTotal/100).toFixed(2)}，超过本批每日上限。`});}catch{issues.push({id:'dailyCap',message:'本批每日预算上限需要正数，最多两位小数'});}}
@@ -234,9 +360,9 @@ function checkList(){
  return {rows,indices,issues,chosenTotal,total};
 }
 function oldRow(r){return state?.rows.find(o=>o.id===r.id);}
-function editedOld(r){const old=oldRow(r);if(!old||old.status==='queued')return false;const s=shared();return ['productId','planName'].some(k=>r[k]!==old[k])||['roi','dailyBudget'].some(k=>s[k]!==old[k])||QCCore.getTitles(s.title).join(' || ')!==QCCore.getTitles(old.title).join(' || ')||s.videoMode!==old.videoMode||r.videoTag!==String(old.videoTag||'');}
+function editedOld(r){const old=oldRow(r);if(!old||old.status==='queued')return false;const s=shared();return ['productId','planName'].some(k=>r[k]!==old[k])||['roi','dailyBudget'].some(k=>s[k]!==old[k])||QCCore.getTitles(s.title).join(' || ')!==QCCore.getTitles(old.title).join(' || ')||s.videoMode!==old.videoMode||!QCCore.sameTags(r.videoTag,old.videoTag);}
 function needsNewBatch(list){return list.rows.some(editedOld)||list.indices.some(i=>oldRow(list.rows[i])&&oldRow(list.rows[i]).status!=='queued')||Boolean(state?.rows.some(r=>r.status!=='queued')&&state.entryUrl&&$('entryUrl').value!==canonical(state.entryUrl));}
-function focusIssue(issue){if(issue.id==='sharedTitles'){titleEditor.focusIssue();return;}let e=issue.row===undefined?$(issue.id):trs()[issue.row]?.querySelector(`[data-key=${issue.key}]`);if(e&&e.type==='hidden')e=$('planPrefix');if(e){e.scrollIntoView({block:'center',behavior:'smooth'});e.focus();}}
+function focusIssue(issue){if(issue.id==='sharedTitles'){titleEditor.focusIssue();return;}if(issue.id==='videoTag'){const t=$('tagPickerTrigger');if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.focus();openTagMenu(true);}return;}let e=issue.row===undefined?$(issue.id):trs()[issue.row]?.querySelector(`[data-key=${issue.key}]`);if(e&&e.type==='hidden')e=$('planPrefix');if(e){e.scrollIntoView({block:'center',behavior:'smooth'});e.focus();}}
 function renderValidationBox({summaryText,issues=[],separate=false}){
  const box=$('validation');box.replaceChildren();
  if(!issues.length&&!separate){box.textContent='✓ 所选计划检查通过，可直接开始填写';box.className='validation-ok';return;}
@@ -264,8 +390,14 @@ function refresh(){
  else renderValidationBox({summaryText:''});
  for(const id of ['account','discover','entryUrl','dailyCap','sharedRoi','sharedBudget','videoMode','videoTag','preFillDelay','add','paste','import','save','selectAll','invertSelection','numberNames','addTag','tagApply','pullDoudian','planPrefix','applyPrefix','openSnapshots'])$(id).disabled=busy;
  $('clearRows').disabled=busy||!n;$('undoClearRows').hidden=!deletedRows;$('undoClearRows').disabled=busy;
- $('tagActions').hidden=shared().videoMode!=='tag_library';if(busy&&$('tagDialog').open)$('tagDialog').close();
- $('tagLabel').hidden=shared().videoMode!=='tag_library';$('stop').disabled=!Boolean(state?.running||state?.activeId);
+ const showTags=shared().videoMode==='tag_library';
+ $('tagActions').hidden=!showTags;$('tagLabel').hidden=!showTags;
+ if(!showTags||busy)openTagMenu(false);
+ if($('tagPickerTrigger'))$('tagPickerTrigger').classList.toggle('field-error',list.issues.some(iss=>iss.id==='videoTag'));
+ renderTagPicker();renderPresets();
+ if(busy&&$('tagDialog').open)$('tagDialog').close();
+ if(busy&&$('presetDialog')?.open)$('presetDialog').close();
+ $('stop').disabled=!Boolean(state?.running||state?.activeId);
  $('start').textContent=`开始填写 (${list.indices.length})`;$('start').disabled=busy||Boolean(list.issues.length)||separate;$('newBatch').hidden=!separate||Boolean(state?.running||state?.activeId);$('newBatch').disabled=busy||Boolean(list.issues.length);$('newBatch').textContent=`新建填写 (${list.indices.length})`;
  return list;
 }
@@ -287,7 +419,7 @@ function formatQcBatchJson(s=state){
  const payload={
   tool:'qianchuan',
   version:ver,
-  moduleVersion:'1.4.54',
+  moduleVersion:'1.4.55',
   exportedAt:new Date().toISOString(),
   accountId:accountIdFromUrl(entryUrl)||null,
   entryUrl:entryUrl||null,
@@ -412,15 +544,73 @@ async function consumeSuiteImport(payload){
  return true;
 }
 $('pullDoudian').onclick=run(async()=>{const saved=(await chrome.storage.local.get('suite_dd_published')).suite_dd_published;applyImportedItems(saved?.items,{source:'manual'});});
-$('addTag').onclick=()=>{if(locked())return;$('newTag').value='';$('tagError').textContent='';$('tagDialog').showModal();$('newTag').focus();};
+$('addTag').onclick=()=>{if(locked())return;openTagMenu(false);$('newTag').value='';$('tagError').textContent='';$('tagDialog').showModal();$('newTag').focus();};
 $('tagCancel').onclick=()=>$('tagDialog').close();
-$('tagForm').onsubmit=e=>{e.preventDefault();if(locked())return;const added=QCCore.tagList($('newTag').value),existing=QCCore.tagList($('videoTag').value),merged=QCCore.tagList([...existing,...added]);if(!added.length){$('tagError').textContent='请填写标签名称。';return;}if(merged.length>100||merged.some(t=>t.length>100)){$('tagError').textContent='最多100个标签，每个标签最多100字。';return;}if(merged.length===existing.length){$('tagError').textContent='这些标签已在候选列表中，无需重复添加。';return;}$('videoTag').value=merged.join('\n');$('tagDialog').close();changed();msg('已添加标签，请在商品清单中选择对应标签。');};$('paste').onclick=()=>{closePlanMore();$('pasteError').textContent='';$('pasteDialog').showModal();};$('pasteCancel').onclick=()=>$('pasteDialog').close();
-function append(rows){if(!rows.length)throw Error('没有读到商品和计划名称');if(pairs().length===1&&!pairs()[0].productId&&!pairs()[0].planName&&!pairs()[0].id)$('rows').replaceChildren();if(trs().length+rows.length>200)throw Error('每批最多200条');const importedTags=rows.flatMap(r=>QCCore.tagList(r.videoTag));if(importedTags.length)$('videoTag').value=QCCore.tagList([...QCCore.tagList($('videoTag').value),...importedTags]).join('\n');rows.forEach(r=>addRow(r));changed();msg(`已追加${rows.length}条，共用上方参数。`);}
+$('tagForm').onsubmit=e=>{
+ e.preventDefault();if(locked())return;
+ const added=QCCore.tagList($('newTag').value);
+ if(!added.length){$('tagError').textContent='请填写至少 1 个标签名称。';return;}
+ const mergedLib=QCCore.tagList([...savedTagLibrary,...added]);
+ if(mergedLib.length>100||mergedLib.some(t=>t.length>100)){$('tagError').textContent='常用标签最多保存 100 个，每个最多 100 字。';return;}
+ const newCount=mergedLib.length-savedTagLibrary.length;
+ savedTagLibrary=mergedLib;void persistSavedTags();
+ setSelectedVideoTags(added);
+ $('tagDialog').close();
+ msg(newCount>0?`已保存并选中标签：${added.join('、')}（下次可直接在下拉列表勾选）。`:`已选中已有标签：${added.join('、')}。`);
+};
+$('tagPickerTrigger').onclick=()=>{if(!locked())openTagMenu();};
+$('tagPickerTrigger').onkeydown=e=>{if(locked())return;if(e.key==='Enter'||e.key===' '||e.key==='ArrowDown'){e.preventDefault();openTagMenu(true);}else if(e.key==='Escape')openTagMenu(false);};
+$('presetSelect').onchange=()=>$('presetSelect')&&applyPresetById($('presetSelect').value);
+if($('applyPreset'))$('applyPreset').onclick=()=>{if(activePresetId)applyPresetById(activePresetId);};
+$('newPreset').onclick=()=>{
+ if(locked())return;
+ const s=shared(),suffix=extractPrefixSuffix($('planPrefix').value),titleCnt=QCCore.getTitles(s.title).length;
+ $('presetError').textContent='';
+ $('presetSummary').textContent=`将保存：标题 ${titleCnt} 条 · ROI ${s.roi||'未填'} · 日预算 ${s.dailyBudget||'未填'} · 视频标签 ${s.videoTags.join('、')||'未选'} · 卖价后缀 ${suffix||'未填'}（切换时自动同步当天日期）`;
+ $('presetName').value=s.videoTags[0]||(suffix?suffix.replace(/\/+$/,''):'');
+ $('presetDialog').showModal();$('presetName').focus();$('presetName').select();
+};
+$('presetCancel').onclick=()=>$('presetDialog').close();
+$('presetForm').onsubmit=e=>{
+ e.preventDefault();if(locked())return;
+ const name=$('presetName').value.trim();
+ if(!name||name.length>40){$('presetError').textContent='请填写 1–40 字的预设名称（如：cv8 / 补光灯）。';return;}
+ const same=qcPresets.find(p=>p.name===name);
+ const next=buildPresetPayload(same?.id,name);
+ if(next.videoTags.some(t=>!savedTagLibrary.includes(t))){savedTagLibrary=QCCore.tagList([...savedTagLibrary,...next.videoTags]);void persistSavedTags();}
+ if(same)qcPresets=qcPresets.map(p=>p.id===same.id?next:p);
+ else qcPresets=[next,...qcPresets].slice(0,50);
+ activePresetId=next.id;void persistPresets();
+ $('presetDialog').close();renderTagPicker();renderPresets();
+ msg(`${same?'已覆盖更新':'已新建'}常用预设「${name}」（下次点选自动同步当天月日，不动商品清单）。`);
+};
+$('savePreset').onclick=()=>{
+ if(locked()||!activePresetId)return;
+ const cur=qcPresets.find(p=>p.id===activePresetId);if(!cur)return;
+ const updated=buildPresetPayload(cur.id,cur.name);
+ if(updated.videoTags.some(t=>!savedTagLibrary.includes(t))){savedTagLibrary=QCCore.tagList([...savedTagLibrary,...updated.videoTags]);void persistSavedTags();}
+ qcPresets=qcPresets.map(p=>p.id===cur.id?updated:p);
+ void persistPresets();renderTagPicker();renderPresets();
+ msg(`已将当前标题（${QCCore.getTitles(updated.title).length} 条）、ROI（${updated.roi||'-'}）、标签（${updated.videoTags.join('、')||'无'}）与卖价（${updated.priceSuffix||'无'}）更新到预设「${cur.name}」。`);
+};
+$('deletePreset').onclick=()=>{
+ if(locked()||!activePresetId)return;
+ const cur=qcPresets.find(p=>p.id===activePresetId);if(!cur)return;
+ if(!confirm(`确定删除常用预设「${cur.name}」吗？（不会清空当前页面已填参数与商品清单）`))return;
+ qcPresets=qcPresets.filter(p=>p.id!==cur.id);activePresetId='';
+ void persistPresets();renderPresets();
+ msg(`已删除预设「${cur.name}」。`);
+};
+$('paste').onclick=()=>{closePlanMore();$('pasteError').textContent='';$('pasteDialog').showModal();};$('pasteCancel').onclick=()=>$('pasteDialog').close();
+function append(rows){if(!rows.length)throw Error('没有读到商品和计划名称');if(pairs().length===1&&!pairs()[0].productId&&!pairs()[0].planName&&!pairs()[0].id)$('rows').replaceChildren();if(trs().length+rows.length>200)throw Error('每批最多200条');const importedTags=rows.flatMap(r=>QCCore.tagList(r.videoTag));if(!QCCore.tagList($('videoTag').value).length&&importedTags.length)setSelectedVideoTags(importedTags,{triggerChange:false});rows.forEach(r=>addRow(r));changed();msg(`已追加${rows.length}条，共用上方参数。`);}
 function importText(text){if(text.trim().startsWith('{')){const data=JSON.parse(text);if(!data.shared||!Array.isArray(data.rows))throw Error('请选择本助手导出的公共参数与商品清单');const rows=data.rows.map(r=>({productId:String(r.productId||''),planName:String(r.planName||''),videoTag:String(r.videoTag||'')}));if(rows.some(r=>!/^\d{5,40}$/.test(r.productId)||!r.planName))throw Error('导入文件的商品ID或计划名称不完整');append(rows);setShared(data.shared);if(data.dailyCap!==undefined)$('dailyCap').value=String(data.dailyCap);changed();msg('已追加商品并恢复本批公共参数，请核对账户后开始。');}else append(QCCore.parsePairs(text));}
 function closePlanMore(){const menu=$('planMoreMenu'),btn=$('planMoreBtn');if(menu&&btn){menu.hidden=true;btn.setAttribute('aria-expanded','false');}}
 $('planMoreBtn').onclick=e=>{e.stopPropagation();const open=$('planMoreMenu').hidden;$('planMoreMenu').hidden=!open;$('planMoreBtn').setAttribute('aria-expanded',String(open));};
-document.addEventListener('click',e=>{if(!$('planMoreMenu').hidden&&!$('planMoreBtn').closest('.more-wrap').contains(e.target))closePlanMore();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closePlanMore();});
+document.addEventListener('click',e=>{
+ if(!$('planMoreMenu').hidden&&!$('planMoreBtn').closest('.more-wrap').contains(e.target))closePlanMore();
+ if($('tagPickerMenu')&&!$('tagPickerMenu').hidden&&!$('tagLabel').contains(e.target))openTagMenu(false);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePlanMore();openTagMenu(false);}});
 $('helpBtn').onclick=()=>$('helpDialog').showModal();
 $('helpClose').onclick=()=>$('helpDialog').close();
 $('openSnapshots').onclick=()=>{closePlanMore();renderQcSnapshotDialog();$('snapshotDialog').showModal();};
@@ -452,9 +642,13 @@ chrome.storage.onChanged.addListener((changes,area)=>{
 window.addEventListener('focus',()=>{if(!uiReady||locked())return;chrome.storage.local.get('suite_qc_import').then(r=>{if(r.suite_qc_import)return consumeSuiteImport(r.suite_qc_import);}).catch(()=>{});});
 const titleEditor=QCTitleEditor.mount($('sharedTitles'),{onChange:changed});
 (async()=>{
- const storedMeta=await chrome.storage.local.get([prefixKey,ACCOUNT_PROFILES_KEY,QC_SNAPSHOTS_KEY]);
+ const storedMeta=await chrome.storage.local.get([prefixKey,ACCOUNT_PROFILES_KEY,QC_SNAPSHOTS_KEY,SAVED_TAGS_KEY,PRESETS_KEY,ACTIVE_PRESET_KEY]);
  if(storedMeta?.[ACCOUNT_PROFILES_KEY]&&typeof storedMeta[ACCOUNT_PROFILES_KEY]==='object')accountProfiles=storedMeta[ACCOUNT_PROFILES_KEY];
  if(Array.isArray(storedMeta?.[QC_SNAPSHOTS_KEY]))qcSnapshots=storedMeta[QC_SNAPSHOTS_KEY].slice(0,5);
+ if(Array.isArray(storedMeta?.[PRESETS_KEY]))qcPresets=storedMeta[PRESETS_KEY].slice(0,50);
+ if(typeof storedMeta?.[ACTIVE_PRESET_KEY]==='string')activePresetId=storedMeta[ACTIVE_PRESET_KEY];
+ const hasSavedTagsKey=Array.isArray(storedMeta?.[SAVED_TAGS_KEY]);
+ if(hasSavedTagsKey)savedTagLibrary=QCCore.tagList(storedMeta[SAVED_TAGS_KEY]);
  updateQcSnapshotLabel();
  const savedPrefix=storedMeta?.[prefixKey];
  const todayPrefix=todayDatePrefix();
@@ -471,6 +665,17 @@ const titleEditor=QCTitleEditor.mount($('sharedTitles'),{onChange:changed});
   }
  }
  activeProfileAccountId=accountIdFromUrl($('entryUrl').value);
+ if(!hasSavedTagsKey){
+  // One-time migration on upgrade so previously typed tags aren't lost; thereafter user adds/deletes manually.
+  const migrated=QCCore.tagList([
+   $('videoTag').value,
+   ...Object.values(accountProfiles||{}).map(p=>p?.videoTag),
+   ...(s?.shared?.videoTags||[])
+  ]);
+  savedTagLibrary=migrated;
+  await persistSavedTags();
+ }
+ renderTagPicker();renderPresets();
  if(activeProfileAccountId&&!accountProfiles[activeProfileAccountId])await persistAccountProfile();
  uiReady=true;
  const pendingImport=(await chrome.storage.local.get('suite_qc_import')).suite_qc_import;

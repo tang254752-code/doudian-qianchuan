@@ -6,7 +6,7 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.54"
+      "version": "1.4.55"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -49,24 +49,24 @@
       "note": "1.0.5: adaptive status polling"
     },
     "qianchuan/core.js": {
-      "sha256": "5877ad3177522fac6d650ea569f34eed2ca341560a7418eac698daf049afa110",
-      "note": "1.0.11 (qianchuan 1.4.20): switch creationEntry to /create-ad/overall-product?aavid=...&smartBidType=0; label 综合营销ROI"
+      "sha256": "3c85b03a20e0fbe3f2baeb20a96b5262bbf8c3f13cab9fae237e1c812b893c23",
+      "note": "1.0.65 (qianchuan 1.4.55): add sameTags(); support 1+ multi-tag selection in rowTag/sharedRows/inferShared"
     },
     "qianchuan/manager.js": {
-      "sha256": "903ffe080dc05dbdfe25578672b694ccaa851cf16d0809fb78b7a1ade1146d3a",
-      "note": "1.0.60 (qianchuan 1.4.54): bump moduleVersion 1.4.54"
+      "sha256": "361ebbcd13a4e5087eb5ca8d629b3ef03e2eeaf39357fb4b75deab2dc60b5069",
+      "note": "1.0.65 (qianchuan 1.4.55): add product presets (auto sync today date, preserve product rows) + persistent multi-select video tag dropdown"
     },
     "cleaner/scanner.js": {
       "sha256": "f3217b1b3fb54d747b30bcadb910971dc0359fe27d98557d3d1331339490d8ac",
       "note": "1.0.64 (cleaner 1.5.9): fix allowMissing scroll-stuck loop + skip redundant re-filter when hasFilter active + 1x retry on transient filter error + per-plan failureTrace + cross-plan CSV export + retryFailed button + safe ensureMaxPageSize"
     },
     "qianchuan/content.js": {
-      "sha256": "ce7758ecc3bc4893db9d8b375db6f7dca4d18066c8519456ca3586b3cf88bc88",
-      "note": "1.0.60 (qianchuan 1.4.54): minimalist Izumi Konata floating panel UI matching cleaner sidebar; remove verbose hint copy while preserving all IDs/handlers"
+      "sha256": "3c4572636135f3e0da12a12d124e01b33633ef16af7e354d880dc0411b5f5810",
+      "note": "1.0.65 (qianchuan 1.4.55): bump floating badge & tag diagnostic to 1.4.55; show multi-tag summary"
     },
     "qianchuan/background.js": {
-      "sha256": "f9a3ee8326a3a99db02dc114d7ce8c2de7fab68bb26d01fa86b5ebb59481a37e",
-      "note": "1.0.56 (qianchuan 1.4.53): remove dead SLEEP branch inside handle(); persist savedSelectedIds on SAVE and clear on START"
+      "sha256": "5dcb1cf13bacedbd4cdfef426cf32d93b6779aaae8582e2438edd00b96eee6f6",
+      "note": "1.0.65 (qianchuan 1.4.55): allow 1+ tags per plan in SAVE/START/REPORT/SET_VIDEO_TAG via QCCore.sameTags"
     },
     "qianchuan/product-picker.js": {
       "sha256": "bef98332d20e9ee7df415954c472136e87cad155654b612f51848593fe634194",
@@ -77,8 +77,8 @@
       "note": "1.0.12 (qianchuan 1.4.21): allow inline title inputs inside 添加自选素材 drawer"
     },
     "qianchuan/tag-videos.js": {
-      "sha256": "cc3de5b74ed1b43aee1de89ed0d167ce265a6ee305ae600978ff6e23882e2de3",
-      "note": "1.0.46 (qianchuan 1.4.43): require minStableMs in stable() and wait 4.5s grace when total > 500 to avoid stale unfiltered count (791->100)"
+      "sha256": "2c7adc7ca381099a45255918909fe532c63fa3a22c2eea28f3fd28e3a2cc32b8",
+      "note": "1.0.65 (qianchuan 1.4.55): multi-tag selection loop + matchesSelectedTags (expanded chips & collapsed count badge)"
     },
     "doudian/core.js": {
       "sha256": "b5f588ce749d46a72a15baa80851fc7dc3096b8fa8f2f9907bd8e02a81750720",
