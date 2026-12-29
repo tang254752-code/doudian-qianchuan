@@ -1,4 +1,4 @@
-/* 千川一键扫描 1.5.8：兼容乘方与全域，修复清标签瞬态消失与下拉空占位卡死；单条失败自动跳过并汇总失败清单。 */
+/* 千川一键扫描 1.5.9：修复下拉滚动与冗余重筛、异常重试1次、保留单条失败现场、跨计划CSV、重试失败与自动调大每页条数。 */
 (function(){
 const __qccScope = {};
 (function (root) {
@@ -702,7 +702,8 @@ const __qccScope = {};
   function menuNodes(){return [...document.querySelectorAll(MENU)].filter(el=>D.visible(el)&&!el.matches('button,a,input,select,textarea'));}
   const filterSteps=[];
   let appliedProof=null;
-  function trace(step,name,entry,detail=''){filterSteps.push({at:new Date().toISOString(),step,field:name,detail,trigger:entry&&{tag:entry.trigger.tagName,className:String(entry.trigger.className),placeholder:entry.trigger.getAttribute('placeholder'),role:entry.trigger.getAttribute('role')}});if(filterSteps.length>60)filterSteps.shift();}
+  function trace(step,name,entry,detail=''){filterSteps.push({at:new Date().toISOString(),step,field:name,detail,trigger:entry&&{tag:entry.trigger.tagName,className:String(entry.trigger.className),placeholder:entry.trigger.getAttribute('placeholder'),role:entry.trigger.getAttribute('role')}});if(filterSteps.length>200)filterSteps.shift();}
+  function recentSteps(limit=30){return filterSteps.slice(-limit);}
   function check(expected,guard){guard?.();const live=D.livePlanContext();if(!live.planView||!C.samePlanContext(expected,live))throw Error('筛选或翻页时账户、计划已改变，已停止。');}
   function minimal(nodes){return [...new Set(nodes)].filter(el=>!nodes.some(other=>other!==el&&el.contains(other)));}
   function fieldLabels(scope,names){
@@ -899,25 +900,69 @@ const __qccScope = {};
     }
     if(!menu)throw Error('“'+name+'”下拉未展开或未识别到选项，已停止，未提交删除。请导出诊断。');
     trace('menu-open',name,entry);
-    // Scroll only inside this verified menu when a virtual list has not rendered every requested option yet.
-    const scrollRoots=[menu,...menu.querySelectorAll('[class*="scroll"],[class*="Scroll"],[class*="list"],[class*="List"]')].filter(el=>D.visible(el)&&el.scrollHeight>el.clientHeight&&el.clientHeight>0);
-    const findOption=async label=>{for(let pass=0;pass<=16;pass++){check(expected,guard);const nodes=D.controls(menu,[label]);if(nodes.length>1)throw Error('筛选选项不唯一，已停止。');if(nodes.length===1){nodes[0].scrollIntoView?.({block:'nearest'});return optionEntry(nodes[0],menu);}if(pass===16)break;for(const root of scrollRoots){root.scrollTop=pass===0?0:Math.min(root.scrollHeight,root.scrollTop+Math.max(40,root.clientHeight*.75));const EventType=root.ownerDocument.defaultView.Event;root.dispatchEvent(new EventType('scroll',{bubbles:true}));}await sleep(60);}return null;};
+    // Scroll only inside genuinely scrollable containers of this verified menu.
+    function scrollableRoots(){
+      return [...new Set([menu,...menu.querySelectorAll('[class*="scroll"],[class*="Scroll"],[class*="list"],[class*="List"],ul,[role="listbox"],div')])].filter(el=>{
+        if(!D.visible(el)||el.clientHeight<=0||el.scrollHeight<=el.clientHeight+3)return false;
+        const oy=getComputedStyle(el).overflowY;
+        return oy==='auto'||oy==='scroll'||oy==='overlay';
+      });
+    }
+    const scrollRoots=scrollableRoots();
+    const isInMenuView=el=>{
+      if(!el||typeof el.getBoundingClientRect!=='function'||typeof menu.getBoundingClientRect!=='function')return false;
+      const r=el.getBoundingClientRect(),m=menu.getBoundingClientRect();
+      return r.height>0&&r.top>=m.top-2&&r.bottom<=m.bottom+2;
+    };
+    const findOption=async label=>{
+      for(let pass=0;pass<=12;pass++){
+        check(expected,guard);
+        const nodes=D.controls(menu,[label]);
+        if(nodes.length>1)throw Error('筛选选项不唯一，已停止。');
+        if(nodes.length===1){if(!isInMenuView(nodes[0]))nodes[0].scrollIntoView?.({block:'nearest'});return optionEntry(nodes[0],menu);}
+        if(pass===12||!scrollRoots.length)break;
+        let moved=false;
+        for(const root of scrollRoots){
+          const prev=root.scrollTop;
+          root.scrollTop=pass===0?0:Math.min(root.scrollHeight-root.clientHeight,root.scrollTop+Math.max(40,root.clientHeight*.75));
+          if(Math.abs(root.scrollTop-prev)>=1){moved=true;const EventType=root.ownerDocument.defaultView.Event;root.dispatchEvent(new EventType('scroll',{bubbles:true}));}
+        }
+        if(pass>0&&!moved)break;
+        await sleep(60);
+      }
+      return null;
+    };
     let selectedLabels=wanted,missing=[],availableNames=null;
     if(allowMissing){
-      const names=new Set();let completed=false,signature='',stable=0;const end=Date.now()+6000;
-      for(const root of scrollRoots){root.scrollTop=0;root.dispatchEvent(new root.ownerDocument.defaultView.Event('scroll',{bubbles:true}));}
+      const names=new Set(),stuckScroll=new WeakSet();let completed=false,signature='',stable=0,lastBusyInfo='',lastNames='';const end=Date.now()+6000;
+      for(const root of scrollRoots){const prev=root.scrollTop;root.scrollTop=0;if(Math.abs(root.scrollTop-prev)>=1)root.dispatchEvent(new root.ownerDocument.defaultView.Event('scroll',{bubbles:true}));}
       while(Date.now()<end){
         check(expected,guard);if(!D.visible(menu))throw Error('读取可用标签时下拉提前关闭，未把未读到的标签当作缺失。');
-        const busy=menu.matches('[aria-busy="true"]')||[...menu.querySelectorAll('[aria-busy="true"],[role="progressbar"],[class*="spin-spinning"],[class*="spin--spinning"],.ovui-spin--spinning,[class*="loading-icon"]')].some(D.visible);
-        if(busy){stable=0;await sleep(100);continue;}
+        const busyNodes=[...(menu.matches('[aria-busy="true"]')?[menu]:[]),...menu.querySelectorAll('[aria-busy="true"],[role="progressbar"],[class*="spin-spinning"],[class*="spin--spinning"],.ovui-spin--spinning,[class*="loading-icon"]')].filter(D.visible);
+        if(busyNodes.length){lastBusyInfo=busyNodes.slice(0,2).map(n=>n.tagName+'.'+String(n.className||'').slice(0,50)).join('|');stable=0;await sleep(100);continue;}
+        lastBusyInfo='';
         const nodes=D.controls(menu,options);for(const node of nodes){if(!optionEntry(node,menu))throw Error('筛选项的勾选状态未识别，未把它当作缺失。');names.add(D.text(node));}
-        const current=nodes.map(node=>D.text(node)).sort().join('|');if(!current)throw Error('下拉选项未读取，未把所有问题标签当作缺失。');
+        const current=nodes.map(node=>D.text(node)).sort().join('|');lastNames=current;if(!current){stable=0;await sleep(80);continue;}
         if(current===signature)stable++;else{signature=current;stable=0;}
-        const moving=scrollRoots.filter(root=>root.scrollTop+root.clientHeight<root.scrollHeight-2);
-        if(moving.length&&stable>=1){for(const root of moving){root.scrollTop=Math.min(root.scrollHeight-root.clientHeight,root.scrollTop+Math.max(40,root.clientHeight*.75));root.dispatchEvent(new root.ownerDocument.defaultView.Event('scroll',{bubbles:true}));}stable=0;signature='';}
-        else if(!moving.length&&stable>=2){completed=true;break;}await sleep(80);
+        const moving=scrollRoots.filter(root=>!stuckScroll.has(root)&&root.scrollTop+root.clientHeight<root.scrollHeight-3);
+        if(moving.length&&stable>=1){
+          let movedAny=false;
+          for(const root of moving){
+            const prev=root.scrollTop;
+            root.scrollTop=Math.min(root.scrollHeight-root.clientHeight,root.scrollTop+Math.max(40,root.clientHeight*.75));
+            if(Math.abs(root.scrollTop-prev)>=1){movedAny=true;root.dispatchEvent(new root.ownerDocument.defaultView.Event('scroll',{bubbles:true}));}
+            else stuckScroll.add(root);
+          }
+          if(movedAny){stable=0;signature='';}
+          else if(stable>=2){completed=true;break;}
+        }else if(!moving.length&&stable>=2){completed=true;break;}
+        await sleep(80);
       }
-      if(!completed)throw Error('下拉列表尚未完整加载，未把剩余标签当作缺失。');
+      if(!completed){
+        const scrollInfo=scrollRoots.map(r=>`${Math.round(r.scrollTop)}/${Math.round(r.clientHeight)}/${Math.round(r.scrollHeight)}${stuckScroll.has(r)?'(stuck)':''}`).join(',');
+        trace('allow-missing-timeout',name,entry,`busy=${lastBusyInfo||'none'} names=${lastNames.slice(0,100)||'empty'} scroll=${scrollInfo||'none'}`);
+        throw Error('下拉列表尚未完整加载，未把剩余标签当作缺失。');
+      }
       availableNames=[...names];selectedLabels=wanted.filter(label=>names.has(label));missing=wanted.filter(label=>!names.has(label));trace('available-labels',name,entry,JSON.stringify({selected:selectedLabels,missing}));
       if(!selectedLabels.length)return{selected:[],missing};
     }
@@ -1059,7 +1104,52 @@ const __qccScope = {};
     const describe=el=>({tag:el.tagName,role:el.getAttribute('role'),className:String(el.className).slice(0,160),text:D.text(el).slice(0,200),ariaControls:el.getAttribute('aria-controls'),ariaExpanded:el.getAttribute('aria-expanded')});
     return{steps:filterSteps,buttons:filterButton().map(describe),panels:filterPanels().map(panel=>({description:describe(panel),fields:fields.map(name=>{const match=field(panel,name);return{name,entry:match&&describe(match.trigger),method:match?.method,valueRoot:match&&describe(match.valueRoot||match.trigger),labelParents:fieldLabels(panel,[name]).map(anchor=>{const parents=[];for(let el=anchor,depth=0;el&&panel.contains(el)&&depth<6;el=el.parentElement,depth++){parents.push({...describe(el),children:[...el.children].slice(0,8).map(describe)});if(el===panel)break;}return parents;})};})})),visibleSelectors:[...document.querySelectorAll(SELECT)].filter(D.visible).slice(0,50).map(describe),menus:menuNodes().map(el=>({description:describe(el),options:D.controls(el,options).map(node=>({description:describe(node),entry:optionEntry(node,el)&&describe(optionEntry(node,el))}))})),pagination:[...D.videoScope().querySelectorAll('[class*="pagination"],[class*="Pagination"]')].filter(D.visible).map(describe).slice(0,12)};
   }
-  Object.assign(D,{applyProblemFilter,pagination,nextVideoPage,firstVideoPage,clearVideoSearch,filterDiagnosis,hasFilter,blockingDialogs});
+  async function ensureMaxPageSize(expected,guard){
+    try{
+      check(expected,guard);
+      const pager=pagination();
+      if(!pager.root)return{changed:false,size:0};
+      const triggers=[...pager.root.querySelectorAll(SIZE)].filter(el=>D.visible(el)&&/\d+\s*条\s*\/\s*页/.test(D.text(el)));
+      const outer=triggers.filter(el=>!triggers.some(other=>other!==el&&other.contains(el)));
+      if(outer.length!==1)return{changed:false,size:0};
+      const curMatch=D.text(outer[0]).match(/(\d+)\s*条\s*\/\s*页/);
+      const curSize=curMatch?Number(curMatch[1]):0;
+      if(!curSize||curSize>=50)return{changed:false,size:curSize};
+      const baseline=new Set(menuNodes());
+      outer[0].click();
+      let chosen=null,chosenSize=curSize;
+      const end=Date.now()+1200;
+      while(Date.now()<end){
+        check(expected,guard);
+        const popups=[...menuNodes(),...document.querySelectorAll('[role="listbox"],[class*="select-dropdown"],[class*="dropdown-menu"]')].filter(el=>D.visible(el)&&!baseline.has(el));
+        const opts=[];
+        for(const pop of new Set(popups)){
+          for(const node of pop.querySelectorAll('li,div,span,button,option,[role="option"]')){
+            if(!D.visible(node)||node.children.length>2)continue;
+            const m=D.text(node).match(/^(\d+)\s*条\s*\/\s*页$/);
+            if(m){const n=Number(m[1]);if(n>curSize&&n<=100)opts.push({node,n});}
+          }
+        }
+        if(opts.length){opts.sort((a,b)=>b.n-a.n);chosen=opts[0].node;chosenSize=opts[0].n;break;}
+        await sleep(80);
+      }
+      if(!chosen){
+        document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true}));
+        return{changed:false,size:curSize};
+      }
+      chosen.click();
+      const waitEnd=Date.now()+2500;
+      while(Date.now()<waitEnd){
+        check(expected,guard);
+        const p2=pagination();
+        const m2=p2.root&&D.text(p2.root).match(/(\d+)\s*条\s*\/\s*页/);
+        if(m2&&Number(m2[1])===chosenSize){trace('page-size-upgraded','每页条数',null,`${curSize}->${chosenSize}`);return{changed:true,size:chosenSize};}
+        await sleep(100);
+      }
+      return{changed:false,size:curSize};
+    }catch{return{changed:false,size:0};}
+  }
+  Object.assign(D,{applyProblemFilter,pagination,nextVideoPage,firstVideoPage,clearVideoSearch,filterDiagnosis,hasFilter,blockingDialogs,recentSteps,ensureMaxPageSize});
 })(__qccScope);
 (function () {
   'use strict';
@@ -1068,7 +1158,7 @@ const __qccScope = {};
   const localTest = location.hostname === '127.0.0.1' && document.querySelector('[data-qcc-test]');
   if (!allowedHost && !localTest) { alert('请先打开千川商品计划的“素材 → 视频”页，再点这个扩展图标。'); return; }
   const singleton = '__qccOneClickScannerV1';
-  if (window[singleton]) { if(window[singleton].version!=='1.5.8'){alert('扩展已更新为 1.5.8（修复清标签/下拉重击 + 单条失败自动跳过汇总），请先刷新当前千川网页，再重新打开清理面板。');return;}window[singleton].start(); return; }
+  if (window[singleton]) { if(window[singleton].version!=='1.5.9'){alert('扩展已更新为 1.5.9（修复下拉滚动与冗余重筛、异常重试、跨计划CSV与重试失败），请先刷新当前千川网页，再重新打开清理面板。');return;}window[singleton].start(); return; }
   // Physically remove any previous [data-qcc-host] left by an earlier reloaded extension world
   // and bump shared DOM generation token so any zombie observer/loop stops immediately.
   const myGen = String((Number(document.documentElement.dataset.qccActiveGen || 0) || 0) + 1);
@@ -1110,6 +1200,9 @@ const __qccScope = {};
   .status{white-space:pre-wrap;margin:0 0 6px;padding:6px 8px;background:#f1f5f9;border-radius:7px;font-size:11.5px;color:#1e293b;border-left:3px solid #94a3b8;word-break:break-word;max-height:76px;overflow-y:auto}
   .status.error{background:#fef2f2;color:#b91c1c;border-left-color:#ef4444}
   #plans>p{font-size:11px;font-weight:600;color:#475569;margin:6px 0 4px}
+  .plans-hdr{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0 4px}
+  .plans-hdr>span{font-size:11px;font-weight:600;color:#475569}
+  .plans-hdr>button{padding:2px 7px;font-size:10.5px;border-radius:6px}
   .plans-list{max-height:152px;overflow-y:auto;padding:4px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;display:flex;flex-direction:column;gap:4px}
   .plans-list>details{margin:0;padding:5px 8px;border-radius:8px;flex-shrink:0}
   .plans-list>details>summary{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1144,7 +1237,7 @@ const __qccScope = {};
   `;
   shadow.append(style);
   const panel = document.createElement('section'); panel.className = 'panel';
-  panel.innerHTML = `<header title="拖动移动"><div class="hdr-title"><span class="hdr-dot"></span><strong>千川自动清理</strong><span class="ver-badge">v1.5.8</span></div><div class="window-actions"><button id="collapse" aria-expanded="true">收起</button><button id="close">关闭</button></div></header><div id="miniStatus" role="status"></div><div class="body">
+  panel.innerHTML = `<header title="拖动移动"><div class="hdr-title"><span class="hdr-dot"></span><strong>千川自动清理</strong><span class="ver-badge">v1.5.9</span></div><div class="window-actions"><button id="collapse" aria-expanded="true">收起</button><button id="close">关闭</button></div></header><div id="miniStatus" role="status"></div><div class="body">
   <div class="bar-main"><button id="runQueue" class="primary">按队列清理</button><button id="scanQueue">扫描队列</button><button id="rescan">当前计划</button></div>
   <div class="bar-sub"><button id="discover" class="ghost">扫并清理</button><button id="export" class="ghost" title="导出扫描结果 CSV">导出CSV</button><button id="diagnose" class="ghost" title="导出识别诊断 JSON">导出诊断</button></div>
   <div id="scope" class="muted"></div><div id="status" class="status" role="status"></div><div id="plans"></div>
@@ -1155,7 +1248,7 @@ const __qccScope = {};
   <details class="sec-fold"><summary>操作记录</summary><div id="logs" class="logs"></div></details></div>`;
   shadow.append(panel); document.documentElement.append(host);
   const $ = id => shadow.getElementById(id);
-  const state = { hidden: false, snapshot: null, planId: '', accountId: '', key: '', receipts: {}, selected: new Set(), label: C.TARGET_LABELS[0], busy: false, stopped: false, queue: [], pending: '', messages: [], storageOk: true, baseline: new Map(), successMessage: '', plans: [], mode: '', mismatch: null, confirmationSent:false, confirmationIssue:'', checkingPending:false,autoRunning:false,autoRemoved:0,autoSkipped:0,readHistory:[] };
+  const state = { hidden: false, snapshot: null, planId: '', accountId: '', key: '', receipts: {}, allReceipts: {}, selected: new Set(), label: C.TARGET_LABELS[0], busy: false, stopped: false, queue: [], pending: '', messages: [], storageOk: true, baseline: new Map(), successMessage: '', plans: [], mode: '', mismatch: null, confirmationSent:false, confirmationIssue:'', checkingPending:false,autoRunning:false,autoRemoved:0,autoSkipped:0,readHistory:[] };
   const messageSelector = '[role="alert"],[role="status"],[class*="toast"],[class*="Toast"],[class*="message"],[class*="Message"]';
   function status(value, error = false) { $('status').textContent = value; $('status').className = 'status' + (error ? ' error' : ''); $('miniStatus').textContent=value; $('miniStatus').className=error?'error':''; }
   function displayLog() { $('logs').textContent = state.messages.slice(-70).join('\n'); }
@@ -1166,7 +1259,12 @@ const __qccScope = {};
     catch { state.storageOk = false; log('浏览器不允许保存会话记录；本次运行仍会跳过已处理 ID，刷新后需人工核对。'); }
   }
   function receipt(id, result, detail, flush=true) {
-    state.receipts[id] = { id, planId: state.planId, accountId: state.accountId, label: state.label, labels:state.batchLabels||[state.label], result, detail, at: new Date().toISOString() };
+    const rec = { id, planId: state.planId, accountId: state.accountId, label: state.label, labels:state.batchLabels||[state.label], result, detail, at: new Date().toISOString() };
+    state.receipts[id] = rec;
+    if (state.planId) {
+      const planName = state.plans.find(p => p.planId === state.planId)?.name || '';
+      state.allReceipts[state.planId + ':' + id] = { ...rec, planName };
+    }
     state.messages.push(new Date().toLocaleTimeString()+' '+id+' · '+result+' · '+detail);
     if(flush){persist();displayLog();}
   }
@@ -1333,18 +1431,46 @@ const __qccScope = {};
       await D.clearVideoSelection(expected,()=>runGuard(expected));
     }
     await D.clearVideoSearch(expected,()=>runGuard(expected));
+    const isTransientFilterError=msg=>/筛选面板已关闭|下拉未展开|尚未完整加载|多选框提前关闭|读取可用标签时下拉提前关闭/.test(String(msg||''));
+    let pageSizeTried=false;
     for(const requested of groups){
-      let labels=requested;const label=requested[0],groupName=label===C.TARGET_LABELS[0]?'素材评价问题项':'素材状态问题项';
-      let processedInPass=0,pass=0,groupEmpty=false;
+      let labels=requested,lastFilter=null;const label=requested[0],groupName=label===C.TARGET_LABELS[0]?'素材评价问题项':'素材状态问题项';
+      let processedInPass=0,pass=0,groupEmpty=false,pendingFresh=null;
       do{
         if(++pass>50)throw Error('同类素材持续变化，已停止，请检查操作记录。');processedInPass=0;
-        runGuard(expected);state.mode='filter';state.label=label;status(`计划 ${expected.planId}：一起勾选“${groupName}”${pass>1?'，复查删除后重新排列的素材':''}。`);
-        const filter=await D.applyProblemFilter(requested,expected,{guard:()=>runGuard(expected)});labels=filter.selectedLabels;
-        if(record){record.filterGroups=record.filterGroups||[];record.filterGroups=record.filterGroups.filter(item=>item.group!==filter.group);record.filterGroups.push({group:filter.group,selected:labels,missing:filter.missingLabels,skipped:filter.skipped});}
-        if(filter.missingLabels.length)log(`${groupName}：菜单未提供 ${filter.missingLabels.join('、')}，已跳过这些项。`);
-        if(filter.skipped){log(`${groupName}没有可选问题项，已取消本组筛选，未提交删除。`);break;}
-        log(`${groupName}：已勾选 ${labels.length} 项（${labels.join('、')}）。`);
-        let snapshot=await waitPlan(expected.planId,page,{labels,groupName,enter:false}),seenPages=new Set(),pages=0,onlyFirstPage=true;
+        runGuard(expected);state.mode='filter';state.label=label;
+        const canReuse=pass>1&&lastFilter&&lastFilter.selectedLabels.length&&!lastFilter.skipped&&D.hasFilter(lastFilter.selectedLabels,pendingFresh||D.scan());
+        let filter;
+        if(canReuse){
+          filter=lastFilter;
+          log(`复查“${groupName}”（沿用已生效筛选，未重开面板）。`);
+        }else{
+          status(`计划 ${expected.planId}：一起勾选“${groupName}”${pass>1?'，复查删除后重新排列的素材':''}。`);
+          try{filter=await D.applyProblemFilter(requested,expected,{guard:()=>runGuard(expected)});}
+          catch(err){
+            if(!isTransientFilterError(err?.message))throw err;
+            runGuard(expected);
+            log(`“${groupName}”筛选异常（${err.message}），自动重开面板重试 1 次（未提交删除）。`);
+            await delay(300);
+            filter=await D.applyProblemFilter(requested,expected,{guard:()=>runGuard(expected)});
+          }
+          lastFilter=filter;
+        }
+        labels=filter.selectedLabels;
+        if(!canReuse){
+          if(record){record.filterGroups=record.filterGroups||[];record.filterGroups=record.filterGroups.filter(item=>item.group!==filter.group);record.filterGroups.push({group:filter.group,selected:labels,missing:filter.missingLabels,skipped:filter.skipped});}
+          if(filter.missingLabels.length)log(`${groupName}：菜单未提供 ${filter.missingLabels.join('、')}，已跳过这些项。`);
+          if(filter.skipped){log(`${groupName}没有可选问题项，已取消本组筛选，未提交删除。`);break;}
+          log(`${groupName}：已勾选 ${labels.length} 项（${labels.join('、')}）。`);
+        }
+        let snapshot=pendingFresh&&canReuse?pendingFresh:await waitPlan(expected.planId,page,{labels,groupName,enter:false}),seenPages=new Set(),pages=0,onlyFirstPage=true;
+        pendingFresh=null;
+        if(!pageSizeTried&&(snapshot.declaredVideoCount>10||D.pagination().next)){
+          pageSizeTried=true;
+          const prevRows=snapshot.rows.map(row=>row.id).join('|');
+          const sized=await D.ensureMaxPageSize(expected,()=>runGuard(expected));
+          if(sized.changed){log(`已将视频列表切换为 ${sized.size} 条/页，加快批量清理。`);snapshot=await waitPlan(expected.planId,page,{labels,groupName,enter:false,previousRows:prevRows});}
+        }
         const firstRows=snapshot.rows.map(row=>row.id).join('|');if(D.firstVideoPage(expected,()=>runGuard(expected)))snapshot=await waitPlan(expected.planId,page,{labels,groupName,enter:false,previousRows:firstRows});
         for(;;){
           runGuard(expected);if(++pages>200)throw Error('本类素材分页超过200页，已停止并保留记录。');
@@ -1357,16 +1483,18 @@ const __qccScope = {};
           const before=state.autoRemoved;await removeLoadedProblems(labels);processedInPass+=state.autoRemoved-before;
           if(state.pending||state.stopped)return false;
           // Deletion may move previously unseen videos onto the current page.
-          const fresh=state.autoRemoved>before?await waitPlan(expected.planId,page,{labels,groupName,enter:false,afterDelete:true}):D.scan();if(fresh.rows.some(row=>D.matchesLabels(row,labels)&&!state.receipts[row.id])){snapshot=fresh;continue;}
+          const fresh=state.autoRemoved>before?await waitPlan(expected.planId,page,{labels,groupName,enter:false,afterDelete:true}):D.scan();
+          if(fresh.rows.some(row=>D.matchesLabels(row,labels)&&!state.receipts[row.id])){snapshot=fresh;continue;}
           state.mode='filter';runGuard(expected);
           // A stable empty first page proves this group is exhausted. Reopening the form adds no coverage.
           const freshPager=D.pagination();
           const freshNoMatch=!fresh.empty&&fresh.rows.length>0&&fresh.rows.every(row=>!D.matchesLabels(row,labels)&&!state.receipts[row.id]);
           if(onlyFirstPage&&(fresh.empty||freshNoMatch)&&!fresh.loading&&!fresh.readError&&D.hasFilter(labels,fresh)&&freshPager.page===1&&!freshPager.next){groupEmpty=true;log(fresh.empty?`${groupName}已确认筛选结果为空，结束本组并继续后续队列。`:`${groupName}：筛选结果稳定显示 ${fresh.rows.length} 行，但均未显示目标问题标签（未误删），结束本组并继续后续队列。`);break;}
+          pendingFresh=onlyFirstPage?fresh:null;
           const beforePage=fresh.rows.map(row=>row.id).join('|');if(!D.nextVideoPage(expected,()=>runGuard(expected)))break;
-          snapshot=await waitPlan(expected.planId,page,{labels,groupName,enter:false,previousRows:beforePage});
+          snapshot=await waitPlan(expected.planId,page,{labels,groupName,enter:false,previousRows:beforePage});pendingFresh=null;
         }
-        // Reapply the category after a pass with removals so page shrinking cannot hide shifted rows.
+        // Reapply the category only if the active filter disappeared; otherwise reuse it without reopening the slow popover.
       }while(processedInPass>0&&!groupEmpty);
       log(`计划 ${expected.planId} · ${groupName}：已按菜单可用项结束本组处理。`);
     }
@@ -1380,7 +1508,7 @@ const __qccScope = {};
     state.continuation=null;state.busy=true;state.autoRunning=true;state.stopped=false;state.autoRemoved=0;state.autoSkipped=0;render();
     const previous=state.plans.find(plan=>plan.planId===state.planId),record={planId:state.planId,name:previous?.name||'当前计划 '+state.planId,hasLimit:previous?.hasLimit,hasLimitBadge:previous?.hasLimitBadge,hasEcoAdvice:previous?.hasEcoAdvice,hasReviewBadge:previous?.hasReviewBadge,hasReviewAdvice:previous?.hasReviewAdvice,stage:'reading',rows:previous?.rows||[],processed:previous?.processed||0};state.plans=state.plans.filter(plan=>plan.planId!==state.planId);state.plans.push(record);renderPlans();
     try{if(state.snapshot.readError)throw Error(state.snapshot.readError);capture(await waitPlan(state.planId,C.pageIdentity(location.href),{readyOnly:true}));record.stage='processing';await cleanPlan(record);record.processed=(previous?.processed||0)+state.autoRemoved;if(state.pending){record.pending=state.queue.length;record.stage='pending';rememberPending('current');return;}record.stage=state.stopped?'stopped':'done';state.autoRunning=false;finish(`${state.stopped?'已停止自动清理':'当前计划自动清理完成'}：已处理 ${state.autoRemoved} 条，状态标记对应的筛选组及可识别素材分页已检查。`);}
-    catch(error){record.error=error.message;record.stage='error';record.processed=(previous?.processed||0)+state.autoRemoved;fail(error);}finally{state.autoRunning=false;if(!state.pending)state.busy=false;render();renderPlans();}
+    catch(error){record.error=error.message;record.stage='error';record.failureTrace=captureFailureTrace(record.planId,error);record.processed=(previous?.processed||0)+state.autoRemoved;fail(error);}finally{state.autoRunning=false;if(!state.pending)state.busy=false;render();renderPlans();}
   }
   async function confirmCurrentBatch(){
     if(state.confirmationSent)return;
@@ -1504,9 +1632,29 @@ const __qccScope = {};
     }
     if(!D.livePlanContext().planView)D.openPlan(planId);
   }
+  function captureFailureTrace(planId,error){
+    try{
+      const diag=D.filterDiagnosis();
+      return {at:new Date().toISOString(),planId,error:String(error?.message||error||''),steps:D.recentSteps(25),readHistory:state.readHistory.filter(item=>item.planId===planId).slice(-8),openPanels:diag.panels.length,openMenus:diag.menus.length,panelFields:diag.panels.slice(0,1).map(p=>p.fields.map(f=>({name:f.name,method:f.method||'',found:Boolean(f.entry)})))};
+    }catch{return {at:new Date().toISOString(),planId,error:String(error?.message||error||'')};}
+  }
   function renderPlans(){
     $('plans').replaceChildren();if(!state.plans.length)return;
-    const heading=document.createElement('p');heading.textContent=`清理队列（${state.plans.length} 条）`;$('plans').append(heading);
+    const failedCount=state.plans.filter(plan=>plan.stage==='error').length;
+    const hdr=document.createElement('div');hdr.className='plans-hdr';
+    const heading=document.createElement('span');heading.textContent=`清理队列（${state.plans.length} 条${failedCount?' · 失败 '+failedCount:''}）`;hdr.append(heading);
+    if(failedCount){
+      const retry=document.createElement('button');retry.id='retryFailed';retry.className='danger';retry.textContent=`重试失败 (${failedCount})`;retry.disabled=state.busy;
+      retry.onclick=event=>{
+        if(!event.isTrusted||state.busy)return;
+        for(const p of state.plans)if(p.stage==='error'){delete p.error;delete p.failureTrace;p.stage='queued';}
+        renderPlans();
+        if(state.planQueuePage)discover({useQueue:true});
+        else autoCurrent();
+      };
+      hdr.append(retry);
+    }
+    $('plans').append(hdr);
     const list=document.createElement('div');list.className='plans-list';
     for(const plan of state.plans){
       const box=document.createElement('details'),summary=document.createElement('summary');box.open=plan.rows.length>0;
@@ -1555,19 +1703,19 @@ const __qccScope = {};
         try{await switchOrOpenPlan(plan.planId,page);}
         catch(error){
           if(retireIfStale()||state.stopped||state.pending||!samePage(page)||D.blockingDialogs().length)throw error;
-          plan.stage='error';plan.error=error.message;log(`跳过失败计划 ${plan.planId}（${plan.name||''}）：${error.message}`);renderPlans();continue;
+          plan.stage='error';plan.error=error.message;plan.failureTrace=captureFailureTrace(plan.planId,error);log(`跳过失败计划 ${plan.planId}（${plan.name||''}）：${error.message}`);renderPlans();continue;
         }
         let snapshot;
         try{snapshot=await waitPlan(plan.planId,page,{readyOnly:true});}
-        catch(error){plan.stage=state.stopped?'stopped':'error';if(retireIfStale()||state.stopped||!samePage(page)||D.blockingDialogs().length)throw error;plan.error=error.message;log(`跳过失败计划 ${plan.planId}：${error.message}`);renderPlans();await closePlanSafe(plan.planId);continue;}
+        catch(error){plan.stage=state.stopped?'stopped':'error';if(retireIfStale()||state.stopped||!samePage(page)||D.blockingDialogs().length)throw error;plan.error=error.message;plan.failureTrace=captureFailureTrace(plan.planId,error);log(`跳过失败计划 ${plan.planId}：${error.message}`);renderPlans();await closePlanSafe(plan.planId);continue;}
         const rows=snapshot.rows.filter(row=>row.labels.length).map(({id,labels})=>({id,labels})),record=plan;record.rows=[...new Map([...record.rows,...rows].map(row=>[row.id,row])).values()];record.stage='processing';
         capture(snapshot);log('计划 '+plan.planId+'：已加载 '+snapshot.rows.length+' 行，命中 '+rows.length+' 条，立即自动处理。');
         const before=state.autoRemoved;
         try{await cleanPlan(record);}
         catch(error){
           record.processed+=state.autoRemoved-before;
-          if(retireIfStale()||state.stopped||state.pending||!samePage(page)||D.blockingDialogs().length){record.stage=state.stopped?'stopped':'error';record.error=error.message;throw error;}
-          record.stage='error';record.error=error.message;
+          if(retireIfStale()||state.stopped||state.pending||!samePage(page)||D.blockingDialogs().length){record.stage=state.stopped?'stopped':'error';record.error=error.message;record.failureTrace=captureFailureTrace(plan.planId,error);throw error;}
+          record.stage='error';record.error=error.message;record.failureTrace=captureFailureTrace(plan.planId,error);
           log(`跳过失败计划 ${plan.planId}（${plan.name||''}）：${error.message}，继续下一条。`);
           renderPlans();
           const nextPlan=plans[i+1];
@@ -1624,12 +1772,32 @@ const __qccScope = {};
     state.continuation=null;finish('本批待确认记录已保留。稍后可复扫查看，未重新允许处理前不会重复提交。');
   });
   $('export').addEventListener('click', () => {
-    const rows = [['计划ID', '素材ID', '标签', '操作状态', '记录时间']];
-    for (const row of state.snapshot.rows.filter(row => row.labels.length)) rows.push([state.planId, row.id, row.labels.join('；'), state.receipts[row.id]?.result || '未处理', state.receipts[row.id]?.at || '']);
-    for (const record of Object.values(state.receipts).filter(record => !state.snapshot.rows.some(row => row.id === record.id))) rows.push([state.planId, record.id, (record.labels||[record.label]).join('；'), record.result, record.at]);
+    const rows = [['计划ID', '计划名称', '素材ID', '标签', '操作状态', '说明', '记录时间']];
+    const seenKeys = new Set();
+    const planNameOf = id => state.plans.find(p => p.planId === id)?.name || '';
+    for (const rec of Object.values(state.allReceipts)) {
+      const k = `${rec.planId}:${rec.id}`; seenKeys.add(k);
+      rows.push([rec.planId, rec.planName || planNameOf(rec.planId), rec.id, (rec.labels || [rec.label]).join('；'), rec.result, rec.detail || '', rec.at]);
+    }
+    if (state.planId && state.snapshot?.rows) {
+      for (const row of state.snapshot.rows.filter(r => r.labels.length)) {
+        const k = `${state.planId}:${row.id}`; if (seenKeys.has(k)) continue; seenKeys.add(k);
+        const rec = state.receipts[row.id];
+        rows.push([state.planId, planNameOf(state.planId), row.id, row.labels.join('；'), rec?.result || '未处理', rec?.detail || '', rec?.at || '']);
+      }
+      for (const rec of Object.values(state.receipts)) {
+        const k = `${state.planId}:${rec.id}`; if (seenKeys.has(k)) continue; seenKeys.add(k);
+        rows.push([state.planId, planNameOf(state.planId), rec.id, (rec.labels || [rec.label]).join('；'), rec.result, rec.detail || '', rec.at]);
+      }
+    }
+    for (const plan of state.plans.filter(p => p.error)) {
+      rows.push([plan.planId, plan.name || '', '', '计划失败', '读取/筛选失败', plan.error, plan.failureTrace?.at || '']);
+    }
+    if (rows.length === 1) { status('当前没有可导出的扫描、处理或失败记录。', true); return; }
     const url = URL.createObjectURL(new Blob([C.csv(rows)], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = '千川一键扫描结果.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    status(`已导出 ${rows.length - 1} 条汇总记录到 CSV。`);
   });
-  $('diagnose').addEventListener('click',()=>{const data={version:'1.5.8',at:new Date().toISOString(),expected:{planId:state.planId,accountId:state.accountId},lastMismatch:state.mismatch,page:D.diagnosis(),filterControls:D.filterDiagnosis(),plans:state.plans,receipts:state.receipts,logs:state.messages,readHistory:state.readHistory,displayedSnapshot:state.snapshot&&{...context(state.snapshot),rowCount:state.snapshot.rows.length,matched:state.snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:state.snapshot.declaredVideoCount,empty:state.snapshot.empty,emptyEvidence:state.snapshot.emptyEvidence,filterState:state.snapshot.filterState}};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='千川识别诊断.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
+  $('diagnose').addEventListener('click',()=>{const data={version:'1.5.9',at:new Date().toISOString(),expected:{planId:state.planId,accountId:state.accountId},lastMismatch:state.mismatch,page:D.diagnosis(),filterControls:D.filterDiagnosis(),plans:state.plans,receipts:state.receipts,allReceiptsCount:Object.keys(state.allReceipts).length,logs:state.messages,readHistory:state.readHistory,displayedSnapshot:state.snapshot&&{...context(state.snapshot),rowCount:state.snapshot.rows.length,matched:state.snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:state.snapshot.declaredVideoCount,empty:state.snapshot.empty,emptyEvidence:state.snapshot.emptyEvidence,filterState:state.snapshot.filterState}};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='千川识别诊断.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
   let refreshTimer,refreshScheduled=false;
   const runIdleScan=()=>{
     refreshScheduled=false;
@@ -1654,7 +1822,7 @@ const __qccScope = {};
     },2500);
   }); observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes:true, attributeFilter:['hidden','aria-busy','aria-selected'] });
   function start(){if(retireIfStale())return;state.hidden=false;scan();if(state.busy)return;if((state.snapshot.planView&&state.planId)||D.planRows().length)discover({scanOnly:true});}
-  window[singleton] = { scan,start,version:'1.5.8' };
+  window[singleton] = { scan,start,version:'1.5.9' };
   start();
 })();
 

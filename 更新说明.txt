@@ -1,3 +1,13 @@
+Izumi Konata 1.0.64（千川一键清理 1.5.9 · 修复下拉滚动与冗余重筛 + 异常重试 + 失败现场保留 + 跨计划CSV + 重试失败 + 自动调大每页条数）
+
+1. **修复「下拉列表尚未完整加载」并减少 `chosen` 卡顿**（`cleaner/scanner.js`）：仅对真正可纵向滚动的容器（`overflowY` 为 `auto/scroll/overlay` 且 `scrollHeight > clientHeight + 3`）执行滚动，且只有 `scrollTop` 实际位移 `>= 1px` 才重置 `stable` 计数；`findOption()` 对已在可视区内的选项不再强行 `scrollIntoView`；超时时写入 `allow-missing-timeout` 现场细节。
+2. **消除删完一批后的多余重开 `更多筛选`**（`cleaner/scanner.js`）：`cleanPlan()` 在 `pass > 1` 且当前筛选仍生效（`D.hasFilter`）时直接复用已生效筛选复查列表，不再反复关闭/重开面板重勾四项（避免 `-04` 那类第二遍下拉报错）。
+3. **筛选瞬态异常自动重试 1 次 + 保留每条失败现场**（`cleaner/scanner.js`）：遇到面板意外关闭、下拉未展开、列表未完整加载等瞬态异常时自动重开面板重试 1 次（绝不提交删除）；每条失败计划单独快照 `plan.failureTrace`（含最近 25 条筛选步骤与 8 条读取历史），全局 `filterSteps` 上限放宽至 200 条。
+4. **修复「导出CSV」空表 + 新增「重试失败」按钮**（`cleaner/scanner.js`）：新增 `state.allReceipts` 跨计划汇总导出全部已处理/待确认/未处理及失败计划记录（避免回到列表页导出空 CSV）；队列出现失败项时在标题栏显示 `重试失败 (N)` 按钮，只补跑失败计划且不重复提交已删 ID。
+5. **非侵入式自动调大每页视频条数**（`cleaner/scanner.js`）：`ensureMaxPageSize()` 在素材超过 10 条且分页支持 `20/30/40/50/90/100 条/页` 时尝试切到最大档（≤100），失败静默保持原设置不中断流程。
+
+------ 以下为 1.0.63 说明 ------
+
 Izumi Konata 1.0.63（千川一键清理 1.5.8 · 修复清标签瞬态消失/下拉卡死 + 失败自动跳过汇总）
 
 1. **修复清标签后控件瞬态消失**（`cleaner/scanner.js`）：`clearMaterialGroup()` 新增 `waitField()`（最高轮询 `1200ms`，每 `80ms` 重查），不再因 React 切回空输入框的 1 帧闪烁就中止整条计划。
