@@ -28,5 +28,19 @@
   if(found.length!==1)throw Error('未能唯一确认本次新商品，请稍后核对商品管理');return found[0];
  }
  function duplicateRow(row,id){return{id,title:row.title,assetId:row.assetId,filename:row.filename,keepSourceMain:row.keepSourceMain===true,imageInfo:row.imageInfo?structuredClone(row.imageInfo):null,status:'queued',selected:true,message:'已复制标题和主图，开始后会按上方所选来源新建一条商品'};}
- const api={copyEntry,titleUnits,validateTitle,validateImage,imagesMatch,prepareRefill,promotionConfig,resolveCreated,duplicateRow};if(typeof module==='object')module.exports=api;root.DDCore=api;
+ function shopName(doc=document,{strict=false}={}){
+  const selectors=[
+   '[class*="index_headerShopName__"] [class*="index_userName__"]',
+   '[class*="headerShopName"] [class*="userName"]',
+   '#fxg-pc-header [class*="userName"]'
+  ];
+  for(const sel of selectors){
+   const hits=[...doc.querySelectorAll(sel)].filter(e=>e.textContent&&e.textContent.trim());
+   if(hits.length===1)return hits[0].textContent.trim();
+   if(hits.length>1&&strict)throw Error('页面结构无法唯一识别当前店铺');
+  }
+  if(strict)throw Error('未能读取当前店铺');
+  return '';
+ }
+ const api={copyEntry,shopName,titleUnits,validateTitle,validateImage,imagesMatch,prepareRefill,promotionConfig,resolveCreated,duplicateRow};if(typeof module==='object')module.exports=api;root.DDCore=api;
 })(globalThis);

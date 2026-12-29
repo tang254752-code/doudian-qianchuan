@@ -36,7 +36,7 @@
   const entry={DDSimilar:'adapter.js',DDCatalog:'catalog.js',DDMarketing:'marketing.js',DDAudit:'audit.js'}[namespace];if(!entry)throw Error('未知页面适配器');
   await chrome.scripting.executeScript({target:{tabId},files:['doudian/core.js','doudian/images.js','doudian/'+entry]});
   if(['submit','commit'].includes(method)&&stopped())return{state:'not-submitted',message:'本批已停止，尚未提交'};
-  const label={inspect:'识别来源',fill:'填写',preparePublish:'发布前检查',submit:'提交发布',publishState:'核对发布结果',read:'查询商品',prepareCommit:'优惠提交前检查',commit:'提交优惠',commitState:'核对优惠结果'}[method]||method;
+  const label={inspect:'识别来源',fill:'填写',preparePublish:'发布前检查',submit:'提交发布',publishState:'核对发布结果',read:'查询商品',locateSimilar:'定位相似品',prepareCommit:'优惠提交前检查',commit:'提交优惠',commitState:'核对优惠结果'}[method]||method;
   // Return page-side exceptions as data so Chrome does not lose their message at the injection boundary.
   const result=await chrome.scripting.executeScript({target:{tabId},func:async(method,args,namespace)=>{try{return{ok:true,value:await globalThis[namespace][method](args)};}catch(e){return{ok:false,error:e?.message||String(e)};}},args:[method,args??null,namespace]});
   const response=result[0]?.result;if(response?.ok===false)throw Error(label+'失败：'+response.error);

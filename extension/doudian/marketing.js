@@ -9,7 +9,7 @@
  async function radio(id,value){const e=one('#'+id+' input[value="'+value+'"]');if(!e.checked){e.click();await sleep(250);}if(!one('#'+id+' input[value="'+value+'"]').checked)throw Error('优惠选项未生效：'+id);}
  const optionText=e=>(e?.textContent||'').replace(/上次选择/g,'').replace(/\s+/g,'');
  async function select(widget,value){const expected=String(value),label=()=>optionText(widget.querySelector('.ecom-mcenter-select-selection-item'));if(label()===expected)return;const selector=one('.ecom-mcenter-select-selector',widget);selector.scrollIntoView({block:'center'});selector.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0}));selector.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0}));const option=await wait(()=>{const matches=all('.ecom-mcenter-select-item-option').filter(e=>visible(e)&&(e.getAttribute('title')===expected||optionText(e)===expected));return matches.length===1?matches[0]:null;},'优惠下拉选项');option.click();await wait(()=>label()===expected,'优惠下拉值');await sleep(300);}
- function identity(data){const u=new URL(location.href),path=data.kind==='discount'?'/ffa/marketing/tools/limitsales/create':'/ffa/marketing/union/allowance/create';if(u.origin!=='https://fxg.jinritemai.com'||u.pathname!==path)throw Error('优惠新建页面不匹配');const shop=one('[class*="index_headerShopName__"] [class*="index_userName__"]').textContent.trim();if(shop!==data.shop)throw Error('优惠页面店铺不匹配');}
+ function identity(data){const u=new URL(location.href),path=data.kind==='discount'?'/ffa/marketing/tools/limitsales/create':'/ffa/marketing/union/allowance/create';if(u.origin!=='https://fxg.jinritemai.com'||u.pathname!==path)throw Error('优惠新建页面不匹配');const shop=DDCore.shopName(document,{strict:true});if(shop!==data.shop)throw Error('优惠页面店铺不匹配');}
  function dates(kind){const start=Date.parse(one('input[placeholder="开始日期"]').value),end=Date.parse(one('input[placeholder="结束日期"]').value),days=kind==='discount'?7:90;if(!Number.isFinite(start)||Math.abs(end-start-days*86400000)>1000||Math.abs(Date.now()-start)>10*60000)throw Error('活动时间不是本次开始的'+days+'天，请检查原页');return{start,end};}
  function fingerprint(){return JSON.stringify(all('form input').map(e=>({id:e.id,type:e.type,value:e.value,checked:['checkbox','radio'].includes(e.type)?e.checked:undefined})));}
  function productIds(data){const ids=data.activeProductIds??data.productIds??[data.productId];if(!Array.isArray(ids)||!ids.length||ids.length>50||ids.some(id=>typeof id!=='string'||!/^\d{10,24}$/.test(id))||new Set(ids).size!==ids.length)throw Error('优惠商品ID清单无效或重复');return ids;}
@@ -121,7 +121,7 @@
  function commitState(data){
   const state=root.__ddMarketingSubmit;if(state?.token===data.token){state.observe();if(state.result==='published')return{state:'published'};}
   // A named activity in the same shop's list is evidence after document navigation.
-  const u=new URL(location.href),shop=document.querySelector('[class*="index_headerShopName__"] [class*="index_userName__"]')?.textContent.trim();
+  const u=new URL(location.href),shop=DDCore.shopName(document);
   const matches=all('tr').filter(r=>all('*',r).some(e=>!e.children.length&&e.textContent.trim()===data.name));
   if(u.origin==='https://fxg.jinritemai.com'&&u.pathname.startsWith('/ffa/marketing/')&&!u.pathname.endsWith('/create')&&shop===data.shop&&matches.length===1)return{state:'published'};
   return{state:state?.token===data.token?state.result:'unknown'};

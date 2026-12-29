@@ -7,8 +7,7 @@
  function pictures(g){return [...g.querySelectorAll('[aria-roledescription="sortable"] img')].map(i=>i.getAttribute('src'));}
  function snapshot(){return {main:pictures(group('主图')),portrait:pictures(group('主图3:4'))};}
  function inspect(){
-  const entry=DDCore.copyEntry(location.href),title=one('#pg-title-input'),shop=one('[class*="index_headerShopName__"] [class*="index_userName__"]').textContent.trim();
-  if(!shop)throw Error('未能读取当前店铺');
+  const entry=DDCore.copyEntry(location.href),title=one('#pg-title-input'),shop=DDCore.shopName(document,{strict:true});
   const images=snapshot();if(!images.main.length||!title.value.trim())throw Error('来源商品信息尚未加载完成');
   return {...entry,shop,title:title.value,imageCount:images.main.length,portraitCount:images.portrait.length};
  }
@@ -147,6 +146,6 @@
   ready.button.click();state.observe();state.lastSig=pageSignature();setTimeout(()=>observer.disconnect(),60000);
   return publishState(data);
  }
- function recoveryState(data){const entry=DDCore.copyEntry(location.href),shop=one('[class*="index_headerShopName__"] [class*="index_userName__"]').textContent.trim();if(entry.productId!==data.productId||entry.categoryId!==data.categoryId||shop!==data.shop)throw Error('原页来源商品或店铺已变化');if(root.__ddPublish||successNodes().length)return{state:'unknown'};const title=document.querySelector('#pg-title-input');if(!title)throw Error('原页不是可填写的商品页面');const buttons=[...document.querySelectorAll('button')].filter(b=>b.innerText.trim()==='发布商品'&&visible(b));if(buttons.length!==1)throw Error('原页尚未加载完成，请稍后继续当前条');if([...document.querySelectorAll('[role="dialog"]')].some(visible))throw Error('原页有弹窗，请先处理后继续');return{state:'editable'};}
+ function recoveryState(data){const entry=DDCore.copyEntry(location.href),shop=DDCore.shopName(document,{strict:true});if(entry.productId!==data.productId||entry.categoryId!==data.categoryId||shop!==data.shop)throw Error('原页来源商品或店铺已变化');if(root.__ddPublish||successNodes().length)return{state:'unknown'};const title=document.querySelector('#pg-title-input');if(!title)throw Error('原页不是可填写的商品页面');const buttons=[...document.querySelectorAll('button')].filter(b=>b.innerText.trim()==='发布商品'&&visible(b));if(buttons.length!==1)throw Error('原页尚未加载完成，请稍后继续当前条');if([...document.querySelectorAll('[role="dialog"]')].some(visible))throw Error('原页有弹窗，请先处理后继续');return{state:'editable'};}
  root.DDSimilar={inspect,fill,preparePublish,submit,publishState,recoveryState,cancelFill:()=>{root.__ddFillCancelled=true;return{ok:true};}};
 })(globalThis);

@@ -18,7 +18,7 @@ function formatDdBatchJson(){
  const payload={
   tool:'doudian',
   version:ver,
-  moduleVersion:'0.3.28',
+  moduleVersion:'0.3.29',
   exportedAt:new Date().toISOString(),
   batchStartedAt:model.batchStartedAt?new Date(model.batchStartedAt).toISOString():null,
   template:tpl?{shop:tpl.shop||'',productId:tpl.productId||'',categoryId:tpl.categoryId||'',imageCount:tpl.imageCount||0,portraitCount:tpl.portraitCount||0}:null,
@@ -517,13 +517,109 @@ async function resumeCurrent(row){
 async function execute(tabId,method,args){return DDWorkflow.execute(tabId,method,args,chrome,()=>stopRequested);}
 async function discover(){
  if(locked())return;pendingFiles++;update();try{
-  const tabs=await chrome.tabs.query({url:'https://fxg.jinritemai.com/ffa/g/create*'}),found=[];
-  for(const tab of tabs){try{DDCore.copyEntry(tab.url);const entry=await execute(tab.id,'inspect');if(!found.some(s=>s.url===entry.url&&s.shop===entry.shop))found.push({...entry,tabId:tab.id});}catch{/* Not a ready, recognized copy page. */}}
+  const tabs=await chrome.tabs.query({url:'https://fxg.jinritemai.com/ffa/g/create*'}),found=[],errors=[];
+  for(const tab of tabs){
+   let isCopy=false;
+   try{DDCore.copyEntry(tab.pendingUrl||tab.url);isCopy=true;}catch{continue;}
+   try{
+    const entry=await execute(tab.id,'inspect');
+    if(!found.some(s=>s.url===entry.url&&s.shop===entry.shop))found.push({...entry,tabId:tab.id});
+   }catch(e){
+    if(isCopy)errors.push(e?.message||String(e));
+   }
+  }
   sources=found;$('source').replaceChildren(new Option('请选择来源商品',''));sources.forEach((s,i)=>$('source').append(new Option(`${s.shop} · ${s.productId} · ${s.title}`,String(i))));
   const prior=model.template;let index=sources.findIndex(s=>prior&&s.url===prior.url&&s.shop===prior.shop);if(index<0&&sources.length===1)index=0;
   changeSource(index<0?null:sources[index]);$('source').value=index<0?'':String(index);showSource();await persist();
-  if(!found.length)message('没有识别到相似品编辑页。请先在抖店商品列表点击“发布相似品”，打开编辑页后重新识别。');
+  if(!found.length){
+   if(errors.length)message(`已检测到相似品编辑页，但识别失败：${errors[0]}。请确认页面已加载完成，或刷新该页面后重试。`,true);
+   else message('没有识别到相似品编辑页。可在右侧输入原商品ID点「定位」，或在抖店商品列表点击“发布相似品”后重新识别。');
+  }
  }finally{pendingFiles--;update();}
+}
+function applyFoundSource(entry){
+ const idx=sources.findIndex(s=>s.url===entry.url&&s.shop===entry.shop);
+ if(idx>=0)sources[idx]=entry;else sources.push(entry);
+ const targetIndex=sources.findIndex(s=>s.url===entry.url&&s.shop===entry.shop);
+ $('source').replaceChildren(new Option('请选择来源商品',''));
+ sources.forEach((s,i)=>$('source').append(new Option(`${s.shop} · ${s.productId} · ${s.title}`,String(i))));
+ changeSource(entry);$('source').value=String(targetIndex);showSource();
+}
+async function locateSourceById(){
+ if(locked())return;
+ const id=String($('sourceProductId')?.value||'').trim();
+ if(!/^\d{5,40}$/.test(id))throw Error('请输入有效的原商品ID（5–40位数字）');
+ stopRequested=false;
+ pendingFiles++;update();
+ let listTab=null;
+ try{
+  message(`正在定位原商品 ${id}…`);
+  // 1) Reuse an already-open copy page for the same productId if ready.
+  const openTabs=await chrome.tabs.query({url:'https://fxg.jinritemai.com/ffa/g/create*'});
+  for(const tab of openTabs){
+   let entryUrl;try{entryUrl=DDCore.copyEntry(tab.pendingUrl||tab.url);}catch{continue;}
+   if(entryUrl.productId!==id)continue;
+   try{
+    const entry={...(await execute(tab.id,'inspect')),tabId:tab.id};
+    applyFoundSource(entry);await persist();
+    message(`已直接复用已打开的相似品页：${entry.shop} · ${entry.productId} · ${entry.title}`);
+    return;
+   }catch{}
+  }
+  // 2) Open 商品管理 in the background worker window, search by productId, verify row & 「发布相似品」 availability, read cid read-only (no popup blocker, never clicks 「编辑」).
+  const listUrl=`https://fxg.jinritemai.com/ffa/g/list?product_id=${encodeURIComponent(id)}&sov_goodsType=0&tab=all`;
+  listTab=await waitQuery(openBackgroundTab(listUrl,{active:false}),12000);
+  await waitQuery(waitSite(listTab.id,'/ffa/g/list'),30000);
+  const located=await waitQuery(siteCall(listTab.id,'DDCatalog','locateSimilar',{productId:id}),30000);
+  const cidRes=await waitQuery(chrome.scripting.executeScript({
+   target:{tabId:listTab.id},world:'MAIN',args:[id],
+   func:targetId=>{
+    const row=document.querySelector(`tr[data-row-key="${targetId}"]`);
+    if(!row)return {ok:false,error:'未找到对应商品行'};
+    const fiberKey=Object.keys(row).find(k=>k.startsWith('__reactFiber'));
+    if(!fiberKey)return {ok:false,error:'未能读取商品行数据'};
+    const pickCid=obj=>{
+     const leaf=obj?.category_leaf_id;
+     if(leaf!=null&&/^\d{1,40}$/.test(String(leaf))&&Number(leaf)>0)return String(leaf);
+     const d=obj?.category_detail||{};
+     for(const k of ['fourth_cid','third_cid','second_cid','first_cid']){
+      if(d[k]!=null&&/^\d{1,40}$/.test(String(d[k]))&&Number(d[k])>0)return String(d[k]);
+     }
+     return '';
+    };
+    let f=row[fiberKey];
+    for(let i=0;i<15&&f;i++,f=f.return){
+     const mp=f.memoizedProps;
+     if(!mp)continue;
+     for(const cand of [mp.record,mp.row,mp.product,mp.data,mp]){
+      if(!cand||typeof cand!=='object')continue;
+      if(String(cand.product_id??'')!==targetId)continue;
+      const cid=pickCid(cand);
+      if(cid)return {ok:true,categoryId:cid,title:String(cand.name||''),categoryName:String(cand.category_name||'')};
+     }
+    }
+    return {ok:false,error:'未能从商品管理读取该商品的类目编号（cid）'};
+   }
+  }),12000);
+  const meta=cidRes?.[0]?.result;
+  if(!meta?.ok||!meta.categoryId)throw Error(`${meta?.error||'未能读取商品类目编号'}，请手动点「发布相似品」后点“重新识别相似品页”`);
+  const copyUrl=DDCore.copyEntry(`https://fxg.jinritemai.com/ffa/g/create?copyid=${encodeURIComponent(id)}&cid=${encodeURIComponent(meta.categoryId)}&entrance=copy`).url;
+  // 3) Open the canonical copy page FIRST (keeps the worker window alive), listTab is closed in finally.
+  const copyTab=await waitQuery(openBackgroundTab(copyUrl,{active:false}),12000);
+  await readyTab(copyTab.id);
+  // 4) Retry inspect until title/images finish hydrating.
+  const inspectEnd=Date.now()+20000;let lastErr=null,entry=null;
+  while(Date.now()<inspectEnd){
+   try{entry={...(await execute(copyTab.id,'inspect')),tabId:copyTab.id};break;}
+   catch(e){lastErr=e;await sleep(400);}
+  }
+  if(!entry)throw Error(`已打开相似品页（${located.shop} · ${id}），但识别未就绪：${lastErr?.message||'请稍后点“重新识别相似品页”'}`);
+  applyFoundSource(entry);await persist();
+  message(`已定位并打开相似品页：${entry.shop} · ${entry.productId} · ${entry.title}`);
+ }finally{
+  if(listTab){try{await chrome.tabs.remove(listTab.id);}catch{}}
+  pendingFiles--;update();
+ }
 }
 function changeSource(next,{announceProfile=true}={}){
  const previous=model.template;model.template=next;
@@ -547,14 +643,17 @@ function showSource(){const s=model.template;$('sourceNote').textContent=s?`${s.
 async function verifySourceOpen(template){
  const tabs=await chrome.tabs.query({url:'https://fxg.jinritemai.com/ffa/g/create*'});
  const ordered=tabs.slice().sort((a,b)=>Number(b.id===template.tabId)-Number(a.id===template.tabId));
+ const errors=[];
  for(const tab of ordered){
+  let isCopy=false;
+  try{const info=DDCore.copyEntry(tab.pendingUrl||tab.url);isCopy=info.url===template.url;}catch{continue;}
   try{
-   DDCore.copyEntry(tab.pendingUrl||tab.url);
    const entry=await execute(tab.id,'inspect');
    if(entry.url===template.url&&entry.shop===template.shop){template.tabId=tab.id;return entry;}
-  }catch{}
+  }catch(e){if(isCopy)errors.push(e?.message||String(e));}
  }
- throw Error(`上方所选来源商品（${template.productId} · ${template.shop}）的原编辑页面已关闭或已跳转，已停止！请先到商品列表重新点「发布相似品」并点“重新识别”，不会改用旧模板。`);
+ const detail=errors.length?`（识别错误：${errors[0]}）`:'';
+ throw Error(`上方所选来源商品（${template.productId} · ${template.shop}）的原编辑页面已关闭、已跳转或识别失败${detail}，已停止！请点“定位”或重新点「发布相似品」后再“重新识别”，不会改用旧模板。`);
 }
 async function readyTab(id){const end=Date.now()+25000;while(Date.now()<end){if(stopRequested)throw Error('已停止，页面保留');const tab=await chrome.tabs.get(id),url=tab.pendingUrl||tab.url;if(url&&url!=='about:blank'){DDCore.copyEntry(url);if(tab.status==='complete'&&!tab.pendingUrl)return;}await sleep(300);}throw Error('页面加载超时，请打开原页检查');}
 async function base64(file){const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);}
@@ -851,7 +950,10 @@ $('fillIds').onclick=run(()=>{closeMenus();return fillMissingIds();});
 $('resumePromos').onclick=run(()=>{closeMenus();return resumeBatchPromotions();});
 $('toQianchuan').onclick=run(importToQianchuan);
 $('checkAudit').onclick=run(()=>{closeMenus();return resumeAudit();});
-$('discover').onclick=run(discover);$('source').onchange=()=>{changeSource($('source').value===''?null:sources[Number($('source').value)]||null);showSource();changed();};
+$('discover').onclick=run(discover);
+if($('locateById'))$('locateById').onclick=run(locateSourceById);
+if($('sourceProductId'))$('sourceProductId').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();run(locateSourceById)();}});
+$('source').onchange=()=>{changeSource($('source').value===''?null:sources[Number($('source').value)]||null);showSource();changed();};
 $('importImages').onclick=()=>{if(locked())return;$('importImagesInput').click();};
 $('importImagesInput').onchange=()=>{const picked=Array.from($('importImagesInput').files||[]);$('importImagesInput').value='';if(picked.length)importPictures(picked);};
 if($('emptyAddBtn'))$('emptyAddBtn').onclick=()=>$('add').click();

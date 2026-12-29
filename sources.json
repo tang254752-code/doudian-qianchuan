@@ -2,7 +2,7 @@
   "sources": {
     "doudian": {
       "name": "抖店相似品填写助手",
-      "version": "0.3.28"
+      "version": "0.3.29"
     },
     "qianchuan": {
       "name": "千川批量计划助手",
@@ -14,7 +14,6 @@
     }
   },
   "unchangedCore": {
-    "doudian/audit.js": "d9f37e30118e8ad33780617a2347c0c15123827b268aa5bfdd34cef712c325ec",
     "doudian/db.js": "04160269096bb42c8a558094055f6516a2b52256b595fbdf9d5345e67427f04b",
     "doudian/recovery.js": "28470083dae7cc33839f9db5aff102dbbc52e3628da36926f244510d66141a37",
     "qianchuan/context-guard.js": "ff3699458a4f8ec2f1d32d308b1409c026c29e15910035bbcaf6c2a0aafdca59",
@@ -25,24 +24,24 @@
   },
   "patched": {
     "doudian/adapter.js": {
-      "sha256": "4e73e52d079788e4a7648be1a08eef9bd454737e7e6c32531b63e9ac81565025",
-      "note": "1.0.39 (doudian 0.3.26): handle duplicate-image toast & settled unchanged src after upload; fail immediately on real upload error"
+      "sha256": "d1a4101f9340198c32cca012790bab9bbabd29cb414939af21da9a7779d3a1ee",
+      "note": "1.0.69 (doudian 0.3.29): use DDCore.shopName(document,{strict:true}) in inspect() and recoveryState()"
     },
     "doudian/workflow.js": {
-      "sha256": "589e21ec0af8b8b29fe97f481cf3abf7a0e596eb77e8df5499eaf249fca8b1e6",
-      "note": "1.0.32 (doudian 0.3.21): interruptible 2s settle delay before preparePublish + pass allowRetry to publishState and show retry progress"
+      "sha256": "b637471e459f767716e0dff4c6fe22a65d373598d667e4907a7a6dddbad099a8",
+      "note": "1.0.69 (doudian 0.3.29): add locateSimilar label"
     },
     "doudian/catalog.js": {
-      "sha256": "080e2d12e21a6812ae851229ec620912aeea1a93226100b5effadde244dd9ab5",
-      "note": "1.0.6: allow newest-item lookup on page 1 when historical same-title items exceed 1 page"
+      "sha256": "e1041cbc5f6510e8eecc70eb20299e18948016d74fb7b833d9f61768a48827dc",
+      "note": "1.0.69 (doudian 0.3.29): use DDCore.shopName() in read(); add read-only locateSimilar() verifying row & 「发布相似品」 availability"
     },
     "doudian/audit-flow.js": {
       "sha256": "2ef6fbe0cdb7f1bb3d813fafddd0772d8eff2bfd5c5700011db4e12d514e3acd",
       "note": "1.0.19 (doudian 0.3.16): never fall back to historical pre-batch records when publish window is present"
     },
     "doudian/manager.js": {
-      "sha256": "0ab979d7ab1f3c6b2fb95a527191afb688dab8865abee1f16c27232b17dfe94b",
-      "note": "1.0.56 (doudian 0.3.28): avoid re-minimizing normal worker window and preserve prev focused Chrome window on create; bump 0.3.28"
+      "sha256": "81ee5f00d3ca768fc75a83745ac6f0d08ef7f365d66951abc3ae5456e618c634",
+      "note": "1.0.69 (doudian 0.3.29): surface inspect errors in discover()/verifySourceOpen(); add locateSourceById() dual entry reading cid via MAIN world; bump 0.3.29"
     },
     "doudian/floating.js": {
       "sha256": "46e13c5f4e33c7c98d7d5263685f05ee7b3435afff7040f9a1b60e18bc8469ac",
@@ -81,12 +80,12 @@
       "note": "1.0.65 (qianchuan 1.4.55): multi-tag selection loop + matchesSelectedTags (expanded chips & collapsed count badge)"
     },
     "doudian/core.js": {
-      "sha256": "b5f588ce749d46a72a15baa80851fc7dc3096b8fa8f2f9907bd8e02a81750720",
-      "note": "1.0.18 (doudian 0.3.15): clear stale template/sourceProductId in prepareRefill and duplicateRow so queued rows follow current 01 source"
+      "sha256": "77bf6b65dc6e3811326727a184c4cbde405a81517f858c37b957bdaf1ed5a18e",
+      "note": "1.0.69 (doudian 0.3.29): add shared DDCore.shopName() supporting old/new Doudian header CSS modules and #fxg-pc-header fallback"
     },
     "doudian/marketing.js": {
-      "sha256": "251313446bc457806f2010d0811639b8a10e2049b269117c6f125e33f35342b5",
-      "note": "1.0.19 (doudian 0.3.16): classify disabled already-participating products as alreadyDone; isolate per-row disabledErrors and keep activeProductIds strict"
+      "sha256": "39d7b08dfba398eac72f61da58c7d53d1e426f59f57a3142de9cffda43418912",
+      "note": "1.0.69 (doudian 0.3.29): use DDCore.shopName() in identity() and commitState()"
     },
     "doudian/campaigns.js": {
       "sha256": "218012bd7e2262aae58d6b435fa0473955a001effa87762716119743d056b456",
@@ -103,6 +102,10 @@
     "qianchuan/raf-bg.js": {
       "sha256": "5fb6248156b6e6565ee6a4a8e9781384e3bc7474e4275148d83a26ab24aa242f",
       "note": "1.0.56 (qianchuan 1.4.53): throttle hidden rAF fallback to 50ms (20fps) to cut background IPC load 3x"
+    },
+    "doudian/audit.js": {
+      "sha256": "edd61cc4d319042474f2120ea0e8f07cfbb03cc8700dc2982e27224a8da67e08",
+      "note": "1.0.69 (doudian 0.3.29): use DDCore.shopName(document,{strict:true}) in identity()"
     }
   }
 }

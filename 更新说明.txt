@@ -1,3 +1,16 @@
+Izumi Konata 1.0.69（抖店相似品 0.3.29 · 修复新版店铺名选择器导致识别不到商品页 + 新增原商品ID自动定位入口）
+
+1. **修复抖店新版顶栏店铺名类名改版导致整站识别失效**（`doudian/core.js`、`adapter.js`、`audit.js`、`catalog.js`、`marketing.js`）：
+   - 抖店部分店铺（如专卖店）顶栏店铺名已从 `index_headerShopName__` / `index_userName__` 改为无前缀的 `headerShopName-` / `userName-`，导致原有硬编码选择器在相似品页、商品管理、审核页与优惠页全部报错；
+   - 现抽离公共 `DDCore.shopName(doc, { strict })`，同时兼容旧版、新版及 `#fxg-pc-header [class*="userName"]` 兜底，严格避开预览手机里的 `styles_shopName__`，并在新旧两家真实店铺实测通过。
+2. **`discover()` 与 `verifySourceOpen()` 不再静默吞错**（`doudian/manager.js`）：
+   - 当浏览器已打开 `/ffa/g/create?copyid=...&entrance=copy` 但 `inspect()` 失败时，工作台与提示栏直接展示具体失败原因，便于一眼定位。
+3. **新增「原商品 ID 自动定位」双入口**（`doudian/manager.html`、`manager.css`、`manager.js`、`catalog.js`、`workflow.js`）：
+   - 在右侧「来源商品」区新增原商品 ID 输入框与「定位」按钮（保留原有“重新识别相似品页”下拉入口）；
+   - 输入原商品 ID 后优先复用已打开的同 ID 相似品页，否则后台打开商品管理搜索校验该行及「发布相似品」按钮可用性（绝不点击「编辑」），从行数据只读读取 `category_leaf_id`（`cid`），经 `DDCore.copyEntry()` 校验后在后台窗口直接打开规范复制页并完成识别，彻底避开弹窗拦截。
+
+------ 以下为 1.0.68 说明 ------
+
 Izumi Konata 1.0.68（千川乘方批量计划 1.4.58 · 彻底消除后台开新计划页抢焦点跳前台）
 
 1. **后台任务窗口开新标签页改为 `active: false`**（`qianchuan/background.js`）：此前每开新一条计划页都传 `active: true`，在 Windows Chrome 下可能把后台任务窗口浮到当前浏览的另一个 Chrome 窗口或其他软件前面；现改为 `active: false`，静默后台打开（保留 `autoDiscardable: false`、`raf-bg.js` 与 `SLEEP` 后台桥全速执行）。

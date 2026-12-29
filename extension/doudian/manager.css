@@ -49,6 +49,9 @@ body{margin:0;padding-bottom:84px;color:var(--text)}
   border-radius:8px;padding:7px 11px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
+.source-id-row{display:flex;align-items:center;gap:6px}
+.source-id-row input{flex:1;min-width:0;font-size:13px;padding:7px 10px}
+.btn-sm{padding:7px 12px;font-size:13px;flex:none}
 .side-sep{border:0;border-top:1px solid var(--border);margin:14px 0}
 .toggle-inline{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);cursor:pointer;user-select:none}
 .promo-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:2px}

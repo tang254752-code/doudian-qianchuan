@@ -2,7 +2,7 @@
  'use strict';const sleep=ms=>new Promise(r=>setTimeout(r,ms)),all=(s,p=document)=>[...p.querySelectorAll(s)],visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
  const tabs={pending:'releaseRecord_in_progress',approved:'releaseRecord_success',rejected:'releaseRecord_fail'};
  const unique=(s,p=document)=>{const a=all(s,p).filter(visible);if(a.length!==1)throw Error('审核页面控件不唯一：'+s);return a[0];};
- function identity(data){const u=new URL(location.href);if(u.origin!=='https://fxg.jinritemai.com'||u.pathname!=='/ffa/g/list'||u.searchParams.get('tab')!==tabs[data.status])throw Error('审核查询页面已改变');const shop=unique('[class*="index_headerShopName__"] [class*="index_userName__"]').textContent.trim();if(shop!==data.shop)throw Error('审核查询店铺不匹配');const tab=unique('[role="tab"][aria-selected="true"]');if(!tab.id.endsWith('-tab-'+tabs[data.status]))throw Error('审核标签未就绪');}
+ function identity(data){const u=new URL(location.href);if(u.origin!=='https://fxg.jinritemai.com'||u.pathname!=='/ffa/g/list'||u.searchParams.get('tab')!==tabs[data.status])throw Error('审核查询页面已改变');const shop=DDCore.shopName(document,{strict:true});if(shop!==data.shop)throw Error('审核查询店铺不匹配');const tab=unique('[role="tab"][aria-selected="true"]');if(!tab.id.endsWith('-tab-'+tabs[data.status]))throw Error('审核标签未就绪');}
  function table(){return unique('.ecom-g-table');}
  function busy(){const t=all('.ecom-g-table').find(visible),wrap=t?.closest('.ecom-g-spin-nested-loading');return !t||!!wrap?.querySelector('.ecom-g-spin-spinning,.ecom-g-spin-blur');}
  async function wait(fn,label,timeout=20000){const end=Date.now()+timeout;while(Date.now()<end){if(root.__ddAuditCancel)throw Error('审核查询已停止');if(fn())return;await sleep(100);}throw Error(label+'超时，请检查审核页');}
