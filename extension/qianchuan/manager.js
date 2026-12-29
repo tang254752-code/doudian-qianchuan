@@ -434,7 +434,7 @@ function formatQcBatchJson(s=state){
  const payload={
   tool:'qianchuan',
   version:ver,
-  moduleVersion:'1.4.58',
+  moduleVersion:'1.4.59',
   exportedAt:new Date().toISOString(),
   accountId:accountIdFromUrl(entryUrl)||null,
   entryUrl:entryUrl||null,

@@ -1,3 +1,10 @@
+Izumi Konata 1.0.71（千川乘方批量计划 1.4.59 · 回退自动关闭「智能优惠券」与「智能运费险」逻辑）
+
+1. **回退 `1.0.67` 新增的「增值权益」自动关闭代码**（`qianchuan/content.js`）：完整移除 `benefitSwitch`、`disableSingleBenefit`、`disableBenefitSwitches` 及全部调用点（包含当时额外加在收尾前的 3 处 `disableAffiliateOptions({settle:false})` 复核调用），恢复为原有逻辑，不再自动关闭「智能优惠券」与「智能运费险」。
+2. 保留 `1.0.68`（千川后台不抢焦点）、`1.0.69`（抖店新版店铺识别 + 原商品ID定位）及 `1.0.70`（抖店后台窗口保活 + 顶部进度条）的全部修改。
+
+------ 以下为 1.0.70 说明 ------
+
 Izumi Konata 1.0.70（抖店相似品 0.3.30 · 修复切换下一条时后台窗口销毁报错 + 顶部对齐千川样式进度条与耗时统计）
 
 1. **修复第 2→3 条切换时 `No window with id` 与后台窗口闪没问题**（`doudian/manager.js`）：

@@ -23,7 +23,7 @@
  const norm=s=>String(s||'').replace(/[\s：:*＊]/g,'').toLowerCase();
  let activeRow=null,busy=false,calibration=null,profile={},manualProduct=false,stopRequested=false,steps={},stepsRow=null,scopeProof=null,lastFieldDiagnostic=null,lastCheckAt=0,knownRowId=null,lastRowSig='';
  const host=document.createElement('div');host.id='qc-plan-helper';document.documentElement.append(host);const shadow=host.attachShadow({mode:'closed'});
- shadow.innerHTML=`<style>:host{all:initial;position:fixed;right:18px;top:90px;width:296px;z-index:2147483647;font:12.5px/1.5 system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:#0f172a}*{box-sizing:border-box}section{background:rgba(255,255,255,.97);border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 42px rgba(15,23,42,.18),0 2px 6px rgba(15,23,42,.06);overflow:hidden;backdrop-filter:blur(10px)}header{background:#161a24;color:#f8fafc;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;cursor:move;touch-action:none;border-bottom:1px solid rgba(255,255,255,.06)}header b{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap}header b::before{content:"";width:7px;height:7px;border-radius:99px;background:linear-gradient(135deg,#ec4899,#f43f5e);box-shadow:0 0 8px rgba(244,63,94,.65);flex-shrink:0}header span{display:flex;gap:4px}header button{background:rgba(255,255,255,.08);color:#e2e8f0;border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:2px 7px;margin:0;font-size:12px;line-height:1.4}header button:hover{background:rgba(255,255,255,.18)}button,select,textarea,input{font:inherit}button{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;color:#334155;padding:5px 9px;cursor:pointer;margin:0;font-size:12px;font-weight:500;transition:background .15s,border-color .15s}button:hover:not(:disabled){background:#f1f5f9;border-color:#cbd5e1}button.primary{color:#fff;background:linear-gradient(135deg,#ec4899,#f43f5e);border-color:transparent;box-shadow:0 3px 10px rgba(236,72,153,.26)}button.primary:hover:not(:disabled){filter:brightness(1.06);background:linear-gradient(135deg,#ec4899,#f43f5e)}button.stop{color:#dc2626;border-color:#fecaca;background:#fff}button.stop:hover:not(:disabled){background:#fef2f2;border-color:#fca5a5}button:disabled{opacity:.42;cursor:not-allowed}#body{padding:10px 12px 12px;scrollbar-width:thin}#body::-webkit-scrollbar{width:5px}#body::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px}.btn-row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.btn-row>button{flex:1 1 auto;text-align:center}#status{white-space:pre-wrap;max-height:140px;overflow:auto;background:#f1f5f9;border-left:3px solid #ec4899;border-radius:7px;padding:7px 9px;margin:6px 0;font-size:12px;color:#1e293b;word-break:break-word}#row{font-size:12.5px;font-weight:600;color:#be123c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}small{display:block;color:#64748b;font-size:11px;margin:4px 0}details{border:1px solid #e2e8f0;background:#f8fafc;border-radius:9px;margin-top:6px;padding:6px 9px}details[open]{background:#fff;border-color:#cbd5e1}summary{cursor:pointer;font-size:12px;font-weight:600;color:#334155;list-style:none;display:flex;align-items:center;justify-content:space-between}summary::-webkit-details-marker{display:none}summary::after{content:"›";color:#94a3b8;font-size:13px;transition:transform .15s}details[open]>summary::after{transform:rotate(90deg)}select,textarea{width:100%;border:1px solid #e2e8f0;border-radius:7px;margin:5px 0;padding:5px 7px;color:#0f172a;background:#fff;font-size:12px}#locate-publish{width:100%;margin-top:6px;background:#f8fafc}#mini{background:#161a24;color:#f8fafc;border:1px solid rgba(255,255,255,.12);display:none;border-radius:99px;padding:7px 14px;font-size:12px;font-weight:600;box-shadow:0 8px 24px rgba(15,23,42,.28)}#mini::before{content:"";display:inline-block;width:6px;height:6px;border-radius:99px;background:linear-gradient(135deg,#ec4899,#f43f5e);margin-right:6px;vertical-align:middle}label{display:block;font-size:11.5px;color:#334155;margin:4px 0}#ack,#scope-ack{width:auto;vertical-align:middle;margin-right:4px}#cal-note{color:#b45309;font-size:11px}#auto-titles{width:100%;margin:4px 0}.ver{font-size:10px;color:#cbd5e1;background:rgba(255,255,255,.1);padding:1px 5px;border-radius:99px;font-weight:500}</style><section id="panel"><header id="drag"><b>千川乘方助手 <span class="ver">1.4.58</span></b><span><button id="min" title="收起">−</button></span></header><div id="body"><div id="row">未关联计划</div><div id="status">就绪，请从工作台开始</div><div class="btn-row"><button id="entry">使用本页账户</button><button id="manager">工作台 ↗</button></div><div class="btn-row"><button id="retry" class="primary">继续本页</button><button id="skip">跳过</button><button id="stop" class="stop">停止</button></div><details id="cal-details"><summary>字段校准</summary><select id="field"></select><div class="btn-row"><button id="pick">点选控件</button><button id="clear">清除校准</button></div><div id="cal-note"></div></details><details><summary>手动确认商品</summary><label><input type="checkbox" id="ack">已核对商品ID一致</label></details><details id="video-details"><summary>补充视频</summary><textarea id="videos" rows="2" placeholder="完整视频ID或文件名，分号分隔"></textarea><div class="btn-row"><button id="video-fill">选择已有视频</button><button id="video-done">继续填标题</button></div></details></div></section><button id="mini">千川助手</button>`;
+ shadow.innerHTML=`<style>:host{all:initial;position:fixed;right:18px;top:90px;width:296px;z-index:2147483647;font:12.5px/1.5 system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:#0f172a}*{box-sizing:border-box}section{background:rgba(255,255,255,.97);border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 42px rgba(15,23,42,.18),0 2px 6px rgba(15,23,42,.06);overflow:hidden;backdrop-filter:blur(10px)}header{background:#161a24;color:#f8fafc;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;cursor:move;touch-action:none;border-bottom:1px solid rgba(255,255,255,.06)}header b{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap}header b::before{content:"";width:7px;height:7px;border-radius:99px;background:linear-gradient(135deg,#ec4899,#f43f5e);box-shadow:0 0 8px rgba(244,63,94,.65);flex-shrink:0}header span{display:flex;gap:4px}header button{background:rgba(255,255,255,.08);color:#e2e8f0;border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:2px 7px;margin:0;font-size:12px;line-height:1.4}header button:hover{background:rgba(255,255,255,.18)}button,select,textarea,input{font:inherit}button{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;color:#334155;padding:5px 9px;cursor:pointer;margin:0;font-size:12px;font-weight:500;transition:background .15s,border-color .15s}button:hover:not(:disabled){background:#f1f5f9;border-color:#cbd5e1}button.primary{color:#fff;background:linear-gradient(135deg,#ec4899,#f43f5e);border-color:transparent;box-shadow:0 3px 10px rgba(236,72,153,.26)}button.primary:hover:not(:disabled){filter:brightness(1.06);background:linear-gradient(135deg,#ec4899,#f43f5e)}button.stop{color:#dc2626;border-color:#fecaca;background:#fff}button.stop:hover:not(:disabled){background:#fef2f2;border-color:#fca5a5}button:disabled{opacity:.42;cursor:not-allowed}#body{padding:10px 12px 12px;scrollbar-width:thin}#body::-webkit-scrollbar{width:5px}#body::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px}.btn-row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.btn-row>button{flex:1 1 auto;text-align:center}#status{white-space:pre-wrap;max-height:140px;overflow:auto;background:#f1f5f9;border-left:3px solid #ec4899;border-radius:7px;padding:7px 9px;margin:6px 0;font-size:12px;color:#1e293b;word-break:break-word}#row{font-size:12.5px;font-weight:600;color:#be123c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}small{display:block;color:#64748b;font-size:11px;margin:4px 0}details{border:1px solid #e2e8f0;background:#f8fafc;border-radius:9px;margin-top:6px;padding:6px 9px}details[open]{background:#fff;border-color:#cbd5e1}summary{cursor:pointer;font-size:12px;font-weight:600;color:#334155;list-style:none;display:flex;align-items:center;justify-content:space-between}summary::-webkit-details-marker{display:none}summary::after{content:"›";color:#94a3b8;font-size:13px;transition:transform .15s}details[open]>summary::after{transform:rotate(90deg)}select,textarea{width:100%;border:1px solid #e2e8f0;border-radius:7px;margin:5px 0;padding:5px 7px;color:#0f172a;background:#fff;font-size:12px}#locate-publish{width:100%;margin-top:6px;background:#f8fafc}#mini{background:#161a24;color:#f8fafc;border:1px solid rgba(255,255,255,.12);display:none;border-radius:99px;padding:7px 14px;font-size:12px;font-weight:600;box-shadow:0 8px 24px rgba(15,23,42,.28)}#mini::before{content:"";display:inline-block;width:6px;height:6px;border-radius:99px;background:linear-gradient(135deg,#ec4899,#f43f5e);margin-right:6px;vertical-align:middle}label{display:block;font-size:11.5px;color:#334155;margin:4px 0}#ack,#scope-ack{width:auto;vertical-align:middle;margin-right:4px}#cal-note{color:#b45309;font-size:11px}#auto-titles{width:100%;margin:4px 0}.ver{font-size:10px;color:#cbd5e1;background:rgba(255,255,255,.1);padding:1px 5px;border-radius:99px;font-weight:500}</style><section id="panel"><header id="drag"><b>千川乘方助手 <span class="ver">1.4.59</span></b><span><button id="min" title="收起">−</button></span></header><div id="body"><div id="row">未关联计划</div><div id="status">就绪，请从工作台开始</div><div class="btn-row"><button id="entry">使用本页账户</button><button id="manager">工作台 ↗</button></div><div class="btn-row"><button id="retry" class="primary">继续本页</button><button id="skip">跳过</button><button id="stop" class="stop">停止</button></div><details id="cal-details"><summary>字段校准</summary><select id="field"></select><div class="btn-row"><button id="pick">点选控件</button><button id="clear">清除校准</button></div><div id="cal-note"></div></details><details><summary>手动确认商品</summary><label><input type="checkbox" id="ack">已核对商品ID一致</label></details><details id="video-details"><summary>补充视频</summary><textarea id="videos" rows="2" placeholder="完整视频ID或文件名，分号分隔"></textarea><div class="btn-row"><button id="video-fill">选择已有视频</button><button id="video-done">继续填标题</button></div></details></div></section><button id="mini">千川助手</button>`;
  const $=id=>shadow.getElementById(id);for(const [k,v] of Object.entries(fields)){const o=document.createElement('option');o.value=k;o.textContent=v.label;$('field').append(o);}
  const scopeLabel=document.createElement('label');scopeLabel.innerHTML='<input type="checkbox" id="scope-ack"> 已核对当前筛选均属本商品';$('video-details').append(scopeLabel);
  const continueVideos=document.createElement('button');continueVideos.textContent='选关联视频';$('video-fill').replaceWith(continueVideos);continueVideos.id='video-fill';
@@ -57,7 +57,7 @@
  progress.after(titleCopy.panel);$('body').style.maxHeight='calc(100vh - 175px)';$('body').style.overflowY='auto';
  const autoTitles=document.createElement('button');autoTitles.id='auto-titles';autoTitles.className='primary';autoTitles.textContent='继续自动补齐标题';autoTitles.hidden=true;progress.after(autoTitles);
  const tagDetails=document.createElement('details');tagDetails.id='tag-diagnostics';tagDetails.innerHTML='<summary>视频标签</summary><small id="tag-wanted"></small><label><input list="current-video-tags" id="current-video-tag" style="width:100%;font:inherit;padding:5px 7px;border:1px solid #e2e8f0;border-radius:7px;margin-top:4px" placeholder="完整标签名"><datalist id="current-video-tags"></datalist></label><div class="btn-row"><button id="apply-video-tag">应用标签并继续</button><button id="copy-tag-diagnostics">复制诊断</button></div><small id="tag-diag-note"></small>';$('cal-details').before(tagDetails);
- $('copy-tag-diagnostics').onclick=async()=>{try{const r=await send('ROW');const d=QCTagVideos.diagnostic(document,visible,r?.videoTag||'');const previous=lastFieldDiagnostic?.field==='videoTag'?lastFieldDiagnostic:r?.diagnostic?.field?.field==='videoTag'?r.diagnostic.field:null;await copyTitle(JSON.stringify({version:'1.4.58',...d,lastFailure:previous},null,2));$('tag-diag-note').textContent='已复制诊断 JSON';}catch(e){$('tag-diag-note').textContent=e.message;}};
+ $('copy-tag-diagnostics').onclick=async()=>{try{const r=await send('ROW');const d=QCTagVideos.diagnostic(document,visible,r?.videoTag||'');const previous=lastFieldDiagnostic?.field==='videoTag'?lastFieldDiagnostic:r?.diagnostic?.field?.field==='videoTag'?r.diagnostic.field:null;await copyTitle(JSON.stringify({version:'1.4.59',...d,lastFailure:previous},null,2));$('tag-diag-note').textContent='已复制诊断 JSON';}catch(e){$('tag-diag-note').textContent=e.message;}};
  $('apply-video-tag').onclick=action(async()=>{if(busy)throw Error('当前步骤仍在执行，请等本页停下后修改标签');await send('SET_VIDEO_TAG',{tag:$('current-video-tag').value});delete steps.videos;delete steps.videoProof;activeRow=null;await send('RETRY');await fill();});
  async function send(type,data={}){const r=await lifecycle.send({type,...data});if(!r?.ok)throw Error(r?.error||'扩展未响应');return r.value;}
  function visible(e){if(!e||!e.isConnected||e===host||host.contains(e))return false;const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden'&&e.getClientRects().length>0&&e.getAttribute('aria-hidden')!=='true';}
@@ -223,106 +223,6 @@
    // Close 联盟达人自动投 first so 含达人佣金出价 won't conflict, then close 含达人佣金出价.
    await disableAffiliateCard('联盟达人自动投','含达人佣金出价',/确定要关闭.*联盟(?:合作)?达人自动投/);
    await disableAffiliateCard('含达人佣金出价','联盟达人自动投',/确定要取消.*含达人佣金出价/);
- }
- function benefitSwitch(title,otherTitle){
-   const labels=affiliateLabels(title);
-   if(!labels.length)return {present:false};
-   const found=[];
-   for(const el of labels){
-     if(el.closest('nav'))continue;
-     for(let p=el.parentElement,n=0;p&&p!==document.body&&n<10;p=p.parentElement,n++){
-       const txt=p.textContent||'';
-       if(txt.includes(otherTitle)||txt.includes('AIGC动态创意')||txt.includes('发布计划'))break;
-       const r=p.getBoundingClientRect();
-       if(r.height>260)break;
-       const sws=[...p.querySelectorAll('button[role="switch"],[role="switch"],[class*="aurora-qc-switch"]:not([class*="inner"]):not([class*="thumb"]),[class*="ovui-switch"]:not([class*="inner"])')].filter(s=>visible(s)&&!/help|manualExclusion/i.test(clsStr(s)));
-       const outer=sws.filter(s=>!sws.some(o=>o!==s&&o.contains(s)));
-       if(outer.length===1){found.push({card:p,sw:outer[0]});break;}
-       if(outer.length>1)break;
-     }
-   }
-   const unique=found.filter((item,i)=>found.findIndex(x=>x.sw===item.sw)===i);
-   if(unique.length===1)return {present:true,card:unique[0].card,sw:unique[0].sw};
-   return {present:true,card:null,sw:null};
- }
- function isBenefitSwitchOn(sw){
-   if(!sw)return false;
-   if(sw.getAttribute('aria-checked')==='true'||sw.checked===true)return true;
-   if(sw.getAttribute('aria-checked')==='false')return false;
-   const c=clsStr(sw);
-   if(/(?:^|[-_\s])unchecked(?:$|[-_\s])/i.test(c))return false;
-   return /(?:aurora-qc-switch-checked|ovui-switch--checked|(?:^|[-_\s])(?:is-)?checked(?:$|[-_\s]))/i.test(c);
- }
- function findBenefitModal(pattern){
-   const btnRx=/^(?:仍要关闭|确认关闭|确定关闭)$/;
-   const raw=[...document.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],[class*="aurora-qc-modal" i],[class*="ovui-modal" i],[class*="modal" i]')].filter(e=>{
-     if(!visible(e))return false;
-     const t=e.textContent||'';
-     if(!pattern.test(t))return false;
-     return [...e.querySelectorAll('button,[role=button]')].some(b=>visible(b)&&!b.disabled&&btnRx.test((b.textContent||'').trim()));
-   });
-   const leaf=raw.filter(e=>!raw.some(x=>x!==e&&e.contains(x)));
-   return leaf.length===1?leaf[0]:raw[raw.length-1]||null;
- }
- async function disableSingleBenefit(title,otherTitle,modalPattern){
-   const info=benefitSwitch(title,otherTitle);
-   if(!info.present)return false;
-   if(!info.sw)throw Error(`看到「${title}」但未唯一定位到它的开关，已暂停（未跳过）。请截图发给我`);
-   if(!isBenefitSwitchOn(info.sw))return false;
-   if(info.sw.disabled||info.sw.getAttribute('aria-disabled')==='true'||/(?:^|[-_\s])disabled(?:$|[-_\s])/i.test(clsStr(info.sw)))throw Error(`增值权益「${title}」当前处于开启且不可操作状态，请在本页核对`);
-   say(`正在关闭增值权益「${title}」…`);
-   info.card.scrollIntoView({block:'center',behavior:'instant'});
-   for(let attempt=0;attempt<2;attempt++){
-     await guard();
-     const cur=benefitSwitch(title,otherTitle);
-     if(!cur.present||!cur.sw||!isBenefitSwitchOn(cur.sw))return true;
-     await click(cur.sw);
-     const until=Date.now()+2400;
-     while(Date.now()<until){
-       await guard();
-       const modal=findBenefitModal(modalPattern);
-       if(modal){
-         const labels=[...modal.querySelectorAll('label,[class*="checkbox-wrapper" i]')].filter(l=>visible(l)&&/^不再提[醒示]$/.test((l.textContent||'').trim()));
-         if(labels.length===1){
-           const cb=labels[0].querySelector('input[type="checkbox"]');
-           if(!cb||!cb.checked){try{await click(labels[0]);await wait(80);}catch{}}
-         }
-         const closeBtn=[...modal.querySelectorAll('button,[role=button]')].find(b=>visible(b)&&!b.disabled&&/^(?:仍要关闭|确认关闭|确定关闭)$/.test((b.textContent||'').trim()));
-         if(closeBtn){
-           await click(closeBtn);
-           await poll(()=>!findBenefitModal(modalPattern),`点击「仍要关闭」后「${title}」弹窗未关闭`,8000);
-           await poll(()=>{const f=benefitSwitch(title,otherTitle);return !f.present||!isBenefitSwitchOn(f.sw);},`点击「仍要关闭」后「${title}」仍为开启状态`,4000).catch(()=>null);
-         }
-         break;
-       }
-       const fresh=benefitSwitch(title,otherTitle);
-       if(fresh.present&&fresh.sw&&!isBenefitSwitchOn(fresh.sw)){
-         await wait(120);
-         if(!findBenefitModal(modalPattern)){
-           const check2=benefitSwitch(title,otherTitle);
-           if(!check2.present||!isBenefitSwitchOn(check2.sw))return true;
-         }
-       }
-       await wait(70);
-     }
-     const after=benefitSwitch(title,otherTitle);
-     if(!after.present||!isBenefitSwitchOn(after.sw)){await wait(100);return true;}
-   }
-   const endState=benefitSwitch(title,otherTitle);
-   throw Error(`尝试关闭「${title}」后仍处于开启状态（aria-checked=${endState.sw?.getAttribute('aria-checked')}），已暂停。请检查页面提示`);
- }
- async function disableBenefitSwitches({settle=false}={}){
-   if(settle){
-     const waitEnd=Date.now()+450;
-     while(Date.now()<waitEnd){
-       await guard();
-       const c=benefitSwitch('智能优惠券','智能运费险'),f=benefitSwitch('智能运费险','智能优惠券');
-       if((c.present&&isBenefitSwitchOn(c.sw))||(f.present&&isBenefitSwitchOn(f.sw)))break;
-       await wait(110);
-     }
-   }
-   await disableSingleBenefit('智能优惠券','智能运费险',/智能优惠券/);
-   await disableSingleBenefit('智能运费险','智能优惠券',/智能运费险/);
  }
  async function chooseCost(){
    if(findField('roi'))return;
@@ -618,7 +518,6 @@
      await step('affiliate','2/8 关闭联盟达人自动投和含达人佣金出价',disableAffiliateOptions);
      await step('cost','2/8 控成本投放 → 等待系统ROI → 填写你的ROI',async()=>{await chooseCost();say('等待系统ROI更新后填写你的目标…');await wait(450);await guard();await replaceField('roi',activeRow.roi);});
      await step('budget','3/8 填写投放日预算',async()=>{const e=await poll(()=>findField('dailyBudget'),'找不到投放日预算，请校准');await setInput(e,activeRow.dailyBudget,{numeric:true,resolve:()=>findField('dailyBudget')});});
-     await step('benefits','3/8 关闭增值权益（智能优惠券/智能运费险）',()=>disableBenefitSwitches({settle:true}));
      await step('self','4/8 打开“添加自选素材”抽屉',chooseSelf);
      if(['skip_video','tag_library'].includes(activeRow.videoMode)){
        const matDrawer=QCProductPicker.materialDrawer(document,visible);
@@ -727,14 +626,11 @@
          });
          await step('name','8/8 填写计划名称',async()=>{const e=await poll(()=>findField('planName'),'找不到计划名称，请校准');await setInput(e,activeRow.planName);});
          await disableAffiliateOptions({settle:false});
-         await disableBenefitSwitches({settle:false});
          verifyBasics(activeRow);
        }else{
          await step('name','7/8 填写计划名称',async()=>{const e=await poll(()=>findField('planName'),'找不到计划名称，请校准');await setInput(e,activeRow.planName);});
          verifyBasics(activeRow);
          await step('titles','8/8 自动点击添加标题并补齐标题',()=>fillTitles(activeRow,{manualFirst:false}));
-         await disableAffiliateOptions({settle:false});
-         await disableBenefitSwitches({settle:false});
          verifyBasics(activeRow);if(!titleProof(titleSection(),QCCore.getTitles(activeRow.title))){delete steps.titles;throw Error('标题目标数量或新增内容尚未核实，请在原页继续');}
        }
        const saved=activeRow,ready=saved.videoMode==='tag_library';
@@ -745,8 +641,6 @@
      await step('videos',activeRow.videoMode==='associated_library'?'6/8 添加视频 → 本地上传来源 → 关联视频':activeRow.videoMode==='folder_upload'?'6/8 添加视频 → 上传视频 → 上传所选文件夹':'6/8 添加视频 → 上传视频 → 等你选择电脑视频',()=>activeRow.videoMode==='associated_library'?allProductVideos(activeRow):activeRow.videoMode==='folder_upload'?folderVideo(activeRow):manualVideo());
      await step('titles','7/8 添加并核实全部标题',()=>fillTitles(activeRow));
      await step('name','8/8 修改计划名称',async()=>{const e=await poll(()=>findField('planName'),'找不到计划名称，请校准');await setInput(e,activeRow.planName);});
-     await disableAffiliateOptions({settle:false});
-     await disableBenefitSwitches({settle:false});
      // Verify after all fields, catching page-side cascading changes.
      verifyBasics(activeRow);
      if(!titleProof(titleSection(),QCCore.getTitles(activeRow.title))){delete steps.titles;throw Error('最终核对时全部标题未能全部确认，请检查');}
@@ -763,7 +657,7 @@
    if(!lifecycle.check()||busy)return;const r=await send('ROW');if(busy||!r||!['skip_video','tag_library'].includes(r.videoMode)||!(r.status==='waiting_titles'||r.status==='needs_help'&&r.titleHandoff))return;
    busy=true;stopRequested=false;try{
      await send('RETRY');activeRow=r;say('标题窗口打开后，正在按顺序填入全部标题…');progress.textContent='8/8 填写并核实全部标题';
-     await fillTitles(r,{manualFirst});await disableBenefitSwitches({settle:false});verifyBasics(r);if(!titleProof(titleSection(),QCCore.getTitles(r.title)))throw Error('全部标题未全部核实，请在原页核对后继续');
+     await fillTitles(r,{manualFirst});verifyBasics(r);if(!titleProof(titleSection(),QCCore.getTitles(r.title)))throw Error('全部标题未全部核实，请在原页核对后继续');
      const ready=r.videoMode==='tag_library';if(ready&&(!r.videoProof||addedVideoCount()!==r.videoProof.count))throw Error('标题已填，但视频数量发生变化，请在原页核对');
      const batch=await send('REPORT',{id:r.id,status:ready?'ready':'waiting_video',message:ready?'商品、ROI、预算、名称、全部标签视频和全部标题已填；待核对发布':'商品、ROI、预算、名称和全部标题已填；视频由用户添加，未发布'});activeRow=null;const next=batch?.rows?.find(x=>x.id===batch.activeId);
      say(`全部标题已填写并核实。${ready?'全部视频数量已核实。':'视频由你自己添加。'}\n${next?`已自动继续下一条：${next.planName}`:'本批填写结束，原页面保留供你核对并手动发布。'}`);progress.textContent=next?'本条完成 · 已继续下一条':'本批填写结束 · 待核对发布';
@@ -772,7 +666,7 @@
  }
  async function finishManualTitles(row){
    if(busy)throw Error('当前仍在填写，请稍候');const r=await send('ROW');if(!r||r.id!==row.id||r.status!=='waiting_titles')throw Error('本页当前没有待处理的标题');
-   if(dialog())throw Error('请先在千川确认或关闭标题窗口，再继续下一计划');await disableBenefitSwitches({settle:false});verifyBasics(r);
+   if(dialog())throw Error('请先在千川确认或关闭标题窗口，再继续下一计划');verifyBasics(r);
    const ready=r.videoMode==='tag_library';if(ready&&(!r.videoProof||addedVideoCount()!==r.videoProof.count))throw Error('视频数量与本条已核实的数量不同，请在原页检查');
    const batch=await send('REPORT',{id:r.id,status:ready?'ready':'waiting_video',message:ready?'基础信息和视频已填；标题已由用户处理。未发布':'基础信息已填；标题已由用户处理，视频待用户添加。未发布'});const next=batch?.rows?.find(x=>x.id===batch.activeId);
    say(`本页保留，${ready?'请核对后手动发布。':'视频由你自己添加并核对发布。'}\n${next?`已自动转到下一条：${next.planName}`:'本批基础填写结束，所有页面已保留。'}`);progress.textContent=next?'已继续下一条':'本批结束 · 待核对发布';await refreshRow();
