@@ -6,7 +6,7 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.56"
+      "version": "1.4.57"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -53,16 +53,16 @@
       "note": "1.0.65 (qianchuan 1.4.55): add sameTags(); support 1+ multi-tag selection in rowTag/sharedRows/inferShared"
     },
     "qianchuan/manager.js": {
-      "sha256": "634de589848e734642350f444c137aa59ce0ed7643fea809b9c479cc2dfdeca5",
-      "note": "1.0.66 (qianchuan 1.4.56): positionTagMenu() smart upward flip & dynamic maxHeight; addTag saves to library only without changing selection"
+      "sha256": "6508714fed831967ae5935f73f4e4fc3fd78d1a66a6360a7a7b9728f92473b62",
+      "note": "1.0.67 (qianchuan 1.4.57): bump moduleVersion 1.4.57"
     },
     "cleaner/scanner.js": {
       "sha256": "f3217b1b3fb54d747b30bcadb910971dc0359fe27d98557d3d1331339490d8ac",
       "note": "1.0.64 (cleaner 1.5.9): fix allowMissing scroll-stuck loop + skip redundant re-filter when hasFilter active + 1x retry on transient filter error + per-plan failureTrace + cross-plan CSV export + retryFailed button + safe ensureMaxPageSize"
     },
     "qianchuan/content.js": {
-      "sha256": "464a5645a46b0bdfe71cb9d3331fee07907d4b2a7532ab7da0173d1fcc6bbfee",
-      "note": "1.0.66 (qianchuan 1.4.56): bump floating badge & tag diagnostic to 1.4.56"
+      "sha256": "3ae867ff36508e2e21388c31661fd96a257bdfeb8df22bc7506f0a2806b3b06f",
+      "note": "1.0.67 (qianchuan 1.4.57): auto-disable 增值权益 智能优惠券 & 智能运费险 switches (tick 不再提醒/不再提示 + click 仍要关闭 + double-check before finish)"
     },
     "qianchuan/background.js": {
       "sha256": "5dcb1cf13bacedbd4cdfef426cf32d93b6779aaae8582e2438edd00b96eee6f6",
