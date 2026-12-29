@@ -19,15 +19,18 @@ async function openWorkerTab(s,url){
     let win=null;
     if(Number.isInteger(s.workerWindowId))win=await chrome.windows.get(s.workerWindowId).catch(()=>null);
     if(win){
-      // Never call state:'normal' on a minimized worker window — Windows brings it to the foreground.
-      // Leave minimized windows minimized (supported by boxSizeOk() + raf-bg.js timer bridge),
-      // and leave user-arranged normal windows (e.g. second monitor) as they are.
-      tab=await chrome.tabs.create({windowId:win.id,url:targetUrl,active:true});
+      // Never call state:'normal' or active:true on the background worker window —
+      // Windows Chrome can raise the worker window over the user's other Chrome window or apps.
+      tab=await chrome.tabs.create({windowId:win.id,url:targetUrl,active:false});
     }else{
-      const prevWin=await chrome.windows.getLastFocused({windowTypes:['normal']}).catch(()=>null);
+      // Never call chrome.windows.update(prevWin.id, { focused: true }) — if the user is in
+      // WeChat/Jianying/etc., pulling prevWin back to focused drags Chrome over their current app.
       let created=null;
-      try{created=await chrome.windows.create({url:targetUrl,state:'minimized'});}catch{created=await chrome.windows.create({url:targetUrl,focused:false});}
-      if(prevWin?.focused&&prevWin.id!==created?.id)chrome.windows.update(prevWin.id,{focused:true}).catch(()=>{});
+      try{created=await chrome.windows.create({url:targetUrl,state:'minimized',focused:false});}
+      catch{
+        try{created=await chrome.windows.create({url:targetUrl,state:'minimized'});}
+        catch{created=await chrome.windows.create({url:targetUrl,focused:false});}
+      }
       s.workerWindowId=created.id;
       tab=created.tabs?.[0]||null;
       if(!tab)throw Error('未能创建独立后台任务窗口');

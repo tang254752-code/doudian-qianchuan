@@ -6,7 +6,7 @@
     },
     "qianchuan": {
       "name": "千川批量计划助手",
-      "version": "1.4.57"
+      "version": "1.4.58"
     },
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
@@ -53,20 +53,20 @@
       "note": "1.0.65 (qianchuan 1.4.55): add sameTags(); support 1+ multi-tag selection in rowTag/sharedRows/inferShared"
     },
     "qianchuan/manager.js": {
-      "sha256": "6508714fed831967ae5935f73f4e4fc3fd78d1a66a6360a7a7b9728f92473b62",
-      "note": "1.0.67 (qianchuan 1.4.57): bump moduleVersion 1.4.57"
+      "sha256": "a118df7cf35e21c4b2cec1fe57da69cb52ea03eac1509fbc764fc9a731c7be3e",
+      "note": "1.0.68 (qianchuan 1.4.58): bump moduleVersion 1.4.58"
     },
     "cleaner/scanner.js": {
       "sha256": "f3217b1b3fb54d747b30bcadb910971dc0359fe27d98557d3d1331339490d8ac",
       "note": "1.0.64 (cleaner 1.5.9): fix allowMissing scroll-stuck loop + skip redundant re-filter when hasFilter active + 1x retry on transient filter error + per-plan failureTrace + cross-plan CSV export + retryFailed button + safe ensureMaxPageSize"
     },
     "qianchuan/content.js": {
-      "sha256": "3ae867ff36508e2e21388c31661fd96a257bdfeb8df22bc7506f0a2806b3b06f",
-      "note": "1.0.67 (qianchuan 1.4.57): auto-disable 增值权益 智能优惠券 & 智能运费险 switches (tick 不再提醒/不再提示 + click 仍要关闭 + double-check before finish)"
+      "sha256": "8b849e82f139e392b3e027a178ec51f219905c5c8dfec2a15ed0d6e303b7ead0",
+      "note": "1.0.68 (qianchuan 1.4.58): bump floating badge & tag diagnostic to 1.4.58"
     },
     "qianchuan/background.js": {
-      "sha256": "5dcb1cf13bacedbd4cdfef426cf32d93b6779aaae8582e2438edd00b96eee6f6",
-      "note": "1.0.65 (qianchuan 1.4.55): allow 1+ tags per plan in SAVE/START/REPORT/SET_VIDEO_TAG via QCCore.sameTags"
+      "sha256": "cbe333f1c18fea5200897ad8664e15629f49574b55ff8607c5f09630fbed1bf1",
+      "note": "1.0.68 (qianchuan 1.4.58): open subsequent background worker tabs with active:false and remove prevWin focused:true steal"
     },
     "qianchuan/product-picker.js": {
       "sha256": "bef98332d20e9ee7df415954c472136e87cad155654b612f51848593fe634194",

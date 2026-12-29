@@ -1,3 +1,10 @@
+Izumi Konata 1.0.68（千川乘方批量计划 1.4.58 · 彻底消除后台开新计划页抢焦点跳前台）
+
+1. **后台任务窗口开新标签页改为 `active: false`**（`qianchuan/background.js`）：此前每开新一条计划页都传 `active: true`，在 Windows Chrome 下可能把后台任务窗口浮到当前浏览的另一个 Chrome 窗口或其他软件前面；现改为 `active: false`，静默后台打开（保留 `autoDiscardable: false`、`raf-bg.js` 与 `SLEEP` 后台桥全速执行）。
+2. **移除新建后台窗口时的反向抢焦点调用**（`qianchuan/background.js`）：删除 `chrome.windows.update(prevWin.id, { focused: true })`（用户切到微信/剪映等其他软件时，此调用会反向把 Chrome 拽到最前面）；新建后台窗口优先使用 `{ state: 'minimized', focused: false }`（带兼容降级）。仅手动点击「打开本页」或未勾选后台模式时才切前台。
+
+------ 以下为 1.0.67 说明 ------
+
 Izumi Konata 1.0.67（千川乘方批量计划 1.4.57 · 自动关闭增值权益「智能优惠券」与「智能运费险」）
 
 1. **自动关闭平台新增的「智能优惠券」与「智能运费险」**（`qianchuan/content.js`）：
