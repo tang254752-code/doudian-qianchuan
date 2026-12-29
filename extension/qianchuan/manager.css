@@ -3,7 +3,7 @@ body{margin:0;padding-bottom:88px;color:var(--text)}
 /* Top subheader bar */
 .topbar{
   display:flex;align-items:center;justify-content:space-between;gap:16px;
-  max-width:1240px;margin:0 auto;padding:18px 24px 0;
+  max-width:none;margin:0;padding:16px 22px 0;
 }
 .topbar-left{display:flex;align-items:center;gap:10px}
 .topbar-title{font-size:18px;font-weight:700;color:var(--text);letter-spacing:-.01em}

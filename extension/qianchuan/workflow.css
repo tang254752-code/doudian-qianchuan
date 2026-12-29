@@ -1,14 +1,14 @@
-/* Two-Pane Workbench Layout (matching Doudian) */
+/* Two-Pane Fluid Widescreen Workbench Layout */
 .qc-workbench{
-  max-width:1280px;margin:14px auto 28px;padding:0 24px;
-  display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start;
+  max-width:none;margin:12px 0 28px;padding:0 22px;
+  display:grid;grid-template-columns:minmax(0,1fr) 376px;gap:18px;align-items:start;
 }
 .qc-main{min-width:0;display:flex;flex-direction:column;gap:14px}
-.qc-sidebar{position:sticky;top:14px;min-width:0}
-.sidebar-card{padding:18px 18px}
-.sidebar-title{margin-bottom:14px}
+.qc-sidebar{position:sticky;top:12px;min-width:0;z-index:32}
+.sidebar-card{padding:16px 17px}
+.sidebar-title{margin-bottom:12px}
 .sidebar-title b{font-size:15px;font-weight:600;color:var(--text)}
-.side-section{display:flex;flex-direction:column;gap:9px}
+.side-section{display:flex;flex-direction:column;gap:8px}
 .side-block-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px;color:var(--text-secondary);font-weight:600}
 .qc-sidebar .text-action-btn{
   padding:2px 7px;border:1px solid var(--border);border-radius:999px;background:var(--surface-subtle);color:var(--text-secondary);
@@ -26,10 +26,12 @@
 .preset-apply-btn{height:32px;padding:0 10px;font-size:12.5px;flex:none}
 .preset-del-btn{width:32px;height:32px;flex:none;font-size:16px;color:var(--text-muted)}
 .preset-del-btn:hover:not(:disabled){color:var(--danger)!important;border-color:var(--danger-border)!important;background:var(--danger-bg)!important}
-.side-sep{border:0;border-top:1px solid var(--border);margin:14px 0}
-.side-field{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--text-muted)}
-.side-field span{font-weight:500}
+.side-sep{border:0;border-top:1px solid var(--border);margin:12px 0}
+.side-field{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--text-muted);min-width:0}
+.side-field span{font-weight:500;white-space:nowrap}
+.side-field select,.side-field input{width:100%;min-width:0}
 .side-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.side-grid-mode{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(96px,.9fr);gap:10px}
 .side-prefix-row{display:flex;align-items:center;gap:8px}
 .side-prefix-row input{flex:1;min-width:0;font-size:13.5px;padding:7px 10px}
 .side-prefix-row button{flex:none;padding:7px 12px}
@@ -81,11 +83,14 @@
 }
 .tag-picker-trigger.is-open .tag-picker-arrow{transform:translateY(-50%) rotate(180deg)}
 .tag-picker-menu{
-  position:absolute;left:0;right:0;top:calc(100% + 5px);z-index:35;
-  max-height:224px;overflow-y:auto;padding:5px;
+  position:absolute;left:0;right:0;top:calc(100% + 5px);bottom:auto;z-index:40;
+  max-height:268px;overflow-y:auto;padding:5px;
   background:var(--surface-solid);border:1px solid var(--border-strong);border-radius:10px;
   box-shadow:var(--shadow-lg);display:flex;flex-direction:column;gap:2px;
   scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent;
+}
+.tag-picker-menu.is-up{
+  top:auto;bottom:calc(100% + 5px);
 }
 .tag-picker-menu::-webkit-scrollbar{width:5px}
 .tag-picker-menu::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:99px}
@@ -415,6 +420,9 @@ input[type=checkbox]{width:16px;min-width:16px;height:16px;margin:0;accent-color
 .snapshot-meta{font-size:12.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .snapshot-empty{padding:24px 12px;text-align:center;color:var(--text-muted);font-size:13.5px;border:1px dashed var(--border);border-radius:10px}
 
+@media(min-width:1320px){
+  .pair-table tbody{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 @media(max-width:1120px){
   .qc-workbench{grid-template-columns:1fr}
   .qc-sidebar{position:static;order:-1}

@@ -127,6 +127,19 @@ function persistSavedTags(){
 function persistPresets(){
  return chrome.storage?.local?.set({[PRESETS_KEY]:qcPresets,[ACTIVE_PRESET_KEY]:activePresetId}).catch(()=>{});
 }
+function positionTagMenu(){
+ const menu=$('tagPickerMenu'),trig=$('tagPickerTrigger');
+ if(!menu||!trig||menu.hidden)return;
+ const tr=trig.getBoundingClientRect();
+ const footer=document.querySelector('.sticky-footer'),fr=footer?.getBoundingClientRect();
+ const bottomEdge=fr&&fr.height>0&&fr.top<window.innerHeight?fr.top:window.innerHeight;
+ const spaceAbove=Math.max(0,tr.top-14),spaceBelow=Math.max(0,bottomEdge-tr.bottom-14);
+ const desired=268;
+ const flipUp=spaceBelow<desired&&spaceAbove>spaceBelow;
+ menu.classList.toggle('is-up',flipUp);
+ const avail=flipUp?spaceAbove:spaceBelow;
+ menu.style.maxHeight=Math.max(96,Math.min(desired,Math.floor(avail)))+'px';
+}
 function openTagMenu(open){
  const menu=$('tagPickerMenu'),trig=$('tagPickerTrigger');
  if(!menu||!trig)return;
@@ -135,6 +148,7 @@ function openTagMenu(open){
  menu.hidden=!next;
  trig.classList.toggle('is-open',next);
  trig.setAttribute('aria-expanded',String(next));
+ if(next)positionTagMenu();
 }
 function setSelectedVideoTags(tags,{triggerChange=true}={}){
  $('videoTag').value=QCCore.tagList(tags).join('\n');
@@ -194,6 +208,7 @@ function renderTagPicker(){
   }
   menu.append(row);
  }
+ if(!menu.hidden)positionTagMenu();
 }
 function renderPresets(){
  const sel=$('presetSelect'),saveBtn=$('savePreset'),newBtn=$('newPreset'),applyBtn=$('applyPreset'),delBtn=$('deletePreset');
@@ -419,7 +434,7 @@ function formatQcBatchJson(s=state){
  const payload={
   tool:'qianchuan',
   version:ver,
-  moduleVersion:'1.4.55',
+  moduleVersion:'1.4.56',
   exportedAt:new Date().toISOString(),
   accountId:accountIdFromUrl(entryUrl)||null,
   entryUrl:entryUrl||null,
@@ -553,11 +568,14 @@ $('tagForm').onsubmit=e=>{
  const mergedLib=QCCore.tagList([...savedTagLibrary,...added]);
  if(mergedLib.length>100||mergedLib.some(t=>t.length>100)){$('tagError').textContent='常用标签最多保存 100 个，每个最多 100 字。';return;}
  const newCount=mergedLib.length-savedTagLibrary.length;
+ if(!newCount){$('tagError').textContent='这些标签已在下拉列表中，无需重复保存。';return;}
  savedTagLibrary=mergedLib;void persistSavedTags();
- setSelectedVideoTags(added);
+ renderTagPicker();openTagMenu(false);
  $('tagDialog').close();
- msg(newCount>0?`已保存并选中标签：${added.join('、')}（下次可直接在下拉列表勾选）。`:`已选中已有标签：${added.join('、')}。`);
+ msg(`已保存 ${newCount} 个标签到下拉列表（${added.join('、')}），当前已选标签保持不变。`);
 };
+window.addEventListener('resize',positionTagMenu);
+window.addEventListener('scroll',positionTagMenu,{passive:true});
 $('tagPickerTrigger').onclick=()=>{if(!locked())openTagMenu();};
 $('tagPickerTrigger').onkeydown=e=>{if(locked())return;if(e.key==='Enter'||e.key===' '||e.key==='ArrowDown'){e.preventDefault();openTagMenu(true);}else if(e.key==='Escape')openTagMenu(false);};
 $('presetSelect').onchange=()=>$('presetSelect')&&applyPresetById($('presetSelect').value);
