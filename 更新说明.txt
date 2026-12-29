@@ -1,3 +1,14 @@
+Izumi Konata 1.0.70（抖店相似品 0.3.30 · 修复切换下一条时后台窗口销毁报错 + 顶部对齐千川样式进度条与耗时统计）
+
+1. **修复第 2→3 条切换时 `No window with id` 与后台窗口闪没问题**（`doudian/manager.js`）：
+   - 保持「逐条填写 → 发布确认 → 关闭已发页面」稳定节奏，改为**先打开下一条新页，再关闭上一条已发布页**，确保后台任务窗口始终保有 ≥1 个标签不中途销毁；最后一条发布完成或停止时自动关闭，后台窗口随整批结束自动退出；
+   - `openBackgroundTab()` 新增 `chrome.tabs.create({ windowId })` 失效异常自动兜底重建最小化后台窗口，并同步千川 `1.0.68` 的不抢焦点修复（移除 `prevWin` `focused: true` 反向拽前台，创建时传 `focused: false`、后续标签传 `active: false`）。
+2. **顶部新增对齐千川样式的实时进度条与单条耗时**（`doudian/manager.html`、`manager.css`、`manager.js`）：
+   - 展示状态脉冲点、完成数与 `完成度 %（进度 %）`、`已用 / 本条 / 预计剩余` 计时器、当前步骤文案及「打开当前页」按钮（运行中玫红、暂停/需处理琥珀、全完成绿色）；
+   - 记录并导出每条的 `startedAt` / `finishedAt` / `durationMs` 及批次 `batchEndedAt` / `pausedAt`，已完成行显示耗时胶囊。
+
+------ 以下为 1.0.69 说明 ------
+
 Izumi Konata 1.0.69（抖店相似品 0.3.29 · 修复新版店铺名选择器导致识别不到商品页 + 新增原商品ID自动定位入口）
 
 1. **修复抖店新版顶栏店铺名类名改版导致整站识别失效**（`doudian/core.js`、`adapter.js`、`audit.js`、`catalog.js`、`marketing.js`）：

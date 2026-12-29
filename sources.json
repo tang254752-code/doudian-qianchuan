@@ -2,7 +2,7 @@
   "sources": {
     "doudian": {
       "name": "抖店相似品填写助手",
-      "version": "0.3.29"
+      "version": "0.3.30"
     },
     "qianchuan": {
       "name": "千川批量计划助手",
@@ -40,8 +40,8 @@
       "note": "1.0.19 (doudian 0.3.16): never fall back to historical pre-batch records when publish window is present"
     },
     "doudian/manager.js": {
-      "sha256": "81ee5f00d3ca768fc75a83745ac6f0d08ef7f365d66951abc3ae5456e618c634",
-      "note": "1.0.69 (doudian 0.3.29): surface inspect errors in discover()/verifySourceOpen(); add locateSourceById() dual entry reading cid via MAIN world; bump 0.3.29"
+      "sha256": "edbc456a836f7872132a98dea728aa98fd9c8590d4ba1405f019144ba48908a1",
+      "note": "1.0.70 (doudian 0.3.30): deferred tab close keeps worker window alive until next tab opens; auto-recreate worker window on No window with id; remove prevWin refocus; add Qianchuan-style batchProgress bar + per-row durationMs"
     },
     "doudian/floating.js": {
       "sha256": "46e13c5f4e33c7c98d7d5263685f05ee7b3435afff7040f9a1b60e18bc8469ac",

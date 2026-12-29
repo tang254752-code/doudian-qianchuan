@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let model={template:null,rows:[]},sources=[],busy=false,phase='',pendingFiles=0,stopRequested=false,ownsWorkspace=false,initialized=false,sessionId='',saveChain=Promise.resolve();
-const imageJobs=new Set();let activeRow=null,workerWindowId=null,shopProfiles={},snapshots=[],activeFilter='all';
+const imageJobs=new Set();let activeRow=null,workerWindowId=null,shopProfiles={},snapshots=[],activeFilter='all',bpTimerId=null;
 const SHOP_PROFILES_KEY='dd_shop_profiles_v1',SNAPSHOTS_KEY='dd_snapshots_v1';
 function sanitizeLogText(text){
  return String(text||'').replace(/([?&](?:token|sign|cookie|auth|ticket|session)=)[^&\s]+/gi,'$1***').replace(/\s+/g,' ').trim().slice(0,300);
@@ -18,9 +18,11 @@ function formatDdBatchJson(){
  const payload={
   tool:'doudian',
   version:ver,
-  moduleVersion:'0.3.29',
+  moduleVersion:'0.3.30',
   exportedAt:new Date().toISOString(),
   batchStartedAt:model.batchStartedAt?new Date(model.batchStartedAt).toISOString():null,
+  batchEndedAt:model.batchEndedAt?new Date(model.batchEndedAt).toISOString():null,
+  pausedAt:model.pausedAt?new Date(model.pausedAt).toISOString():null,
   template:tpl?{shop:tpl.shop||'',productId:tpl.productId||'',categoryId:tpl.categoryId||'',imageCount:tpl.imageCount||0,portraitCount:tpl.portraitCount||0}:null,
   promoConfig:DDCore.promotionConfig(model.promoConfig),
   followPages:model.followPages===true,
@@ -44,6 +46,9 @@ function formatDdBatchJson(){
    productIdSource:r.productIdSource||null,
    message:sanitizeLogText(r.message||''),
    tabClosed:Boolean(r.tabClosed),
+   startedAt:r.startedAt?new Date(r.startedAt).toISOString():null,
+   finishedAt:r.finishedAt?new Date(r.finishedAt).toISOString():null,
+   durationMs:Number.isFinite(r.durationMs)?r.durationMs:null,
    audit:r.audit?{state:r.audit.state,checkedAt:r.audit.checkedAt}:null,
    promos:r.promos?Object.fromEntries(Object.entries(r.promos).map(([k,v])=>[k,{status:v?.status,step:v?.step,message:sanitizeLogText(v?.message||'')}])):null
   }))
@@ -132,7 +137,7 @@ function renderSnapshotDialog(){
   item.append(info,btn);box.append(item);
  }
 }
-async function openBackgroundTab(url,{active=true}={}){
+async function openBackgroundTab(url,{active=false}={}){
  let tab=null;
  if(model.followPages===true){
   tab=await chrome.tabs.create({url,active:true});
@@ -140,12 +145,17 @@ async function openBackgroundTab(url,{active=true}={}){
   let win=null;
   if(Number.isInteger(workerWindowId))win=await chrome.windows.get(workerWindowId).catch(()=>null);
   if(win){
-   tab=await chrome.tabs.create({windowId:win.id,url,active});
-  }else{
-   const prevWin=await chrome.windows.getLastFocused({windowTypes:['normal']}).catch(()=>null);
+   try{
+    tab=await chrome.tabs.create({windowId:win.id,url,active});
+   }catch{
+    // Stale/destroyed worker window (e.g. closed right after last tab removal) -> recreate minimized window.
+    workerWindowId=null;
+   }
+  }
+  if(!tab){
    let created=null;
-   try{created=await chrome.windows.create({url,state:'minimized'});}catch{created=await chrome.windows.create({url,focused:false});}
-   if(prevWin?.focused&&prevWin.id!==created?.id)chrome.windows.update(prevWin.id,{focused:true}).catch(()=>{});
+   try{created=await chrome.windows.create({url,state:'minimized',focused:false});}
+   catch{try{created=await chrome.windows.create({url,state:'minimized'});}catch{created=await chrome.windows.create({url,focused:false});}}
    workerWindowId=created.id;tab=created.tabs?.[0]||null;
    if(!tab)throw Error('未能创建抖店独立后台窗口');
   }
@@ -299,7 +309,77 @@ function update(){
  $('toQianchuan').className=promoteQc?'primary':'btn-secondary';
  renderFilters();
  renderPreflight();
+ renderBatchProgress();
  renderLogs();
+}
+function formatDuration(ms){
+ const total=Math.max(0,Math.floor((Number(ms)||0)/1000));
+ const h=Math.floor(total/3600),m=Math.floor((total%3600)/60),s=total%60;
+ const pad=n=>String(n).padStart(2,'0');
+ return h>0?`${h}:${pad(m)}:${pad(s)}`:`${pad(m)}:${pad(s)}`;
+}
+function renderBatchProgress(){
+ const box=$('batchProgress');if(!box)return;
+ const rows=currentDdBatchRows();
+ const hasActivity=Boolean(busy||model.batchStartedAt||rows.some(r=>r.status&&r.status!=='queued'));
+ if(!hasActivity||!rows.length){box.hidden=true;if(bpTimerId){clearInterval(bpTimerId);bpTimerId=null;}return;}
+ box.hidden=false;
+ const total=rows.length;
+ const doneRows=rows.filter(r=>r.status==='published');
+ const doneCount=doneRows.length;
+ const active=activeRow&&rows.includes(activeRow)?activeRow:(rows.find(r=>['opening','filling','publishing','error','interrupted','publish_unknown'].includes(r.status))||null);
+ const isRunning=Boolean(busy&&!stopRequested);
+ const isAllPublished=doneCount===total&&!rows.some(rowNeedsAction);
+ const promosPending=promoEnabledNow()&&doneRows.some(r=>!promoDone(r));
+ const isDone=!busy&&isAllPublished&&(!promosPending||rows.every(promoDone));
+ const isPaused=!busy&&Boolean(rows.some(rowNeedsAction));
+ const isStopped=!busy&&!isDone&&!isPaused;
+ let partial=0;
+ if(active&&active.status!=='published'){
+  const stage={opening:0.2,filling:0.5,ready:0.75,publishing:0.9}[active.status]||0;
+  partial=stage;
+ }
+ const pct=total?Math.min(100,Math.round(((doneCount+partial)/total)*100)):0;
+ const completedPct=total?Math.round((doneCount/total)*100):0;
+ box.className='batch-progress '+(isDone?'is-done':isPaused||isStopped?'is-paused':'is-running');
+ const titleEl=$('bpTitle'),pctEl=$('bpPercent'),fillEl=$('bpFill'),elapsedEl=$('bpElapsed'),rowTimerEl=$('bpRowTimer'),etaEl=$('bpEta'),stepEl=$('bpStep'),focusBtn=$('bpFocusBtn');
+ if(isDone)titleEl.textContent=`已完成 ${doneCount} / ${total} 条`;
+ else if(isRunning&&phase==='auditing')titleEl.textContent=`正在查询审核 · 已发 ${doneCount} / ${total} 条`;
+ else if(isRunning&&phase==='promotions')titleEl.textContent=`正在设置优惠 · 已发 ${doneCount} / ${total} 条`;
+ else if(isRunning&&phase==='identifying')titleEl.textContent=`正在补录ID · 已发 ${doneCount} / ${total} 条`;
+ else if(isPaused){const idx=active?rows.indexOf(active)+1:0;titleEl.textContent=`已暂停 · ${idx?`第 ${idx} / ${total} 条`:''}${active?labels[active.status]||'需处理':'需处理'}`;}
+ else if(isStopped)titleEl.textContent=`已停止 · 完成 ${doneCount} / ${total} 条`;
+ else titleEl.textContent=`正在发布 · 完成 ${doneCount} / ${total} 条`;
+ pctEl.textContent=isRunning&&partial>0&&completedPct!==pct?`完成度 ${completedPct}%（进度 ${pct}%）`:`完成度 ${completedPct}%`;
+ fillEl.style.width=`${isDone?100:Math.max(isRunning?3:0,pct)}%`;
+ const now=Date.now();
+ const batchStart=Number.isFinite(model.batchStartedAt)?model.batchStartedAt:0;
+ const batchEnd=isDone&&Number.isFinite(model.batchEndedAt)?model.batchEndedAt:(isPaused&&Number.isFinite(model.pausedAt)?model.pausedAt:now);
+ elapsedEl.textContent=`已用 ${formatDuration(batchStart?Math.max(0,batchEnd-batchStart):0)}`;
+ if(active&&Number.isFinite(active.startedAt)&&active.status!=='published'){
+  const rEnd=Number.isFinite(active.finishedAt)?active.finishedAt:now;
+  rowTimerEl.hidden=false;
+  rowTimerEl.textContent=`本条 ${formatDuration(Math.max(0,rEnd-active.startedAt))}`;
+ }else rowTimerEl.hidden=true;
+ const timed=doneRows.map(r=>Number(r.durationMs)).filter(n=>Number.isFinite(n)&&n>0);
+ const remaining=Math.max(0,total-doneCount);
+ if(isRunning&&phase==='publishing'&&timed.length>0&&remaining>0){
+  const avg=timed.reduce((a,b)=>a+b,0)/timed.length;
+  etaEl.hidden=false;
+  etaEl.textContent=`预计剩余 ~${formatDuration(avg*remaining)}`;
+ }else etaEl.hidden=true;
+ if(isDone)stepEl.textContent=promoEnabledNow()?'本批商品已全部发布并完成优惠设置。':'本批商品已全部发布完成，后台窗口已自动关闭。';
+ else if(isRunning&&(phase==='auditing'||phase==='promotions'||phase==='identifying'))stepEl.textContent=$('message')?.textContent||'正在处理…';
+ else if(active){const idx=rows.indexOf(active)+1;const msg=active.message||labels[active.status]||'';stepEl.textContent=`第 ${idx} 条${msg?' · '+msg:''}`;}
+ else stepEl.textContent=`已完成 ${doneCount} / ${total} 条，其余待处理。`;
+ stepEl.title=stepEl.textContent;
+ if(active?.tabId&&!isDone){
+  focusBtn.hidden=false;
+  focusBtn.onclick=async()=>{try{const tab=await chrome.tabs.get(active.tabId);await chrome.tabs.update(active.tabId,{active:true});const win=await chrome.windows.get(tab.windowId).catch(()=>null);await chrome.windows.update(tab.windowId,{...(win?.state==='minimized'?{state:'normal'}:{}),focused:true});}catch{message('该标签页已关闭',true);}};
+ }else{focusBtn.hidden=true;focusBtn.onclick=null;}
+ const needTick=isRunning||(isPaused&&Boolean(active&&Number.isFinite(active.startedAt)&&!Number.isFinite(active.finishedAt)));
+ if(needTick&&!bpTimerId)bpTimerId=setInterval(()=>renderBatchProgress(),1000);
+ else if(!needTick&&bpTimerId){clearInterval(bpTimerId);bpTimerId=null;}
 }
 async function imageUrl(id){if(!id)return '';if(!urls.has(id)){const file=await DDStore.image(id);if(!file)return '';urls.set(id,URL.createObjectURL(file));}return urls.get(id);}
 function shortRowMsg(row){
@@ -395,6 +475,7 @@ function render(){
   title.oninput=()=>{row.title=title.value;titleCount();changed();};titleCount();titleCell.append(title,count);
   const statusCell=node('td'),stack=node('div',undefined,'status-stack'),line1=node('div',undefined,'st-line1');
   line1.append(node('span',labels[row.status]||row.status,'status '+row.status));
+  if(Number.isFinite(row.durationMs)&&row.durationMs>0)line1.append(node('span',formatDuration(row.durationMs),'row-duration-pill'));
   if(row.promos){
    const mark={done:'✓',error:'✗',unknown:'?',submitting:'…',filling:'…',opening:'…',ready:'待'};
    const promoText=['discount','gift'].map(k=>(k==='discount'?'直降':'礼金')+(mark[row.promos[k]?.status]||'待')).join(' ');
@@ -824,15 +905,22 @@ async function start(onlyIds=null){
   const sameSourcePrior=Array.isArray(onlyIds)?[]:model.rows.filter(r=>['published','publish_unknown'].includes(r.status)&&r.publishedShop===template.shop&&r.sourceProductId===template.productId).map(r=>r.id);
   if(!Array.isArray(onlyIds)&&!sameSourcePrior.length)model.batchStartedAt=Date.now();
   else if(!Number.isFinite(model.batchStartedAt))model.batchStartedAt=Date.now();
+  delete model.batchEndedAt;delete model.pausedAt;
   model.lastBatchIds=[...new Set([...sameSourcePrior,...rows.map(r=>r.id)])];await persist();
   addLog(`开始发布本批 ${rows.length} 条（来源 ${template.productId} · ${template.shop}，合并历史同源 ${sameSourcePrior.length} 条）`);
-  for(const row of rows){
+  let deferredCloseRow=null;
+  try{
+  for(let rowIdx=0;rowIdx<rows.length;rowIdx++){
+   const row=rows[rowIdx],isLastRow=rowIdx===rows.length-1;
    if(stopRequested)break;
    try{
     const rowTemplate=template;activeRow=row;row.template=structuredClone(rowTemplate);
-    delete row.pageMissing;row.status='opening';row.message='正在直接打开相似品页面';row.publishedShop=rowTemplate.shop;row.sourceProductId=rowTemplate.productId;row.promoConfig=structuredClone(promotionConfig);row.lookupMode='after-publish';delete row.baselineIds;delete row.audit;delete row.publishFinishedAt;delete row.publishStartedAt;delete row.publishedAt;delete row.publishedProductId;row.openedAt=Date.now();await persist();render();
+    delete row.pageMissing;delete row.finishedAt;delete row.durationMs;row.startedAt=Date.now();row.status='opening';row.message='正在后台打开相似品页面';row.publishedShop=rowTemplate.shop;row.sourceProductId=rowTemplate.productId;row.promoConfig=structuredClone(promotionConfig);row.lookupMode='after-publish';delete row.baselineIds;delete row.audit;delete row.publishFinishedAt;delete row.publishStartedAt;delete row.publishedAt;delete row.publishedProductId;row.openedAt=Date.now();await persist();render();
     if(stopRequested)throw Error('本批已停止，尚未发布');
-    const pageUrl=DDCore.copyEntry(rowTemplate.url).url,tab=await openBackgroundTab(pageUrl,{active:true});row.tabId=tab.id;row.pageUrl=pageUrl;row.sessionId=sessionId;await persist();
+    const pageUrl=DDCore.copyEntry(rowTemplate.url).url,tab=await openBackgroundTab(pageUrl,{active:false});row.tabId=tab.id;row.pageUrl=pageUrl;row.sessionId=sessionId;
+    // Keep worker window alive during transition: close previous published tab ONLY AFTER the next tab opens.
+    if(deferredCloseRow){await closePublishedTab(deferredCloseRow,rowTemplate.tabId);deferredCloseRow=null;}
+    await persist();
     await readyTab(tab.id);if(stopRequested)throw Error('已停止，页面保留');
     row.status='filling';row.message='替换标题和普通首图，核对其他字段';await persist();render();
     const file=await DDStore.image(row.assetId);if(!file)throw Error('本地图片读取失败');
@@ -841,14 +929,25 @@ async function start(onlyIds=null){
     try{await DDWorkflow.publish(row,{stopped:()=>stopRequested,save:async()=>{await persist();render();},call:(method,args)=>execute(tab.id,method,args),sleep});}catch(e){if(row.status!=='publish_unknown')throw e;}
     if(row.status==='publish_unknown')await confirmSubmission(row);
     if(row.status==='publish_unknown')throw Error(row.message);
-    if(row.status==='published'){await closePublishedTab(row,rowTemplate.tabId);await persist();render();}
+    if(row.status==='published'){
+     row.finishedAt=Date.now();row.durationMs=Number.isFinite(row.startedAt)?Math.max(0,row.finishedAt-row.startedAt):null;
+     // Defer closing until the next item opens so the minimized worker window never disappears mid-batch; close immediately on last row or stop.
+     if(!isLastRow&&!stopRequested)deferredCloseRow=row;
+     else await closePublishedTab(row,rowTemplate.tabId);
+     await persist();render();
+    }
     if(stopRequested)break;
     if(row.status!=='published')throw Error('当前商品尚未确认发布成功，未开始下一条');
     if(promotionConfig.enabled){row.message='已发布；整批完成后自动核对审核并设置优惠';await persist();render();}
-   }catch(e){if(row.status==='publishing')row.status='publish_unknown';else if(!['published','publish_unknown','ready'].includes(row.status))row.status=stopRequested?'interrupted':'error';row.message=taskPageError(row,e);row.selected=false;await persist();render();if(stopRequested)break;const idx=model.rows.indexOf(row)+1;notifyUser(`抖店发布暂停（第 ${idx} 条）`,row.message);message(`第${idx}条未完成：${row.message}。${row.pageMissing?'':'已保留原页，'}未开始下一条。`,true);return;}
+   }catch(e){row.finishedAt=Date.now();row.durationMs=Number.isFinite(row.startedAt)?Math.max(0,row.finishedAt-row.startedAt):null;model.pausedAt=Date.now();if(row.status==='publishing')row.status='publish_unknown';else if(!['published','publish_unknown','ready'].includes(row.status))row.status=stopRequested?'interrupted':'error';row.message=taskPageError(row,e);row.selected=false;await persist();render();if(stopRequested)break;const idx=model.rows.indexOf(row)+1;notifyUser(`抖店发布暂停（第 ${idx} 条）`,row.message);message(`第${idx}条未完成：${row.message}。${row.pageMissing?'':'已保留原页，'}未开始下一条。`,true);return;}
+  }
+  }finally{
+   // Always close any remaining already-published tab so no orphan published tab lingers (window auto-closes if empty).
+   if(deferredCloseRow){await closePublishedTab(deferredCloseRow,template.tabId);deferredCloseRow=null;await persist();}
   }
   if(!stopRequested&&promotionRows.some(r=>r.status!=='published')){message('本批还有未完成或发布结果待确认的商品，尚未开始整批审核及优惠。',true);return;}
-  if(!stopRequested){await monitorAuditAndPromote(promotionRows);return;}
+  if(!stopRequested){await monitorAuditAndPromote(promotionRows);if(!stopRequested&&!model.rows.some(rowNeedsAction))model.batchEndedAt=Date.now();return;}
+  model.pausedAt=Date.now();
   message(stopRequested?'本批已停止。未发布行可点“重新填写本批”修改重填；已提交的发布不能撤回。':'所选任务已逐条填写并发布完成。');
  }finally{activeRow=null;busy=false;phase='';render();}
 }
