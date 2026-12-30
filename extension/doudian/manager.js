@@ -18,7 +18,7 @@ function formatDdBatchJson(){
  const payload={
   tool:'doudian',
   version:ver,
-  moduleVersion:'0.3.30',
+  moduleVersion:'0.3.31',
   exportedAt:new Date().toISOString(),
   batchStartedAt:model.batchStartedAt?new Date(model.batchStartedAt).toISOString():null,
   batchEndedAt:model.batchEndedAt?new Date(model.batchEndedAt).toISOString():null,

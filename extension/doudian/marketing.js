@@ -58,13 +58,45 @@
   if(all('[role="alert"],[class*="form-item-explain-error"]').some(e=>visible(e)&&e.textContent.trim()))throw Error('优惠页面有校验提示，请检查');
   return {productIds:actual.sort(),dates:schedule};
  }
+ function queryTagsReady(drawer,ids){
+  const contentEls=all('.ecom-mcenter-input-tag-tag-content',drawer);
+  const visibleIds=[];
+  let collapsed=0;
+  for(const e of contentEls){
+   const t=(e.textContent||'').trim();
+   if(/^\d{10,24}$/.test(t))visibleIds.push(t);
+   else{
+    const m=t.match(/^\+\s*(\d+)(?:\.\.\.|…)?$/);
+    if(m)collapsed+=Number(m[1]);
+   }
+  }
+  if(collapsed===0&&visibleIds.length===ids.length&&new Set(visibleIds).size===ids.length&&ids.every(id=>visibleIds.includes(id)))return true;
+  if(!visibleIds.length||new Set(visibleIds).size!==visibleIds.length||visibleIds.some(id=>!ids.includes(id)))return false;
+  const tagInput=all('input.ecom-mcenter-input-tag-input',drawer).find(visible)||null;
+  const tagWrap=all('.ecom-mcenter-input-tag',drawer).find(visible)||tagInput?.closest?.('[class*="input-tag"],[class*="search"]')||null;
+  if(collapsed===0&&tagWrap){
+   const leafPlus=all('.ecom-mcenter-input-tag-tag,span,div',tagWrap)
+    .filter(e=>!e.children.length&&/^\+\s*\d+(?:\.\.\.|…)?$/.test((e.textContent||'').trim()))
+    .map(e=>Number((e.textContent||'').match(/\d+/)[0]));
+   if(leafPlus.length===1)collapsed=leafPlus[0];
+  }
+  let countMatches=null,cntMax=0;
+  if(tagWrap){
+   const wrapText=String(tagWrap.innerText||tagWrap.textContent||'');
+   const cntMatch=wrapText.match(/(?<!已选\s*)\b(\d+)\s*\/\s*(\d+)\b/);
+   if(cntMatch){countMatches=Number(cntMatch[1])===ids.length;cntMax=Number(cntMatch[2]);}
+  }
+  if(collapsed>0&&visibleIds.length+collapsed===ids.length&&countMatches!==false)return true;
+  if(collapsed===0&&countMatches===true&&cntMax>=ids.length)return true;
+  return false;
+ }
  async function chooseProduct(data){
   const ids=productIds({...data,activeProductIds:undefined});
   button('添加商品').click();const drawer=await wait(()=>all('.ecom-mcenter-drawer-content').find(visible),'商品选择窗');
   const tags=all('.ecom-mcenter-input-tag-tag',drawer);if(tags.length)throw Error('商品选择窗已有查询条件');
   await setInput(one('input.ecom-mcenter-input-tag-input',drawer),ids.join(' '));
   const input=one('input.ecom-mcenter-input-tag-input',drawer);input.focus();input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true}));input.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));
-  await wait(()=>{const tags=all('.ecom-mcenter-input-tag-tag-content',drawer).map(e=>e.textContent.trim());return tags.length===ids.length&&ids.every(id=>tags.includes(id));},'本批全部商品ID查询条件');
+  await wait(()=>queryTagsReady(drawer,ids),'本批全部商品ID查询条件');
   one('button[class*="index-searchBtn--"]',drawer).click();await sleep(800);
   await wait(()=>!all('.ecom-mcenter-spin-spinning',drawer).some(visible)&&(all('tr[data-row-key]',drawer).some(e=>ids.includes(e.getAttribute('data-row-key').split('_')[0]))||Boolean(drawer.querySelector('.ecom-mcenter-table-placeholder'))),'目标商品（可能尚在审核或已有优惠冲突）',25000);
   const chosen=new Set(),alreadyDone=[],disabledErrors=[],seen=new Set();
