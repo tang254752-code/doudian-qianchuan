@@ -21,7 +21,6 @@
   return n;
  }
  function normalizeConfig(raw={}){
-  const scope=raw.scope==='shop'?'shop':'product';
   const credit=validateCredit(raw.credit??20);
   const useTimeMode=raw.useTimeMode==='same_as_claim'?'same_as_claim':'valid_days';
   const validDays=Number(raw.validDays??2);
@@ -31,12 +30,8 @@
   const totalAmount=Number(raw.totalAmount??999999);
   if(quantityMode==='limited'&&(!Number.isInteger(totalAmount)||totalAmount<1||totalAmount>99999999))throw Error('券发放数量需为 1～99999999 的整数');
   const perUser=normalizePerUser(raw.perUser??'10');
-  const namePrefix=String(raw.namePrefix??'直减').replace(/[\r\n\t]/g,'').trim().slice(0,10);
-  const shopCouponName=String(raw.shopCouponName??'').replace(/[\r\n\t]/g,'').trim();
-  if(shopCouponName&&Array.from(shopCouponName).length>25)throw Error('优惠券名称最多 25 个字符');
   const followPages=raw.followPages===true;
   return {
-   scope,
    credit,
    useTimeMode,
    validDays:useTimeMode==='valid_days'?validDays:2,
@@ -44,35 +39,8 @@
    quantityMode,
    totalAmount:quantityMode==='limited'?totalAmount:999999,
    perUser,
-   namePrefix:namePrefix||'直减',
-   shopCouponName,
    followPages
   };
- }
- function formatStamp(ts=Date.now()){
-  const d=new Date(ts),pad=n=>String(n).padStart(2,'0');
-  return `${pad(d.getMonth()+1)}${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
- }
- function validateCouponName(name){
-  const clean=String(name??'').replace(/[\r\n\t]/g,'').trim();
-  const len=Array.from(clean).length;
-  if(!len)throw Error('优惠券名称不能为空');
-  if(len>25)throw Error(`优惠券名称不能超过 25 个字符（当前 ${len} 个）`);
-  return clean;
- }
- function buildCouponName({scope,productId,customName,namePrefix='直减',credit=20,now=Date.now()}={}){
-  const manual=String(customName??'').replace(/[\r\n\t]/g,'').trim();
-  if(manual)return validateCouponName(manual);
-  if(scope==='product'){
-   const pid=String(productId??'').trim();
-   if(!/^\d{5,40}$/.test(pid))throw Error('请输入有效的商品ID（纯数字）');
-   const prefix=String(namePrefix||'直减').replace(/[\r\n\t]/g,'').trim();
-   const maxPrefix=Math.max(0,25-pid.length);
-   const candidate=(prefix.slice(0,maxPrefix)+pid).slice(0,25);
-   return validateCouponName(candidate);
-  }
-  const base=`全店立减${credit}元 ${formatStamp(now)}`;
-  return validateCouponName(Array.from(base).slice(0,25).join(''));
  }
  function parseProductIds(text){
   const parts=String(text??'').split(/[\r\n,，;；\s]+/).map(s=>s.trim()).filter(Boolean);
@@ -83,7 +51,7 @@
   }
   return out;
  }
- const api={CREATE_URL,MANAGE_URL,PER_USER_VALUES,perUserLabel,normalizePerUser,validateCredit,normalizeConfig,validateCouponName,buildCouponName,parseProductIds};
+ const api={CREATE_URL,MANAGE_URL,PER_USER_VALUES,perUserLabel,normalizePerUser,validateCredit,normalizeConfig,parseProductIds};
  if(typeof module==='object')module.exports=api;
  root.CouponCore=api;
 })(globalThis);

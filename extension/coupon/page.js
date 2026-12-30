@@ -213,7 +213,7 @@
    .map(e=>(e.innerText||'').replace(/\s+/g,' ').trim())
    .filter(Boolean);
  }
- function verifyFilled(cfg,couponName,expectedShop,productId){
+ function verifyFilled(cfg,expectedShop,productId){
   const u=new URL(location.href);
   if(u.origin!=='https://fxg.jinritemai.com'||u.pathname!=='/ffa/marketing/coupon/detail')throw Error('当前不是抖店新建优惠券页面');
   const shop=DDCore.shopName(document,{strict:true});
@@ -240,23 +240,19 @@
   const perUserExpected=CouponCore.perUserLabel(cfg.perUser);
   const perUserActual=(mainPerUserSelect().querySelector('.ecom-mcenter-select-selection-item')?.textContent||'').replace(/\s+/g,'').trim();
   if(perUserActual!==perUserExpected)throw Error(`每人限领不一致（期望 ${perUserExpected}，实际 ${perUserActual}）`);
-  if(cfg.scope==='shop'){
-   if(!checkRadioInGroup(t=>t.startsWith('全店商品'),t=>t.startsWith('全店商品')))throw Error('商品范围未选中「全店商品（店铺券）」');
-  }else{
-   if(!checkRadioInGroup(t=>t.startsWith('指定商品'),t=>t.startsWith('指定商品')))throw Error('商品范围未选中「指定商品（商品券）」');
-   if(selectedProductCount()!==1)throw Error(`指定商品券已选商品数量异常（期望 1 个，当前 ${selectedProductCount()} 个）`);
-   if(productId&&!(document.body?.innerText||'').includes(productId)){
-    // Re-check row-key if table renders collapsed
-    const hasKey=all('tr[data-row-key]').some(r=>String(r.getAttribute('data-row-key')||'').split('_')[0]===productId);
-    if(!hasKey)throw Error(`页面已选商品列表中未核实到商品ID ${productId}`);
-   }
+  if(!checkRadioInGroup(t=>t.startsWith('指定商品'),t=>t.startsWith('指定商品')))throw Error('商品范围未选中「指定商品（商品券）」');
+  if(selectedProductCount()!==1)throw Error(`已选商品数量异常（期望 1 个，当前 ${selectedProductCount()} 个）`);
+  if(productId&&!(document.body?.innerText||'').includes(productId)){
+   const hasKey=all('tr[data-row-key]').some(r=>String(r.getAttribute('data-row-key')||'').split('_')[0]===productId);
+   if(!hasKey)throw Error(`页面已选商品列表中未核实到商品ID ${productId}`);
   }
-  if(one('#coupon_name',document,'优惠券名称').value.trim()!==couponName)throw Error('优惠券名称与设定不一致');
+  const defaultName=one('#coupon_name',document,'优惠券名称').value.trim();
+  if(!defaultName)throw Error('抖店默认优惠券名称为空，请检查页面加载');
   const errs=explainErrors();
   if(errs.length)throw Error(`页面存在校验错误：${errs[0]}`);
   const submitBtns=all('button').filter(b=>visible(b)&&(b.textContent||'').trim()==='提交');
   if(submitBtns.length!==1||submitBtns[0].disabled)throw Error('底部「提交」按钮不可用');
-  return {shop,dates,submitBtn:submitBtns[0]};
+  return {shop,dates,couponName:defaultName,submitBtn:submitBtns[0]};
  }
  function readShop(){
   const shop=DDCore.shopName(document,{strict:true});
@@ -267,10 +263,9 @@
   root.__ddCouponBusy=true;root.__ddCouponCancelled=false;root.__ddCouponProof=null;
   try{
    const cfg=CouponCore.normalizeConfig(data?.config||{});
-   const couponName=CouponCore.validateCouponName(data?.couponName);
    const expectedShop=String(data?.expectedShop||'').trim();
-   const productId=cfg.scope==='product'?String(data?.productId||'').trim():'';
-   if(cfg.scope==='product'&&!/^\d{5,40}$/.test(productId))throw Error('指定商品券缺少有效的商品ID');
+   const productId=String(data?.productId||'').trim();
+   if(!/^\d{5,40}$/.test(productId))throw Error('缺少有效的商品ID');
 
    await wait(()=>{
     const u=new URL(location.href);
@@ -283,7 +278,7 @@
    // 1. 推广方式 -> 全网公开推广
    await ensurePublicPromoChannel();
    // 2. 领取时间 -> 近3月
-   const dates=await selectNearThreeMonths();
+   await selectNearThreeMonths();
    // 3. 使用时间 -> 限制有效天数 (默认2天) 或 与领取时间相同
    if(cfg.useTimeMode==='valid_days'){
     await chooseRadioInGroup(t=>t.includes('限制有效天数'),t=>t.includes('限制有效天数'),'使用时间：限制有效天数');
@@ -294,14 +289,10 @@
    }
    // 4. 自动续期
    await chooseRadioInGroup(t=>t.startsWith('开启自动续期'),cfg.autoRenew?t=>t.startsWith('开启自动续期'):t=>t==='不开启','自动续期');
-   // 5. 先切换商品范围（避免在全店范围下校验指定商品的大面额，同时避免后续切换覆盖券名称）
-   if(cfg.scope==='shop'){
-    await chooseRadioInGroup(t=>t.startsWith('全店商品'),t=>t.startsWith('全店商品'),'商品范围：全店商品');
-   }else{
-    await chooseRadioInGroup(t=>t.startsWith('指定商品'),t=>t.startsWith('指定商品'),'商品范围：指定商品');
-   }
+   // 5. 先切到「指定商品（商品券）」（避免立减面额按全店近30天均价 80% 上限误拦截）
+   await chooseRadioInGroup(t=>t.startsWith('指定商品'),t=>t.startsWith('指定商品'),'商品范围：指定商品');
    await sleep(200);
-   // 6. 优惠方式 -> 立减 + 立减面额（必须在点击「添加商品」前填好，否则抖店拒绝弹窗）
+   // 6. 优惠方式 -> 立减 + 立减面额（必须在点击「添加商品」前填好）
    await chooseRadioInGroup(t=>t==='立减',t=>t==='立减','优惠方式：立减');
    await setInput(one('#credit',document,'立减面额'),cfg.credit,'立减面额');
    const creditErr=explainErrors().find(t=>/面额|区间|资损|折扣|金额/.test(t));
@@ -315,24 +306,20 @@
     await chooseRadioInGroup(t=>t==='限制数量',t=>t==='不限','券发放量：不限');
    }
    await selectPerUser(CouponCore.perUserLabel(cfg.perUser));
-   // 8. 指定商品模式下打开选择窗勾选该独立商品
-   if(cfg.scope==='product'){
-    await chooseSingleProduct(productId,shop);
-   }
-   // 9. 优惠券名称放在最后填写，防止切换商品范围时被抖店自动重置
-   await setInput(one('#coupon_name',document,'优惠券名称'),couponName,'优惠券名称');
+   // 8. 添加该独立商品（优惠券名称保持抖店自动生成的默认名称，不改动 #coupon_name）
+   await chooseSingleProduct(productId,shop);
    await sleep(250);
 
-   // 9. Final strict verification
-   const verified=verifyFilled(cfg,couponName,expectedShop||shop,productId);
+   // 9. 最终全字段复核
+   const verified=verifyFilled(cfg,expectedShop||shop,productId);
    const token=crypto.randomUUID();
-   root.__ddCouponProof={token,cfg,couponName,shop:verified.shop,productId,preparedAt:Date.now()};
+   root.__ddCouponProof={token,cfg,couponName:verified.couponName,shop:verified.shop,productId,preparedAt:Date.now()};
    return {
     token,
     shop:verified.shop,
-    couponName,
+    couponName:verified.couponName,
     dates:verified.dates,
-    message:cfg.scope==='shop'?`全店立减 ¥${cfg.credit} 已填写并核对通过`:`商品 ${productId} 独立立减 ¥${cfg.credit} 已填写并核对通过`
+    message:`商品 ${productId} 立减 ¥${cfg.credit} 已填写并核对通过`
    };
   }finally{
    root.__ddCouponBusy=false;
@@ -352,7 +339,7 @@
   try{
    const p=root.__ddCouponProof;
    if(!p||p.token!==data?.token)throw Error('优惠券提交凭据不匹配或已失效');
-   verified=verifyFilled(p.cfg,p.couponName,p.shop,p.productId);
+   verified=verifyFilled(p.cfg,p.shop,p.productId);
    if(blockingModalText())throw Error('页面存在待处理弹窗，未自动提交');
   }catch(e){
    return {state:'not-submitted',message:e?.message||String(e)};

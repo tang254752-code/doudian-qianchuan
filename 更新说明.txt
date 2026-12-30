@@ -1,3 +1,11 @@
+Izumi Konata 1.0.74（抖店优惠券 0.1.2 · 精简为单模式商品ID独立券 + 保留抖店默认名称 + 修复右侧栏裁切与表格滚动条）
+
+1. **移除「优惠券名称」与「名称前缀」配置**（`coupon/core.js`、`page.js`、`manager.html`、`manager.js`）：完全不改动抖店页面自带的默认 `#coupon_name`，提交前仅校验默认名非空并记录到运行代码。
+2. **移除冗余的「全店优惠券 / 商品范围」下拉切换**（`coupon/core.js`、`page.js`、`manager.html`、`manager.js`）：保留单一的「商品优惠券 · 每品独立一券」流程，界面更清爽不再让人误以为有两个识别页面。
+3. **修复右侧栏裁切与表格横向滚动条**（`coupon/manager.css`、`manager.html`）：去掉 `max-width: 1260px` 居中限制，右侧栏收紧至 `308px` 并加 `overflow-x: hidden` 与 `min-width: 0`，去掉名称列后表格彻底无横向滚动条；`加入清单 ↓` 空点提示改为柔和说明不再报红。
+
+------ 以下为 1.0.73 说明 ------
+
 Izumi Konata 1.0.73（抖店优惠券 0.1.1 · 默认直接进「指定商品 ID 独立建券」并内置主面板多行输入框 + 全店券二次确认）
 
 1. **默认模式改为「指定商品（填商品 ID，每品独立一券）」**（`coupon/core.js`、`manager.html`、`manager.js`）：
