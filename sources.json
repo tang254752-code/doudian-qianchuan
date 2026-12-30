@@ -14,7 +14,7 @@
     },
     "coupon": {
       "name": "抖店优惠券助手",
-      "version": "0.1.2"
+      "version": "0.1.3"
     }
   },
   "unchangedCore": {
@@ -124,12 +124,12 @@
       "note": "1.0.74 (coupon 0.1.2): simplify to single product-ID mode and drop custom couponName/prefix logic"
     },
     "coupon/page.js": {
-      "sha256": "467fa9ca843792abf382a9abda4369f24e1b4744d95e13b93ad8b620b21c7201",
-      "note": "1.0.74 (coupon 0.1.2): always target 指定商品 (商品券) and preserve Doudian default #coupon_name untouched"
+      "sha256": "a9a89d36f556c94164fa7a87e97bb24ece73dd31f0e8af06081ace0e5e4a33d3",
+      "note": "1.0.75 (coupon 0.1.3): ignore transient 价格风险校验中 loading modals, auto-click single confirm button on risk modals (max 2 w/ cooldown), tighten fill delays"
     },
     "coupon/manager.js": {
-      "sha256": "c5b7f5d48eedf20865373b195b4f85273b2dc52267e9135884132211bb23a5f4",
-      "note": "1.0.74 (coupon 0.1.2): remove scopeSelect, shopPanel, name column & prefix; migrate v1/v2->v3; compact single-mode UI"
+      "sha256": "03a623ffe1411f68f091be8693ede184f8682667132bb27e001f91c35b64e308",
+      "note": "1.0.75 (coupon 0.1.3): handle checking state progress updates, extend commitState poll to 30s, faster waitTabReady, bump 0.1.3"
     }
   }
 }

@@ -16,7 +16,7 @@
    checkCancelled();
    let v;try{v=fn();}catch{}
    if(v)return v;
-   await sleep(150);
+   await sleep(100);
   }
   throw Error(`${label}未就绪，请检查优惠券页面`);
  }
@@ -27,9 +27,9 @@
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,String(value));
   el.dispatchEvent(new Event('input',{bubbles:true}));
   el.dispatchEvent(new Event('change',{bubbles:true}));
-  await sleep(120);
+  await sleep(80);
   el.blur();
-  await sleep(220);
+  await sleep(120);
   if(!el.isConnected||String(el.value).trim()!==String(value).trim())throw Error(`${label}未完整写入（期望 ${value}，实际 ${el.value}）`);
  }
  function radioLabelText(r){return (r.closest('label')?.textContent||'').replace(/\s+/g,'').trim();}
@@ -49,11 +49,11 @@
   if(!r.checked){
    (r.closest('label')||r).scrollIntoView({block:'center'});
    r.click();
-   await sleep(300);
+   await sleep(180);
   }
   if(!r.checked){
    (r.closest('label')||r).click();
-   await sleep(300);
+   await sleep(180);
   }
   if(!r.checked)throw Error(`切换「${label}」未生效`);
   return r;
@@ -166,19 +166,19 @@
    const searchBtn=all('button.ecom-mcenter-input-search-button',drawer).find(visible)||all('button',drawer).find(b=>visible(b)&&/查询|搜索/.test((b.textContent||'').trim()));
    if(!searchBtn)throw Error('未找到商品选择窗搜索按钮');
    searchBtn.click();
-   await sleep(700);
+   await sleep(400);
    await wait(()=>{
     if(all('.ecom-mcenter-spin-spinning',drawer).some(visible))return false;
     const rows=all('tr[data-row-key]',drawer).filter(visible);
     if(rows.some(r=>String(r.getAttribute('data-row-key')||'').split('_')[0]===productId))return true;
     return Boolean(drawer.querySelector('.ecom-mcenter-table-placeholder'))||rows.length===0;
    },'商品搜索结果加载',20000);
-   // Give table 300ms to settle if old unfiltered rows were still unmounting
+   // Give table brief settle if old unfiltered rows were still unmounting
    for(let retry=0;retry<8;retry++){
     const rows=all('tr[data-row-key]',drawer).filter(visible);
     if(rows.some(r=>String(r.getAttribute('data-row-key')||'').split('_')[0]===productId))break;
     if(drawer.querySelector('.ecom-mcenter-table-placeholder'))break;
-    await sleep(300);
+    await sleep(200);
    }
    const rows=all('tr[data-row-key]',drawer).filter(visible);
    const matched=rows.filter(r=>String(r.getAttribute('data-row-key')||'').split('_')[0]===productId);
@@ -291,7 +291,7 @@
    await chooseRadioInGroup(t=>t.startsWith('开启自动续期'),cfg.autoRenew?t=>t.startsWith('开启自动续期'):t=>t==='不开启','自动续期');
    // 5. 先切到「指定商品（商品券）」（避免立减面额按全店近30天均价 80% 上限误拦截）
    await chooseRadioInGroup(t=>t.startsWith('指定商品'),t=>t.startsWith('指定商品'),'商品范围：指定商品');
-   await sleep(200);
+   await sleep(120);
    // 6. 优惠方式 -> 立减 + 立减面额（必须在点击「添加商品」前填好）
    await chooseRadioInGroup(t=>t==='立减',t=>t==='立减','优惠方式：立减');
    await setInput(one('#credit',document,'立减面额'),cfg.credit,'立减面额');
@@ -308,7 +308,7 @@
    await selectPerUser(CouponCore.perUserLabel(cfg.perUser));
    // 8. 添加该独立商品（优惠券名称保持抖店自动生成的默认名称，不改动 #coupon_name）
    await chooseSingleProduct(productId,shop);
-   await sleep(250);
+   await sleep(150);
 
    // 9. 最终全字段复核
    const verified=verifyFilled(cfg,expectedShop||shop,productId);
@@ -328,10 +328,29 @@
  function successNodes(){
   return all('body *').filter(e=>!e.children.length&&visible(e)&&/^(?:优惠券|活动)?(?:创建|设置|提交|新建|发布)成功[！!。]?$/.test((e.textContent||'').trim()));
  }
- function blockingModalText(){
+ function visibleModal(){
   const modals=all('[role="dialog"], .ecom-mcenter-modal-content, .auxo-modal-content').filter(e=>visible(e)&&!e.classList.contains('ecom-mcenter-drawer-content'));
-  if(!modals.length)return '';
-  return (modals[modals.length-1].innerText||'').replace(/\s+/g,' ').trim().slice(0,180);
+  return modals.length?modals[modals.length-1]:null;
+ }
+ function blockingModalText(){
+  const modal=visibleModal();
+  if(!modal)return '';
+  return (modal.innerText||'').replace(/\s+/g,' ').trim().slice(0,180);
+ }
+ function isCheckingModal(modal,text){
+  if(!modal||!text)return false;
+  if(/^(?:价格风险校验中|风险校验中|正在校验|校验中|检查中|提交中|处理中|加载中)/.test(text)||/(?:价格风险校验中|风险校验中|正在校验价格)/.test(text)){
+   const actionBtns=all('button',modal).filter(b=>visible(b)&&!b.disabled&&(b.textContent||'').trim().length>0);
+   if(!actionBtns.length)return true;
+   if(actionBtns.every(b=>/^(?:取消|关闭)$/.test((b.textContent||'').trim())))return true;
+  }
+  return Boolean(modal.querySelector('[class*="spin-spinning"], [class*="loading"]'))&&text.length<30;
+ }
+ function findAutoConfirmButton(modal){
+  if(!modal)return null;
+  const rx=/^(?:确认提交|继续提交|仍要提交|确认创建|继续创建|仍要创建|确认发布|继续发布|确定|确认)$/;
+  const btns=all('button',modal).filter(b=>visible(b)&&!b.disabled&&rx.test((b.textContent||'').replace(/\s+/g,'').trim()));
+  return btns.length===1?btns[0]:null;
  }
  function commit(data){
   if(root.__ddCouponSubmit)return {state:'unknown'};
@@ -351,6 +370,9 @@
    couponName:root.__ddCouponProof.couponName,
    startUrl:location.href,
    clickedAt:Date.now(),
+   confirmClicks:0,
+   lastConfirmSig:'',
+   lastConfirmAt:0,
    result:'pending',
    error:'',
    observe:()=>{
@@ -364,7 +386,7 @@
   let scheduled=false;
   const observer=new MutationObserver(()=>{
    if(scheduled)return;scheduled=true;
-   setTimeout(()=>{scheduled=false;if(state.result==='pending')state.observe();},250);
+   setTimeout(()=>{scheduled=false;if(state.result==='pending')state.observe();},200);
   });
   root.__ddCouponSubmit=state;
   observer.observe(document.body,{childList:true,subtree:true,characterData:true});
@@ -380,9 +402,27 @@
   if(state?.token===data?.token){
    state.observe();
    if(state.result==='committed')return {state:'committed',message:'优惠券已确认提交成功'};
-   if(Date.now()-state.clickedAt>900){
-    const modalTxt=blockingModalText();
-    if(modalTxt)return {state:'needs_confirm',message:`提交后弹出提示框，已保留原页供你确认：${modalTxt}`};
+   if(Date.now()-state.clickedAt>600){
+    const modal=visibleModal();
+    if(modal){
+     const modalTxt=blockingModalText();
+     if(isCheckingModal(modal,modalTxt)){
+      return {state:'checking',message:`正在等待抖店校验：${modalTxt}`};
+     }
+     // Auto-click confirmation button (max 2 distinct confirmations) when requested by user.
+     const confirmBtn=findAutoConfirmButton(modal);
+     if(confirmBtn&&state.confirmClicks<2&&(modalTxt!==state.lastConfirmSig||Date.now()-state.lastConfirmAt>2500)){
+      state.confirmClicks++;
+      state.lastConfirmSig=modalTxt;
+      state.lastConfirmAt=Date.now();
+      confirmBtn.click();
+      return {state:'checking',message:`已自动确认「${(confirmBtn.textContent||'').trim()}」，等待提交结果…`};
+     }
+     if(Date.now()-state.lastConfirmAt>1200){
+      return {state:'needs_confirm',message:`提交后弹出提示框，已保留原页供你确认：${modalTxt}`};
+     }
+     return {state:'checking',message:'正在等待确认弹窗关闭…'};
+    }
     const errs=explainErrors();
     if(errs.length)return {state:'failed',message:`提交未通过：${errs[0]}`};
    }

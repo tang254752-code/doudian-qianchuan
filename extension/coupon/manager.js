@@ -149,7 +149,7 @@ async function waitTabReady(tabId){
   if(stopRequested)throw Error('已停止，当前页已保留');
   const tab=await chrome.tabs.get(tabId),raw=tab.pendingUrl||tab.url||'';
   if(raw.startsWith('https://fxg.jinritemai.com/')&&tab.status==='complete'&&!tab.pendingUrl)return tab;
-  await sleep(250);
+  await sleep(150);
  }
  throw Error('抖店优惠券页面加载超时，请打开原页检查登录状态');
 }
@@ -268,7 +268,7 @@ function formatBatchJson(){
  return JSON.stringify({
   tool:'doudian_coupon',
   version:ver,
-  moduleVersion:'0.1.2',
+  moduleVersion:'0.1.3',
   exportedAt:new Date().toISOString(),
   shop:model.shop||null,
   batchStartedAt:model.batchStartedAt?new Date(model.batchStartedAt).toISOString():null,
@@ -479,7 +479,7 @@ async function startBatch(){
     let res=await callPage(tab.id,'commit',{token:filled.token,shop:filled.shop});
     if(res?.state==='not-submitted')throw Error(res.message||'提交前复核未通过，未点击提交');
 
-    for(let poll=0;poll<50&&res?.state!=='committed';poll++){
+    for(let poll=0;poll<75&&res?.state!=='committed';poll++){
      await sleep(400);
      try{res=await callPage(tab.id,'commitState',{token:filled.token,shop:filled.shop});}
      catch{
@@ -488,6 +488,9 @@ async function startBatch(){
       if(u.startsWith('https://fxg.jinritemai.com/ffa/marketing/coupon')&&!u.includes('/coupon/detail')){
        res={state:'committed',message:'页面已跳转至优惠券管理，确认创建成功'};break;
       }
+     }
+     if(res?.state==='checking'&&res.message&&task.message!==res.message){
+      task.message=res.message;await persist();render();
      }
      if(res?.state==='needs_confirm'){
       task.status='needs_confirm';task.finishedAt=Date.now();task.durationMs=Math.max(0,task.finishedAt-task.startedAt);
