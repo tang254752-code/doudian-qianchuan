@@ -1,7 +1,9 @@
 'use strict';
 const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const STATE_KEY='dd_coupon_state_v3',OLD_KEYS=['dd_coupon_state_v2','dd_coupon_state_v1'],PROFILES_KEY='dd_coupon_profiles_v1';
-const STATUS_LABELS={queued:'待创建',opening:'打开页面中',filling:'正在填写',submitting:'正在提交',done:'已创建',needs_confirm:'待确认弹窗',error:'需检查',interrupted:'已停止'};
+const STATUS_LABELS={queued:'待创建',cleaning:'作废旧优惠中',verifying_risk:'价格风控核对',cleaned:'已清直降/礼金',opening:'打开页面中',filling:'正在填写',submitting:'正在提交',done:'已创建',needs_confirm:'待确认弹窗',error:'需检查',interrupted:'已停止'};
+const isEligibleStatus=st=>st==='queued'||st==='cleaned';
+const isRunningStatus=st=>['cleaning','verifying_risk','opening','filling','submitting'].includes(st);
 
 let model={
  shop:'',
@@ -12,7 +14,7 @@ let model={
  batchEndedAt:null,
  pausedAt:null
 };
-let shopProfiles={},busy=false,stopRequested=false,activeTask=null,workerWindowId=null,bpTimerId=null,ownsWorkspace=false,saveChain=Promise.resolve();
+let shopProfiles={},busy=false,stopRequested=false,activeTask=null,activeWorkTabId=null,currentPhaseTitle='',workerWindowId=null,bpTimerId=null,ownsWorkspace=false,saveChain=Promise.resolve();
 
 function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
 function sanitizeLogText(t){return String(t||'').replace(/([?&](?:token|sign|cookie|auth|ticket|session)=)[^&\s]+/gi,'$1***').replace(/\s+/g,' ').trim().slice(0,300);}
@@ -32,8 +34,8 @@ function persist(){
 }
 async function saveShopProfile(shop,cfg){
  const key=String(shop||'').trim();if(!key)return;
- const {credit,useTimeMode,validDays,autoRenew,quantityMode,totalAmount,perUser}=CouponCore.normalizeConfig(cfg);
- shopProfiles[key]={credit,useTimeMode,validDays,autoRenew,quantityMode,totalAmount,perUser};
+ const {credit,useTimeMode,validDays,autoRenew,quantityMode,totalAmount,perUser,invalidateFirst}=CouponCore.normalizeConfig(cfg);
+ shopProfiles[key]={credit,useTimeMode,validDays,autoRenew,quantityMode,totalAmount,perUser,invalidateFirst};
  await chrome.storage?.local?.set({[PROFILES_KEY]:shopProfiles}).catch(()=>{});
 }
 
@@ -46,6 +48,7 @@ function readConfigFromUI(){
   quantityMode:$('quantityMode').value,
   totalAmount:$('quantityMode').value==='limited'?Number($('totalAmountInput').value):model.config.totalAmount||999999,
   perUser:$('perUserSelect').value,
+  invalidateFirst:$('invalidateFirstInput')?$('invalidateFirstInput').checked:model.config.invalidateFirst!==false,
   followPages:$('followPages').checked
  });
 }
@@ -60,6 +63,7 @@ function syncUIFromConfig(){
  $('totalAmountInput').value=c.totalAmount;
  $('totalAmountWrap').hidden=c.quantityMode!=='limited';
  $('perUserSelect').value=c.perUser;
+ if($('invalidateFirstInput'))$('invalidateFirstInput').checked=c.invalidateFirst!==false;
  $('followPages').checked=c.followPages===true;
  if($('inlineIdsInput'))$('inlineIdsInput').value=model.inlineDraft||'';
  updateInlineCounter();
@@ -81,8 +85,8 @@ function flushInlineIdsToRows({announce=true}={}){
  if(!raw)return 0;
  const ids=CouponCore.parseProductIds(raw);
  if(!ids.length)return 0;
- const existingQueued=new Set(model.rows.filter(r=>r.status==='queued').map(r=>r.productId).filter(Boolean));
- const emptyRows=model.rows.filter(r=>r.status==='queued'&&!r.productId);
+ const existingQueued=new Set(model.rows.filter(r=>isEligibleStatus(r.status)).map(r=>r.productId).filter(Boolean));
+ const emptyRows=model.rows.filter(r=>isEligibleStatus(r.status)&&!r.productId);
  let filled=0,added=0,skippedDup=0;
  for(const id of ids){
   if(existingQueued.has(id)){skippedDup++;continue;}
@@ -143,15 +147,33 @@ async function focusTab(tabId){
   await chrome.windows.update(tab.windowId,{...(win?.state==='minimized'?{state:'normal'}:{}),focused:true});
  }catch{message('原标签页已关闭',true);}
 }
-async function waitTabReady(tabId){
+async function waitTabReady(tabId,expectedPathPrefix=''){
  const end=Date.now()+25000;
  while(Date.now()<end){
   if(stopRequested)throw Error('已停止，当前页已保留');
   const tab=await chrome.tabs.get(tabId),raw=tab.pendingUrl||tab.url||'';
-  if(raw.startsWith('https://fxg.jinritemai.com/')&&tab.status==='complete'&&!tab.pendingUrl)return tab;
+  if(raw.startsWith('https://fxg.jinritemai.com/')&&tab.status==='complete'&&!tab.pendingUrl){
+   if(!expectedPathPrefix)return tab;
+   try{if(new URL(tab.url||'').pathname.startsWith(expectedPathPrefix))return tab;}catch{}
+  }
   await sleep(150);
  }
- throw Error('抖店优惠券页面加载超时，请打开原页检查登录状态');
+ throw Error('抖店页面加载超时，请打开原页检查登录状态');
+}
+async function callPromoClean(tabId,method,args){
+ await chrome.scripting.executeScript({target:{tabId},files:['doudian/core.js','coupon/core.js','coupon/promo-clean.js']});
+ const res=await chrome.scripting.executeScript({
+  target:{tabId},
+  args:[method,args??null],
+  func:async(m,a)=>{
+   try{return {ok:true,value:await globalThis.DDCouponPromoClean[m](a)};}
+   catch(e){return {ok:false,error:e?.message||String(e)};}
+  }
+ });
+ const r=res?.[0]?.result;
+ if(r?.ok===false)throw Error(r.error);
+ if(r?.ok!==true)throw Error('营销活动页面未返回执行结果，请检查原页');
+ return r.value;
 }
 async function callPage(tabId,method,args){
  await chrome.scripting.executeScript({target:{tabId},files:['doudian/core.js','coupon/core.js','coupon/page.js']});
@@ -214,24 +236,25 @@ function renderBatchProgress(){
  box.hidden=false;
  const total=tasks.length;
  const doneTasks=tasks.filter(t=>t.status==='done');
- const doneCount=doneTasks.length;
- const active=activeTask&&tasks.includes(activeTask)?activeTask:(tasks.find(t=>['opening','filling','submitting','needs_confirm','error','interrupted'].includes(t.status))||null);
+ const cleanedOnlyDone=!busy&&tasks.length>0&&tasks.every(t=>t.status==='cleaned'||t.status==='done')&&!tasks.some(t=>t.status==='done');
+ const doneCount=cleanedOnlyDone?tasks.filter(t=>t.status==='cleaned').length:doneTasks.length;
+ const active=activeTask&&tasks.includes(activeTask)?activeTask:(tasks.find(t=>[...['cleaning','verifying_risk','opening','filling','submitting'],'needs_confirm','error','interrupted'].includes(t.status))||null);
  const isRunning=Boolean(busy&&!stopRequested);
- const isDone=!busy&&doneCount===total&&!tasks.some(taskNeedsAction);
+ const isDone=!busy&&(doneTasks.length===total||cleanedOnlyDone)&&!tasks.some(taskNeedsAction);
  const isPaused=!busy&&tasks.some(taskNeedsAction);
  const isStopped=!busy&&!isDone&&!isPaused;
  let partial=0;
- if(active&&active.status!=='done'){
-  partial={opening:0.2,filling:0.55,submitting:0.88}[active.status]||0;
+ if(active&&active.status!=='done'&&active.status!=='cleaned'){
+  partial={cleaning:0.15,verifying_risk:0.25,opening:0.35,filling:0.65,submitting:0.9}[active.status]||0;
  }
  const pct=total?Math.min(100,Math.round(((doneCount+partial)/total)*100)):0;
  const completedPct=total?Math.round((doneCount/total)*100):0;
  box.className='batch-progress '+(isDone?'is-done':isPaused||isStopped?'is-paused':'is-running');
  const titleEl=$('bpTitle'),pctEl=$('bpPercent'),fillEl=$('bpFill'),elapsedEl=$('bpElapsed'),rowTimerEl=$('bpRowTimer'),etaEl=$('bpEta'),stepEl=$('bpStep'),focusBtn=$('bpFocusBtn');
- if(isDone)titleEl.textContent=`已完成 ${doneCount} / ${total} 张`;
- else if(isPaused){const idx=active?tasks.indexOf(active)+1:0;titleEl.textContent=`已暂停 · ${idx?`第 ${idx} / ${total} 张`:''}${active?STATUS_LABELS[active.status]||'需处理':'需处理'}`;}
- else if(isStopped)titleEl.textContent=`已停止 · 完成 ${doneCount} / ${total} 张`;
- else titleEl.textContent=`正在创建 · 完成 ${doneCount} / ${total} 张`;
+ if(isDone)titleEl.textContent=cleanedOnlyDone?`已作废直降与礼金 ${doneCount} / ${total} 条`:`已完成 ${doneCount} / ${total} 张`;
+ else if(isPaused){const idx=active?tasks.indexOf(active)+1:0;titleEl.textContent=`已暂停 · ${idx?`第 ${idx} / ${total} 条`:''}${active?STATUS_LABELS[active.status]||'需处理':'需处理'}`;}
+ else if(isStopped)titleEl.textContent=`已停止 · 完成 ${doneCount} / ${total}`;
+ else titleEl.textContent=currentPhaseTitle||`正在创建 · 完成 ${doneCount} / ${total} 张`;
  pctEl.textContent=isRunning&&partial>0&&completedPct!==pct?`完成度 ${completedPct}%（进度 ${pct}%）`:`完成度 ${completedPct}%`;
  fillEl.style.width=`${isDone?100:Math.max(isRunning?4:0,pct)}%`;
  const now=Date.now();
@@ -248,7 +271,7 @@ function renderBatchProgress(){
   const avg=timed.reduce((a,b)=>a+b,0)/timed.length;
   etaEl.hidden=false;etaEl.textContent=`预计剩余 ~${formatDuration(avg*rem)}`;
  }else etaEl.hidden=true;
- if(isDone)stepEl.textContent='全部商品优惠券已创建并提交完成，后台窗口已自动关闭。';
+ if(isDone)stepEl.textContent=cleanedOnlyDone?'整批单品直降与新人礼金已作废，且价格风控复核无残留（可直接点「创建并提交」建券）。':'全部商品优惠券已创建并完成价格风控复核，后台窗口已自动关闭。';
  else if(active){
   const idx=tasks.indexOf(active)+1;
   stepEl.textContent=`第 ${idx} 张（${active.productId||'未填ID'}）${active.message?' · '+active.message:''}`;
@@ -268,7 +291,7 @@ function formatBatchJson(){
  return JSON.stringify({
   tool:'doudian_coupon',
   version:ver,
-  moduleVersion:'0.1.4',
+  moduleVersion:'0.1.5',
   exportedAt:new Date().toISOString(),
   shop:model.shop||null,
   batchStartedAt:model.batchStartedAt?new Date(model.batchStartedAt).toISOString():null,
@@ -277,7 +300,8 @@ function formatBatchJson(){
   summary:{
    total:tasks.length,
    done:tasks.filter(t=>t.status==='done').length,
-   queued:tasks.filter(t=>t.status==='queued').length,
+   cleaned:tasks.filter(t=>t.status==='cleaned').length,
+   queued:tasks.filter(t=>rIsQueuedOnly(t)).length,
    needsAction:tasks.filter(taskNeedsAction).length
   },
   tasks:tasks.map((t,i)=>({
@@ -287,10 +311,13 @@ function formatBatchJson(){
    credit:t.credit||model.config.credit,
    status:t.status,
    durationMs:Number.isFinite(t.durationMs)?t.durationMs:null,
+   promoClean:t.promoClean||null,
+   riskCheck:t.riskCheck||null,
    message:sanitizeLogText(t.message||'')
   }))
  },null,2);
 }
+function rIsQueuedOnly(t){return t?.status==='queued';}
 function renderLogs(force=false){
  const drawer=$('logsDrawer'),box=$('logs'),tasks=model.rows;
  if($('logsTitle'))$('logsTitle').textContent=`本批运行代码 (${tasks.length})`;
@@ -320,7 +347,7 @@ function render(){
  tbody.replaceChildren();
  for(const [i,row] of model.rows.entries()){
   const tr=node('tr');tr.dataset.id=row.id;
-  const editable=!busy&&row.status==='queued';
+  const editable=!busy&&isEligibleStatus(row.status);
 
   const tdCheck=node('td'),cb=node('input');
   cb.type='checkbox';cb.checked=Boolean(row.selected);cb.disabled=busy||row.status==='done';
@@ -351,7 +378,7 @@ function render(){
   if(row.tabId){
    const openBtn=node('button','打开原页','mini-link');openBtn.type='button';openBtn.onclick=()=>focusTab(row.tabId);actions.append(openBtn);
   }
-  if(!busy&&row.status!=='queued'){
+  if(!busy&&!isEligibleStatus(row.status)){
    const retryBtn=node('button',row.status==='done'?'再建一张':'重置重填','mini-link');retryBtn.type='button';
    retryBtn.onclick=()=>{
     if(row.status==='done'){
@@ -381,7 +408,7 @@ function render(){
 function update(){
  for(const el of document.querySelectorAll('[data-edit]'))el.disabled=busy||!ownsWorkspace;
  updateInlineCounter();
- const q=model.rows.filter(r=>r.status==='queued'),sel=q.filter(r=>r.selected),done=model.rows.filter(r=>r.status==='done').length,err=model.rows.filter(taskNeedsAction).length;
+ const q=model.rows.filter(r=>isEligibleStatus(r.status)),sel=q.filter(r=>r.selected),done=model.rows.filter(r=>r.status==='done').length,err=model.rows.filter(taskNeedsAction).length;
  const inlinePeek=peekInlineIds();
  const existingSelIds=new Set(sel.map(r=>r.productId).filter(Boolean));
  const extraInlineCount=inlinePeek.ids.filter(id=>!existingSelIds.has(id)).length;
@@ -394,7 +421,11 @@ function update(){
  $('summaryStat').textContent=`已选 ${sel.length} / 待建 ${q.length}（已成 ${done}）`;
  $('startBtn').disabled=busy||!ownsWorkspace||inlinePeek.invalid||effectiveReady===0;
  $('startBtn').textContent=effectiveReady>0?`创建并提交 (${effectiveReady})`:'创建并提交';
- $('runSummary').textContent=busy?'正在逐条创建优惠券…':`待建 ${q.length+extraInlineCount} · 已成 ${done}`+(err?` · 需查 ${err}`:'');
+ if($('invalidateOnlyBtn')){
+  $('invalidateOnlyBtn').disabled=busy||!ownsWorkspace||inlinePeek.invalid||effectiveReady===0;
+  $('invalidateOnlyBtn').textContent=effectiveReady>0?`仅作废直降与礼金 (${effectiveReady})`:'仅作废直降与礼金';
+ }
+ $('runSummary').textContent=busy?(currentPhaseTitle||'正在逐条创建优惠券…'):`待建 ${q.length+extraInlineCount} · 已成 ${done}`+(err?` · 需查 ${err}`:'');
  $('stopBtn').hidden=!busy;
  $('stopBtn').disabled=!busy||stopRequested;
  $('stopBtn').textContent=stopRequested?'停止中…':'停止';
@@ -419,7 +450,275 @@ async function closeOtherWorkerTabs(keepTabId,winId){
   }
  }catch{}
 }
-async function startBatch(){
+async function ensureWorkerPage(curTab,targetUrl){
+ const expectedPath=new URL(targetUrl).pathname;
+ if(curTab&&Number.isInteger(curTab.id)){
+  const existing=await chrome.tabs.get(curTab.id).catch(()=>null);
+  if(existing){
+   let samePath=false;
+   try{samePath=new URL(existing.url||'').pathname.startsWith(expectedPath)&&existing.status==='complete'&&!existing.pendingUrl;}catch{}
+   if(!samePath){
+    await chrome.tabs.update(existing.id,{url:targetUrl});
+    await waitTabReady(existing.id,expectedPath);
+   }
+   activeWorkTabId=existing.id;
+   return existing;
+  }
+ }
+ const opened=await openWorkerTab(targetUrl,{active:false});
+ activeWorkTabId=opened.id;
+ await closeOtherWorkerTabs(opened.id,opened.windowId);
+ await waitTabReady(opened.id,expectedPath);
+ return opened;
+}
+
+function lockShopIfEmpty(shop,cfg){
+ if(!model.shop&&shop){
+  model.shop=shop;
+  $('shopPill').textContent=`已锁定：${shop}`;
+  $('shopPill').title=shop;
+  $('shopPill').className='source-pill is-ok';
+  void saveShopProfile(shop,cfg);
+ }
+}
+
+async function runPromoInvalidationPhase(targets,cfg,{onlyInvalidate=false}={}){
+ let workTab=null;
+ const invalidatedGiftIds=new Set();
+ const invalidatedDiscountIds=new Set();
+ const overlays=new Map();
+ const hadActivePromo=new Set();
+ let totalGiftsInvalidated=0,totalDiscountsInvalidated=0;
+
+ try{
+  // Step 1: Query 价格风控 -> 叠加详情 for all targets to extract 新人礼金 IDs & 单品直降 IDs
+  currentPhaseTitle=`阶段 1 · 正在价格风控查询叠加详情 (0/${targets.length})…`;
+  render();
+  workTab=await ensureWorkerPage(workTab,CouponCore.PRICE_RISK_URL);
+
+  for(let i=0;i<targets.length;i++){
+   if(stopRequested)throw Error('已停止，当前页已保留');
+   const task=targets[i];
+   activeTask=task;
+   if(!Number.isFinite(task.startedAt))task.startedAt=Date.now();
+   delete task.finishedAt;delete task.durationMs;
+   task.tabId=workTab.id;
+   task.status='cleaning';
+   currentPhaseTitle=`阶段 1 · 价格风控查活动 (${i+1}/${targets.length})…`;
+   task.message='正在价格风控查询「叠加详情」…';
+   await persist();render();
+
+   const ov=await callPromoClean(workTab.id,'inspectProductOverlay',{
+    productId:task.productId,
+    expectedShop:model.shop||''
+   });
+   lockShopIfEmpty(ov?.shop,cfg);
+   overlays.set(task.productId,ov);
+   if(ov.giftIds.length||ov.discountIds.length)hadActivePromo.add(task.productId);
+   task.promoClean={
+    foundInPriceRisk:ov.found,
+    discoveredGiftIds:ov.giftIds,
+    discoveredDiscountIds:ov.discountIds,
+    existingCouponCount:ov.couponCount||0,
+    giftInvalidated:0,
+    discountInvalidated:0
+   };
+   task.message=ov.giftIds.length||ov.discountIds.length
+    ?`查到礼金 ${ov.giftIds.length} 个、直降 ${ov.discountIds.length} 个，待统一作废`
+    :'当前无叠加的新人礼金/单品直降';
+   await persist();render();
+  }
+
+  // Step 2: Invalidate unique 新人礼金 activity IDs (deduplicated across batch!)
+  const uniqueGiftIds=[...new Set([...overlays.values()].flatMap(o=>o.giftIds))];
+  if(uniqueGiftIds.length>0){
+   if(stopRequested)throw Error('已停止，当前页已保留');
+   workTab=await ensureWorkerPage(workTab,CouponCore.GIFT_HOME_URL);
+   for(let gIdx=0;gIdx<uniqueGiftIds.length;gIdx++){
+    if(stopRequested)throw Error('已停止，当前页已保留');
+    const gid=uniqueGiftIds[gIdx];
+    if(invalidatedGiftIds.has(gid))continue;
+    const ownerTask=targets.find(t=>(overlays.get(t.productId)?.giftIds||[]).includes(gid))||targets[0];
+    activeTask=ownerTask;
+    ownerTask.tabId=workTab.id;
+    ownerTask.status='cleaning';
+    currentPhaseTitle=`阶段 1 · 作废新人礼金 (${gIdx+1}/${uniqueGiftIds.length})…`;
+    ownerTask.message=`正在作废新人礼金（ID:${gid}）…`;
+    await persist();render();
+
+    const gRes=await callPromoClean(workTab.id,'invalidateGiftById',{
+     activityId:gid,
+     expectedShop:model.shop||''
+    });
+    lockShopIfEmpty(gRes?.shop,cfg);
+    invalidatedGiftIds.add(gid);
+    if(gRes.invalidated)totalGiftsInvalidated++;
+    for(const t of targets){
+     if((overlays.get(t.productId)?.giftIds||[]).includes(gid)){
+      if(t.promoClean&&gRes.invalidated)t.promoClean.giftInvalidated=(t.promoClean.giftInvalidated||0)+1;
+      t.message=gRes.invalidated?`已作废新人礼金（ID:${gid}）`:`新人礼金（ID:${gid}）此前已失效，自动跳过`;
+     }
+    }
+    await persist();render();
+   }
+  }
+
+  // Step 3: Invalidate 单品直降 by 商品ID (auto-skips already invalidated batch activities!)
+  if(stopRequested)throw Error('已停止，当前页已保留');
+  workTab=await ensureWorkerPage(workTab,CouponCore.DISCOUNT_HOME_URL);
+  for(let i=0;i<targets.length;i++){
+   if(stopRequested)throw Error('已停止，当前页已保留');
+   const task=targets[i];
+   activeTask=task;
+   task.tabId=workTab.id;
+   task.status='cleaning';
+   currentPhaseTitle=`阶段 1 · 作废单品直降 (${i+1}/${targets.length})…`;
+   const ov=overlays.get(task.productId);
+   // Fast deduplication skip if every discovered discount ID on this product was already confirmed invalidated
+   if(ov&&ov.found&&ov.discountIds.length>0&&ov.discountIds.every(id=>invalidatedDiscountIds.has(id))){
+    task.message='同批单品直降已随前序商品作废，自动跳过';
+    await persist();render();
+    continue;
+   }
+   task.message=`正在查询并作废商品 ${task.productId} 的单品直降…`;
+   await persist();render();
+
+   const dRes=await callPromoClean(workTab.id,'invalidateDiscountsByProduct',{
+    productId:task.productId,
+    expectedShop:model.shop||''
+   });
+   lockShopIfEmpty(dRes?.shop,cfg);
+   if(dRes.invalidatedCount>0){
+    totalDiscountsInvalidated+=dRes.invalidatedCount;
+    hadActivePromo.add(task.productId);
+    if(task.promoClean)task.promoClean.discountInvalidated=dRes.invalidatedCount;
+    for(const id of (ov?.discountIds||[]))if(id)invalidatedDiscountIds.add(id);
+    for(const rk of (dRes.invalidatedKeys||[])){
+     for(const o2 of overlays.values()){
+      for(const did of (o2.discountIds||[])){
+       if(did&&(rk===did||rk.startsWith(did)||rk.includes(did)))invalidatedDiscountIds.add(did);
+      }
+     }
+    }
+    task.message=`已作废单品直降 ${dRes.invalidatedCount} 个`;
+   }else{
+    task.message=ov?.giftIds?.length?'新人礼金已作废，无进行中单品直降':'无进行中直降与礼金，自动跳过';
+   }
+   await persist();render();
+  }
+
+  // Step 4: Pre-coupon fail-closed 价格风控 verification (all targets when onlyInvalidate, else any product that had active promos)
+  const verifyTargets=onlyInvalidate?targets:targets.filter(t=>hadActivePromo.has(t.productId));
+  if(verifyTargets.length>0){
+   if(stopRequested)throw Error('已停止，当前页已保留');
+   await sleep(1000);
+   workTab=await ensureWorkerPage(workTab,CouponCore.PRICE_RISK_URL);
+   for(let i=0;i<verifyTargets.length;i++){
+    if(stopRequested)throw Error('已停止，当前页已保留');
+    const task=verifyTargets[i];
+    activeTask=task;
+    task.tabId=workTab.id;
+    task.status='verifying_risk';
+    currentPhaseTitle=`阶段 1 · 价格风控复核 (${i+1}/${verifyTargets.length})…`;
+    task.message='正在回价格风控核对直降与礼金已全部失效…';
+    await persist();render();
+
+    let checkOv=await callPromoClean(workTab.id,'inspectProductOverlay',{
+     productId:task.productId,
+     expectedShop:model.shop||''
+    });
+    if(checkOv.giftIds.length>0||checkOv.discountIds.length>0){
+     await sleep(1800);
+     checkOv=await callPromoClean(workTab.id,'inspectProductOverlay',{
+      productId:task.productId,
+      expectedShop:model.shop||''
+     });
+    }
+    if(checkOv.giftIds.length>0||checkOv.discountIds.length>0){
+     const rem=[...checkOv.giftIds.map(x=>`礼金:${x}`),...checkOv.discountIds.map(x=>`直降:${x}`)].join('、');
+     throw Error(`价格风控复核发现商品 ${task.productId} 仍残留未失效活动（${rem}），已暂停以免叠加亏本`);
+    }
+    task.riskCheck={stage:'pre_coupon',clean:true,minPriceText:checkOv.minPriceText||'',riskFlags:checkOv.riskFlags||[]};
+    if(onlyInvalidate){
+     task.status='cleaned';
+     task.selected=true;
+     task.tabId=null;
+     task.finishedAt=Date.now();
+     task.durationMs=Number.isFinite(task.startedAt)?Math.max(0,task.finishedAt-task.startedAt):null;
+     task.message=`已清净直降与礼金，价格风控复核通过${checkOv.minPriceText?`（最低到手 ${checkOv.minPriceText}）`:''}`;
+    }else{
+     task.message='直降与礼金已确认失效，准备创建优惠券…';
+    }
+    await persist();render();
+   }
+  }
+
+  return {workTab,totalGiftsInvalidated,totalDiscountsInvalidated};
+ }catch(e){
+  if(activeTask){
+   activeTask.finishedAt=Date.now();
+   activeTask.durationMs=Number.isFinite(activeTask.startedAt)?Math.max(0,activeTask.finishedAt-activeTask.startedAt):null;
+   activeTask.status=stopRequested?'interrupted':'error';
+   activeTask.selected=false;
+   activeTask.message=e?.message||String(e);
+   if(workTab?.id)activeTask.tabId=workTab.id;
+  }
+  model.pausedAt=Date.now();
+  await persist();render();
+  throw e;
+ }
+}
+
+async function runFinalPriceRiskVerify(doneTargets,cfg,initialTab=null){
+ if(!doneTargets.length||stopRequested)return {warnings:[]};
+ let workTab=initialTab;
+ const warnings=[];
+ try{
+  await sleep(1000);
+  workTab=await ensureWorkerPage(workTab,CouponCore.PRICE_RISK_URL);
+  for(let i=0;i<doneTargets.length;i++){
+   if(stopRequested)break;
+   const task=doneTargets[i];
+   activeTask=task;
+   currentPhaseTitle=`终检 · 回价格风控核对 (${i+1}/${doneTargets.length})…`;
+   const prevMsg=task.message||'已创建';
+   task.status='verifying_risk';
+   task.message=`${prevMsg} · 正在价格风控终检…`;
+   render();
+
+   const ov=await callPromoClean(workTab.id,'inspectProductOverlay',{
+    productId:task.productId,
+    expectedShop:model.shop||''
+   });
+   lockShopIfEmpty(ov?.shop,cfg);
+   const residual=[...ov.giftIds.map(x=>`礼金:${x}`),...ov.discountIds.map(x=>`直降:${x}`)];
+   const riskFlags=ov.riskFlags||[];
+   task.riskCheck={
+    stage:'post_coupon',
+    clean:residual.length===0,
+    residual,
+    minPriceText:ov.minPriceText||'',
+    riskFlags,
+    couponCount:ov.couponCount||0
+   };
+   task.status='done';
+   task.tabId=null;
+   if(residual.length>0||riskFlags.length>0){
+    const warnNote=[residual.length?`残留 ${residual.join('/')}`:'',riskFlags.length?`风控:${riskFlags.join('/')}`:''].filter(Boolean).join('，');
+    warnings.push(`商品 ${task.productId}（${warnNote}）`);
+    task.message=`${prevMsg} · ⚠ 风控终检：${warnNote}${ov.minPriceText?`（到手 ${ov.minPriceText}）`:''}`;
+   }else{
+    task.message=`${prevMsg} · 风控终检通过${ov.minPriceText?`（到手 ${ov.minPriceText}）`:''}`;
+   }
+   await persist();render();
+  }
+ }finally{
+  if(workTab?.id){await closeTabSafe(workTab.id);activeWorkTabId=null;}
+ }
+ return {warnings};
+}
+
+async function startBatch({onlyInvalidate=false}={}){
  if(busy||!ownsWorkspace)return;
  const cfg=readConfigFromUI();
  model.config=cfg;
@@ -429,8 +728,8 @@ async function startBatch(){
   flushInlineIdsToRows({announce:false});
   render();
  }
- const targets=model.rows.filter(r=>r.status==='queued'&&r.selected);
- if(!targets.length)throw Error('请先填写已创建商品的 ID');
+ const targets=model.rows.filter(r=>isEligibleStatus(r.status)&&r.selected);
+ if(!targets.length)throw Error('请先填写或勾选要处理的商品 ID');
  const seenIds=new Set();
  for(const [idx,row] of targets.entries()){
   const pid=String(row.productId||'').trim();
@@ -441,17 +740,55 @@ async function startBatch(){
   row.credit=row.customCredit!==''?CouponCore.validateCredit(row.customCredit):cfg.credit;
  }
 
- busy=true;stopRequested=false;
+ busy=true;stopRequested=false;currentPhaseTitle='';activeWorkTabId=null;
  model.batchStartedAt=Date.now();delete model.batchEndedAt;delete model.pausedAt;
  await persist();render();
 
  let deferredCloseTabId=null;
+ let cleanResult=null;
+ let finalVerifyWarnings=[];
  try{
+  if(onlyInvalidate||cfg.invalidateFirst){
+   try{
+    cleanResult=await runPromoInvalidationPhase(targets,cfg,{onlyInvalidate});
+    if(cleanResult?.workTab?.id){
+     if(onlyInvalidate){
+      await closeTabSafe(cleanResult.workTab.id);
+      activeWorkTabId=null;
+     }else{
+      deferredCloseTabId=cleanResult.workTab.id;
+      for(const t of targets)if(t.tabId===deferredCloseTabId)t.tabId=null;
+     }
+    }
+   }catch(e){
+    if(!stopRequested){
+     notifyUser('作废直降/礼金已暂停',e?.message||String(e));
+     message(`作废阶段暂停：${e?.message||String(e)}（尚未创建优惠券，原页已保留供核对）`,true);
+     return;
+    }
+   }
+  }
+
+  if(onlyInvalidate){
+   if(stopRequested){
+    model.pausedAt=Date.now();await persist();render();
+    message('已按请求停止作废流程。');
+   }else{
+    model.batchEndedAt=Date.now();await persist();render();
+    const gCnt=cleanResult?.totalGiftsInvalidated||0,dCnt=cleanResult?.totalDiscountsInvalidated||0;
+    notifyUser('直降与礼金作废完成',`已核对 ${targets.length} 个商品（作废礼金 ${gCnt} 个、直降 ${dCnt} 个），价格风控复核通过`);
+    message(`已完成！共核对 ${targets.length} 个商品（作废新人礼金 ${gCnt} 个、单品直降 ${dCnt} 个），并已回价格风控复核无残留；可直接点「创建并提交」建券。`);
+   }
+   return;
+  }
+
   for(let i=0;i<targets.length;i++){
    const task=targets[i],isLast=i===targets.length-1;
    if(stopRequested)break;
    activeTask=task;
-   task.startedAt=Date.now();delete task.finishedAt;delete task.durationMs;
+   currentPhaseTitle=`阶段 2 · 正在创建优惠券 (${i+1}/${targets.length})…`;
+   if(!Number.isFinite(task.startedAt))task.startedAt=Date.now();
+   delete task.finishedAt;delete task.durationMs;
    task.status='opening';task.message='正在后台打开新建优惠券页面…';
    await persist();render();
 
@@ -459,13 +796,14 @@ async function startBatch(){
    try{
     const rowCfg={...cfg,credit:task.credit||cfg.credit};
     tab=await openWorkerTab(CouponCore.CREATE_URL,{active:false});
+    activeWorkTabId=tab.id;
     task.tabId=tab.id;
     // Always keep only the newest tab inside our dedicated worker window (never touches user's normal windows).
     if(deferredCloseTabId&&deferredCloseTabId!==tab.id){await closeTabSafe(deferredCloseTabId);deferredCloseTabId=null;}
     await closeOtherWorkerTabs(tab.id,tab.windowId);
     await persist();
 
-    await waitTabReady(tab.id);
+    await waitTabReady(tab.id,'/ffa/marketing/coupon');
     if(stopRequested)throw Error('已停止，当前页已保留');
 
     task.status='filling';
@@ -478,13 +816,7 @@ async function startBatch(){
      expectedShop:model.shop||''
     });
     task.couponName=filled?.couponName||'';
-    if(!model.shop&&filled?.shop){
-     model.shop=filled.shop;
-     $('shopPill').textContent=`已锁定：${filled.shop}`;
-     $('shopPill').title=filled.shop;
-     $('shopPill').className='source-pill is-ok';
-     await saveShopProfile(filled.shop,cfg);
-    }
+    lockShopIfEmpty(filled?.shop,cfg);
     if(stopRequested)throw Error('已填写完成，按你的停止指令未提交（原页已保留）');
 
     task.status='submitting';task.message='核对通过，正在自动点击「提交」…';
@@ -535,6 +867,9 @@ async function startBatch(){
     if(!isLast&&!stopRequested){
      deferredCloseTabId=tab.id;
      task.tabId=null;
+    }else if(cfg.invalidateFirst&&!stopRequested){
+     deferredCloseTabId=tab.id;
+     task.tabId=null;
     }else{
      await closeTabSafe(tab.id);
      task.tabId=null;
@@ -556,9 +891,25 @@ async function startBatch(){
     break;
    }
   }
+
+  // Phase 3: Final post-coupon 价格风控 verification ("最后再去价格风控核对一次")
+  const doneTargets=targets.filter(t=>t.status==='done');
+  if(!stopRequested&&cfg.invalidateFirst&&doneTargets.length>0){
+   let keepTab=null;
+   if(deferredCloseTabId){
+    keepTab=await chrome.tabs.get(deferredCloseTabId).catch(()=>null);
+    deferredCloseTabId=null;
+   }
+   try{
+    const finalRes=await runFinalPriceRiskVerify(doneTargets,cfg,keepTab);
+    finalVerifyWarnings=finalRes.warnings||[];
+   }catch(verifyErr){
+    finalVerifyWarnings=[`价格风控终检未完成：${verifyErr?.message||String(verifyErr)}`];
+   }
+  }
  }finally{
   if(deferredCloseTabId){await closeTabSafe(deferredCloseTabId);deferredCloseTabId=null;}
-  activeTask=null;busy=false;
+  activeTask=null;activeWorkTabId=null;currentPhaseTitle='';busy=false;
   render();
  }
 
@@ -568,8 +919,15 @@ async function startBatch(){
  }else{
   model.batchEndedAt=Date.now();await persist();render();
   const doneCount=targets.filter(t=>t.status==='done').length;
-  notifyUser('抖店优惠券创建完成',`已自动创建并提交 ${doneCount} 张商品优惠券`);
-  message(`已完成！共创建并提交 ${doneCount} 张商品优惠券（后台窗口已自动关闭）。`);
+  const gCnt=cleanResult?.totalGiftsInvalidated||0,dCnt=cleanResult?.totalDiscountsInvalidated||0;
+  const cleanNote=cfg.invalidateFirst?`（前置作废礼金 ${gCnt} 个、直降 ${dCnt} 个，并已完成价格风控终检）`:'';
+  if(finalVerifyWarnings.length){
+   notifyUser('优惠券已建完 · 请留意风控提示',finalVerifyWarnings.slice(0,2).join('；'));
+   message(`已创建 ${doneCount} 张优惠券${cleanNote}，但价格风控终检发现提示：${finalVerifyWarnings.join('；')}`,true);
+  }else{
+   notifyUser('抖店优惠券创建完成',`已创建 ${doneCount} 张商品优惠券${cleanNote}`);
+   message(`已完成！共创建并提交 ${doneCount} 张商品优惠券${cleanNote}（后台窗口已自动关闭）。`);
+  }
  }
 }
 
@@ -577,19 +935,21 @@ function couponPanelState(tabId){
  const tasks=model.rows;
  const total=tasks.length;
  const done=tasks.filter(t=>t.status==='done').length;
+ const cleanedOnly=!busy&&total>0&&tasks.every(t=>t.status==='cleaned')&&done===0;
+ const completedCount=cleanedOnly?total:done;
  const errTask=tasks.find(taskNeedsAction)||null;
- const active=activeTask&&tasks.includes(activeTask)?activeTask:(tasks.find(t=>['opening','filling','submitting'].includes(t.status))||errTask||null);
+ const active=activeTask&&tasks.includes(activeTask)?activeTask:(tasks.find(t=>isRunningStatus(t.status))||errTask||null);
  const isRunning=Boolean(busy&&!stopRequested);
- const isDone=!busy&&total>0&&done===total&&!errTask;
+ const isDone=!busy&&total>0&&(done===total||cleanedOnly)&&!errTask;
  const isError=!busy&&Boolean(errTask);
  const mode=isRunning?'running':isError?(errTask.status==='needs_confirm'?'paused':'error'):isDone?'done':'idle';
- const partial=active&&active.status!=='done'?({opening:0.2,filling:0.55,submitting:0.88}[active.status]||0):0;
- const pct=isDone?100:(total?Math.min(100,Math.round(((done+partial)/total)*100)):0);
+ const partial=active&&active.status!=='done'&&active.status!=='cleaned'?({cleaning:0.15,verifying_risk:0.25,opening:0.35,filling:0.65,submitting:0.9}[active.status]||0):0;
+ const pct=isDone?100:(total?Math.min(100,Math.round(((completedCount+partial)/total)*100)):0);
  const now=Date.now();
  const bStart=Number.isFinite(model.batchStartedAt)?model.batchStartedAt:0;
  const bEnd=isDone&&Number.isFinite(model.batchEndedAt)?model.batchEndedAt:(isError&&Number.isFinite(model.pausedAt)?model.pausedAt:now);
  const elapsedMs=bStart?Math.max(0,bEnd-bStart):0;
- const canResume=!busy&&(tasks.some(t=>t.status==='queued'&&t.selected)||Boolean(tabId&&tasks.some(t=>t.tabId===tabId&&taskNeedsAction(t))));
+ const canResume=!busy&&(tasks.some(t=>isEligibleStatus(t.status)&&t.selected)||Boolean(tabId&&tasks.some(t=>t.tabId===tabId&&taskNeedsAction(t))));
  const activeIdx=active?tasks.indexOf(active)+1:0;
  return {
   connected:true,
@@ -597,13 +957,13 @@ function couponPanelState(tabId){
   stopping:busy&&stopRequested,
   mode,
   total,
-  done,
+  done:completedCount,
   pct,
   elapsedMs,
   elapsedText:bStart?formatDuration(elapsedMs):'',
   shop:model.shop||'',
-  summary:isDone?`已完成 ${done}/${total}`:isRunning?`创建中 ${done}/${total}`:isError?`已暂停 ${done}/${total}`:`待建 ${tasks.filter(t=>t.status==='queued').length} · 已成 ${done}`,
-  current:active?`第 ${activeIdx} 张（${active.productId||'未填ID'}）`:'',
+  summary:isDone?(cleanedOnly?`已清直降/礼金 ${total}/${total}`:`已完成 ${done}/${total}`):isRunning?(currentPhaseTitle||`执行中 ${done}/${total}`):isError?`已暂停 ${done}/${total}`:`待建 ${tasks.filter(t=>isEligibleStatus(t.status)).length} · 已成 ${done}`,
+  current:active?`第 ${activeIdx} 条（${active.productId||'未填ID'}）`:'',
   step:active?.message||$('message')?.textContent||'',
   fault:isError?(errTask.message||'存在待处理优惠券'):'',
   faultTone:errTask?.status==='needs_confirm'?'warn':'error',
@@ -616,22 +976,26 @@ function couponPanelState(tabId){
 function requestCouponStop(){
  if(!busy)return;
  stopRequested=true;
- if(activeTask?.tabId)callPage(activeTask.tabId,'cancelFill').catch(()=>{});
+ const tid=activeWorkTabId||activeTask?.tabId;
+ if(tid){
+  callPage(tid,'cancelFill').catch(()=>{});
+  callPromoClean(tid,'cancel').catch(()=>{});
+ }
  update();
- message('正在停止… 尚未点击提交的页面将停下并保留原页。');
+ message('正在停止… 当前步骤将尽快停下并保留原页。');
 }
 function resumeCouponFromPanel(tabId){
  if(busy||!ownsWorkspace)return;
  // Only auto-reset pre-submit failures; never blindly recreate a row in needs_confirm (submit may already have succeeded).
  const tabRow=Number.isInteger(tabId)?model.rows.find(t=>t.tabId===tabId&&['error','interrupted'].includes(t.status)):null;
  if(tabRow){tabRow.status='queued';tabRow.selected=true;tabRow.message='';void persist();render();}
- if(!$('startBtn').disabled)run(startBatch)();
+ if(!$('startBtn').disabled)run(()=>startBatch({onlyInvalidate:false}))();
 }
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
  if(msg?.type!=='coupon-manager'||sender.id!==chrome.runtime.id||sender.tab||!ownsWorkspace)return;
  if(!['status','start','stop','resume'].includes(msg.action))return;
  if(msg.action==='stop')requestCouponStop();
- if(msg.action==='start'&&!$('startBtn').disabled)run(startBatch)();
+ if(msg.action==='start'&&!$('startBtn').disabled)run(()=>startBatch({onlyInvalidate:false}))();
  if(msg.action==='resume')resumeCouponFromPanel(msg.tabId);
  reply(couponPanelState(msg.tabId));
 });
@@ -649,8 +1013,8 @@ function bindEvents(){
    persist();render();
   }catch(e){message(e.message,true);}
  };
- for(const id of ['creditInput','useTimeMode','validDaysInput','quantityMode','totalAmountInput','perUserSelect','autoRenewInput','followPages']){
-  $(id).addEventListener('change',onCfgChange);
+ for(const id of ['creditInput','useTimeMode','validDaysInput','quantityMode','totalAmountInput','perUserSelect','autoRenewInput','invalidateFirstInput','followPages']){
+  if($(id))$(id).addEventListener('change',onCfgChange);
  }
  $('inlineIdsInput').addEventListener('input',()=>{
   model.inlineDraft=$('inlineIdsInput').value;
@@ -672,7 +1036,7 @@ function bindEvents(){
   persist();render();message('已清空商品优惠券清单。');
  };
  $('selectAll').onchange=()=>{
-  for(const r of model.rows)if(r.status==='queued')r.selected=$('selectAll').checked;
+  for(const r of model.rows)if(isEligibleStatus(r.status))r.selected=$('selectAll').checked;
   persist();render();
  };
  $('helpBtn').onclick=()=>$('helpDialog').showModal();
@@ -685,7 +1049,8 @@ function bindEvents(){
   try{await navigator.clipboard.writeText(txt);btn.textContent='已复制 ✓';setTimeout(()=>{btn.textContent='复制 JSON';},1500);message('已复制本批运行代码（JSON）。');}
   catch{prompt('请 Ctrl+C 复制运行代码：',txt);}
  };
- $('startBtn').onclick=run(startBatch);
+ if($('invalidateOnlyBtn'))$('invalidateOnlyBtn').onclick=run(()=>startBatch({onlyInvalidate:true}));
+ $('startBtn').onclick=run(()=>startBatch({onlyInvalidate:false}));
  $('stopBtn').onclick=requestCouponStop;
  window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue='';}});
 }
@@ -701,9 +1066,9 @@ async function init(){
    model.config=CouponCore.normalizeConfig(rawState.config||{});
    if(Array.isArray(rawState.rows)){
     model.rows=rawState.rows.map(r=>{
-     const next={id:r.id||crypto.randomUUID(),productId:String(r.productId||''),customCredit:String(r.customCredit||''),status:r.status||'queued',selected:r.selected!==false,couponName:r.couponName||'',message:r.message||'',tabId:r.tabId??null,startedAt:r.startedAt??null,finishedAt:r.finishedAt??null,durationMs:r.durationMs??null};
-     if(['opening','filling','submitting'].includes(next.status)){
-      next.status='interrupted';next.selected=false;next.message='上次工作台关闭中断，请先核对优惠券管理';
+     const next={id:r.id||crypto.randomUUID(),productId:String(r.productId||''),customCredit:String(r.customCredit||''),status:r.status||'queued',selected:r.selected!==false,couponName:r.couponName||'',message:r.message||'',tabId:r.tabId??null,startedAt:r.startedAt??null,finishedAt:r.finishedAt??null,durationMs:r.durationMs??null,promoClean:r.promoClean||null,riskCheck:r.riskCheck||null};
+     if(isRunningStatus(next.status)){
+      next.status='interrupted';next.selected=false;next.message='上次工作台关闭中断，请先核对营销活动或优惠券管理';
      }
      return next;
     });

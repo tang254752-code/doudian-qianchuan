@@ -182,8 +182,8 @@ button:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
   display:inline-block;font-size:12px;font-weight:500;line-height:1.3;
   border-radius:6px;padding:2px 8px;background:var(--pill-bg);color:var(--text-secondary);border:1px solid var(--border);
 }
-.status-badge.opening,.status-badge.filling,.status-badge.submitting{background:var(--info-bg);color:var(--info-text);border-color:var(--info-border)}
-.status-badge.done{background:var(--ok-bg);color:var(--ok-text);border-color:var(--ok-border)}
+.status-badge.opening,.status-badge.filling,.status-badge.submitting,.status-badge.cleaning,.status-badge.verifying_risk{background:var(--info-bg);color:var(--info-text);border-color:var(--info-border)}
+.status-badge.done,.status-badge.cleaned{background:var(--ok-bg);color:var(--ok-text);border-color:var(--ok-border)}
 .status-badge.error,.status-badge.interrupted,.status-badge.needs_confirm{background:var(--warn-bg);color:var(--warn-text);border-color:var(--warn-border)}
 .row-msg{font-size:11.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row-msg.is-err{color:var(--danger)}
@@ -207,6 +207,14 @@ button:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
   font-size:12px;color:var(--text-muted);background:var(--surface-subtle);border:1px dashed var(--border-strong);
   border-radius:8px;padding:6px 10px;text-align:center;
 }
+.preclean-box{
+  display:flex;flex-direction:column;gap:5px;padding:9px 11px;border-radius:9px;
+  background:var(--accent-card-bg,var(--surface-subtle));border:1px solid var(--accent-soft-border,var(--border-strong));
+}
+.preclean-toggle{
+  display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;user-select:none;
+}
+.preclean-hint{font-size:11.5px;line-height:1.45;color:var(--text-muted)}
 .side-sep{border:0;border-top:1px solid var(--border);margin:12px 0}
 .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .field-label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--text-muted);min-width:0}

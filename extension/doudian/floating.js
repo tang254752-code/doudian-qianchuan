@@ -160,7 +160,7 @@
     const isCoupon = activeTool === 'coupon';
     const st = states[activeTool];
     const modName = isCoupon ? '抖店优惠券' : '抖店相似品';
-    const modVer = isCoupon ? '0.1.4' : '0.3.31';
+    const modVer = isCoupon ? '0.1.5' : '0.3.31';
 
     moreWrap.querySelectorAll('.dd-switch-btn').forEach(btn => {
       btn.classList.toggle('is-active', btn.dataset.tool === activeTool);

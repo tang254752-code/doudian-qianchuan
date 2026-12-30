@@ -2,6 +2,9 @@
  'use strict';
  const CREATE_URL='https://fxg.jinritemai.com/ffa/marketing/coupon/detail?type=1&categorySource=2&scope=all';
  const MANAGE_URL='https://fxg.jinritemai.com/ffa/marketing/coupon/home?tab=manage&list_tab=coupon&data_tab=coupon';
+ const PRICE_RISK_URL='https://fxg.jinritemai.com/ffa/marketing/price-risk';
+ const GIFT_HOME_URL='https://fxg.jinritemai.com/ffa/marketing/union/allowance/home';
+ const DISCOUNT_HOME_URL='https://fxg.jinritemai.com/ffa/marketing/tools/limitsales';
  const PER_USER_VALUES=['1','2','3','4','5','6','7','8','9','10','unlimited'];
 
  function perUserLabel(value){
@@ -30,6 +33,7 @@
   const totalAmount=Number(raw.totalAmount??999999);
   if(quantityMode==='limited'&&(!Number.isInteger(totalAmount)||totalAmount<1||totalAmount>99999999))throw Error('券发放数量需为 1～99999999 的整数');
   const perUser=normalizePerUser(raw.perUser??'10');
+  const invalidateFirst=raw.invalidateFirst!==false;
   const followPages=raw.followPages===true;
   return {
    credit,
@@ -39,6 +43,7 @@
    quantityMode,
    totalAmount:quantityMode==='limited'?totalAmount:999999,
    perUser,
+   invalidateFirst,
    followPages
   };
  }
@@ -51,7 +56,31 @@
   }
   return out;
  }
- const api={CREATE_URL,MANAGE_URL,PER_USER_VALUES,perUserLabel,normalizePerUser,validateCredit,normalizeConfig,parseProductIds};
+ function classifyOverlayRow(row={}){
+  const cells=Array.isArray(row.cells)?row.cells.map(c=>String(c||'').replace(/\s+/g,' ').trim()):[];
+  if(cells.length<2)return null;
+  const typeText=cells[0],nameText=cells[1];
+  if(typeText==='活动类型'&&nameText==='活动名称')return null;
+  const keyStr=String(row.rowKey||'').trim();
+  const idFromCell=nameText.match(/ID\s*[：:]\s*(\d{8,32})/i)?.[1]||'';
+  const idFromKey=/^\d{8,32}$/.test(keyStr)?keyStr:'';
+  const id=idFromCell||idFromKey;
+  // Never invalidate existing coupons (公开优惠券 / 商品优惠券 / 全店优惠券 / 人群券 etc.)
+  if(/优惠券|粉丝券|主播券|达人券/.test(typeText)||/优惠券/.test(nameText)){
+   return {kind:'coupon',id,typeText,nameText};
+  }
+  if(/新人礼金/.test(typeText)||/新人礼金/.test(nameText)){
+   return {kind:'gift',id,typeText,nameText};
+  }
+  if(/限量抢购|单品直降|限时限量/.test(typeText)||(/^单品促销/.test(typeText)&&!/秒杀|拼团|定金/.test(typeText))){
+   return {kind:'discount',id,typeText,nameText};
+  }
+  return {kind:'other',id,typeText,nameText};
+ }
+ const api={
+  CREATE_URL,MANAGE_URL,PRICE_RISK_URL,GIFT_HOME_URL,DISCOUNT_HOME_URL,
+  PER_USER_VALUES,perUserLabel,normalizePerUser,validateCredit,normalizeConfig,parseProductIds,classifyOverlayRow
+ };
  if(typeof module==='object')module.exports=api;
  root.CouponCore=api;
 })(globalThis);

@@ -14,7 +14,7 @@
     },
     "coupon": {
       "name": "抖店优惠券助手",
-      "version": "0.1.4"
+      "version": "0.1.5"
     }
   },
   "unchangedCore": {
@@ -48,8 +48,8 @@
       "note": "1.0.81 (doudian 0.3.31): bump moduleVersion 0.3.31"
     },
     "doudian/floating.js": {
-      "sha256": "286a0957c9454be31d1a6b357c9007858ef95476172373ac951c238d4815a348",
-      "note": "1.0.81 (doudian 0.3.31): bump displayed moduleVersion 0.3.31"
+      "sha256": "f13022c6f085759d12ad4b68d772bd6e19e24612726f6ebd77a1ab0fac195ae7",
+      "note": "1.0.82 (coupon 0.1.5): bump displayed coupon moduleVersion 0.1.5"
     },
     "qianchuan/core.js": {
       "sha256": "3c85b03a20e0fbe3f2baeb20a96b5262bbf8c3f13cab9fae237e1c812b893c23",
@@ -120,16 +120,16 @@
       "note": "1.0.72 (coupon 0.1.0): map coupon tool to coupon/manager.html"
     },
     "coupon/core.js": {
-      "sha256": "5f15bd476047b2def77a1dad41ea29872383f4d79a6b7d6f03468871bea34422",
-      "note": "1.0.74 (coupon 0.1.2): simplify to single product-ID mode and drop custom couponName/prefix logic"
+      "sha256": "569550308fa951ed5eebdf8033441552b3efcb15ccb8104b9df5898e286db0f7",
+      "note": "1.0.82 (coupon 0.1.5): add PRICE_RISK/GIFT/DISCOUNT URLs, default invalidateFirst=true, and classifyOverlayRow()"
     },
     "coupon/page.js": {
       "sha256": "a9a89d36f556c94164fa7a87e97bb24ece73dd31f0e8af06081ace0e5e4a33d3",
       "note": "1.0.75 (coupon 0.1.3): ignore transient 价格风险校验中 loading modals, auto-click single confirm button on risk modals (max 2 w/ cooldown), tighten fill delays"
     },
     "coupon/manager.js": {
-      "sha256": "15e1083423b7a4d488a7e14b992a739401cddb388cda992709a8d0956964ce93",
-      "note": "1.0.77: add coupon-manager message listener, couponPanelState, and pre-submit-only safe resume"
+      "sha256": "6450d05485d01e43ce57023d98d25ecf4fd949d8c7478e560594d13f468bbbd1",
+      "note": "1.0.82 (coupon 0.1.5): orchestrate pre-coupon batch promo invalidation (deduped IDs + fail-closed pre-verify) + post-coupon final price-risk verify + invalidateOnly button"
     },
     "dock-ui.js": {
       "sha256": "f1dee769264b2c41088bfc87c7b6ad2f0769539bc26ca5fe7d57d60469b08da0",
@@ -142,6 +142,10 @@
     "doudian/background.js": {
       "sha256": "8d58674b1a523a31111ef26209db9a8ba1722ea8eca95138b0f0c85e90eaea42",
       "note": "1.0.77: add coupon-panel message relay mirroring dd-panel"
+    },
+    "coupon/promo-clean.js": {
+      "sha256": "9cb764818a5a1256cbff2b4264c84eb306592519d0932edd060f5bc7845e1416",
+      "note": "1.0.82 (coupon 0.1.5): inspect price-risk overlay drawer and invalidate gift/discount promos with modal & spin verification"
     }
   }
 }
