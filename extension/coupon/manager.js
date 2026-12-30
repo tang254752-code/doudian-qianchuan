@@ -268,7 +268,7 @@ function formatBatchJson(){
  return JSON.stringify({
   tool:'doudian_coupon',
   version:ver,
-  moduleVersion:'0.1.3',
+  moduleVersion:'0.1.4',
   exportedAt:new Date().toISOString(),
   shop:model.shop||null,
   batchStartedAt:model.batchStartedAt?new Date(model.batchStartedAt).toISOString():null,
@@ -407,6 +407,18 @@ async function closeTabSafe(tabId){
  try{await chrome.tabs.remove(tabId);}catch{}
 }
 
+async function closeOtherWorkerTabs(keepTabId,winId){
+ if(model.config.followPages===true||!Number.isInteger(winId)||winId!==workerWindowId)return;
+ try{
+  const tabs=await chrome.tabs.query({windowId:winId});
+  const staleIds=tabs.filter(t=>t.id!==keepTabId).map(t=>t.id);
+  if(staleIds.length){
+   await chrome.tabs.remove(staleIds).catch(()=>{});
+   const staleSet=new Set(staleIds);
+   for(const r of model.rows)if(r.tabId&&staleSet.has(r.tabId))r.tabId=null;
+  }
+ }catch{}
+}
 async function startBatch(){
  if(busy||!ownsWorkspace)return;
  const cfg=readConfigFromUI();
@@ -448,7 +460,9 @@ async function startBatch(){
     const rowCfg={...cfg,credit:task.credit||cfg.credit};
     tab=await openWorkerTab(CouponCore.CREATE_URL,{active:false});
     task.tabId=tab.id;
-    if(deferredCloseTabId){await closeTabSafe(deferredCloseTabId);deferredCloseTabId=null;}
+    // Always keep only the newest tab inside our dedicated worker window (never touches user's normal windows).
+    if(deferredCloseTabId&&deferredCloseTabId!==tab.id){await closeTabSafe(deferredCloseTabId);deferredCloseTabId=null;}
+    await closeOtherWorkerTabs(tab.id,tab.windowId);
     await persist();
 
     await waitTabReady(tab.id);
