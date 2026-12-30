@@ -21,19 +21,85 @@
    return new Promise(r=>setTimeout(r,d));
  };
  const norm=s=>String(s||'').replace(/[\s：:*＊]/g,'').toLowerCase();
- let activeRow=null,busy=false,calibration=null,profile={},manualProduct=false,stopRequested=false,steps={},stepsRow=null,scopeProof=null,lastFieldDiagnostic=null,lastCheckAt=0,knownRowId=null,lastRowSig='';
+ let activeRow=null,busy=false,calibration=null,profile={},manualProduct=false,stopRequested=false,steps={},stepsRow=null,scopeProof=null,lastFieldDiagnostic=null,lastCheckAt=0,knownRowId=null,lastRowSig='',lastRowData=null;
  const host=document.createElement('div');host.id='qc-plan-helper';document.documentElement.append(host);const shadow=host.attachShadow({mode:'closed'});
- shadow.innerHTML=`<style>:host{all:initial;position:fixed;right:18px;top:90px;width:296px;z-index:2147483647;font:12.5px/1.5 system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:#0f172a}*{box-sizing:border-box}section{background:rgba(255,255,255,.97);border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 42px rgba(15,23,42,.18),0 2px 6px rgba(15,23,42,.06);overflow:hidden;backdrop-filter:blur(10px)}header{background:#161a24;color:#f8fafc;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;cursor:move;touch-action:none;border-bottom:1px solid rgba(255,255,255,.06)}header b{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap}header b::before{content:"";width:7px;height:7px;border-radius:99px;background:linear-gradient(135deg,#ec4899,#f43f5e);box-shadow:0 0 8px rgba(244,63,94,.65);flex-shrink:0}header span{display:flex;gap:4px}header button{background:rgba(255,255,255,.08);color:#e2e8f0;border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:2px 7px;margin:0;font-size:12px;line-height:1.4}header button:hover{background:rgba(255,255,255,.18)}button,select,textarea,input{font:inherit}button{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;color:#334155;padding:5px 9px;cursor:pointer;margin:0;font-size:12px;font-weight:500;transition:background .15s,border-color .15s}button:hover:not(:disabled){background:#f1f5f9;border-color:#cbd5e1}button.primary{color:#fff;background:linear-gradient(135deg,#ec4899,#f43f5e);border-color:transparent;box-shadow:0 3px 10px rgba(236,72,153,.26)}button.primary:hover:not(:disabled){filter:brightness(1.06);background:linear-gradient(135deg,#ec4899,#f43f5e)}button.stop{color:#dc2626;border-color:#fecaca;background:#fff}button.stop:hover:not(:disabled){background:#fef2f2;border-color:#fca5a5}button:disabled{opacity:.42;cursor:not-allowed}#body{padding:10px 12px 12px;scrollbar-width:thin}#body::-webkit-scrollbar{width:5px}#body::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px}.btn-row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.btn-row>button{flex:1 1 auto;text-align:center}#status{white-space:pre-wrap;max-height:140px;overflow:auto;background:#f1f5f9;border-left:3px solid #ec4899;border-radius:7px;padding:7px 9px;margin:6px 0;font-size:12px;color:#1e293b;word-break:break-word}#row{font-size:12.5px;font-weight:600;color:#be123c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}small{display:block;color:#64748b;font-size:11px;margin:4px 0}details{border:1px solid #e2e8f0;background:#f8fafc;border-radius:9px;margin-top:6px;padding:6px 9px}details[open]{background:#fff;border-color:#cbd5e1}summary{cursor:pointer;font-size:12px;font-weight:600;color:#334155;list-style:none;display:flex;align-items:center;justify-content:space-between}summary::-webkit-details-marker{display:none}summary::after{content:"›";color:#94a3b8;font-size:13px;transition:transform .15s}details[open]>summary::after{transform:rotate(90deg)}select,textarea{width:100%;border:1px solid #e2e8f0;border-radius:7px;margin:5px 0;padding:5px 7px;color:#0f172a;background:#fff;font-size:12px}#locate-publish{width:100%;margin-top:6px;background:#f8fafc}#mini{background:#161a24;color:#f8fafc;border:1px solid rgba(255,255,255,.12);display:none;border-radius:99px;padding:7px 14px;font-size:12px;font-weight:600;box-shadow:0 8px 24px rgba(15,23,42,.28)}#mini::before{content:"";display:inline-block;width:6px;height:6px;border-radius:99px;background:linear-gradient(135deg,#ec4899,#f43f5e);margin-right:6px;vertical-align:middle}label{display:block;font-size:11.5px;color:#334155;margin:4px 0}#ack,#scope-ack{width:auto;vertical-align:middle;margin-right:4px}#cal-note{color:#b45309;font-size:11px}#auto-titles{width:100%;margin:4px 0}.ver{font-size:10px;color:#cbd5e1;background:rgba(255,255,255,.1);padding:1px 5px;border-radius:99px;font-weight:500}</style><section id="panel"><header id="drag"><b>千川乘方助手 <span class="ver">1.4.59</span></b><span><button id="min" title="收起">−</button></span></header><div id="body"><div id="row">未关联计划</div><div id="status">就绪，请从工作台开始</div><div class="btn-row"><button id="entry">使用本页账户</button><button id="manager">工作台 ↗</button></div><div class="btn-row"><button id="retry" class="primary">继续本页</button><button id="skip">跳过</button><button id="stop" class="stop">停止</button></div><details id="cal-details"><summary>字段校准</summary><select id="field"></select><div class="btn-row"><button id="pick">点选控件</button><button id="clear">清除校准</button></div><div id="cal-note"></div></details><details><summary>手动确认商品</summary><label><input type="checkbox" id="ack">已核对商品ID一致</label></details><details id="video-details"><summary>补充视频</summary><textarea id="videos" rows="2" placeholder="完整视频ID或文件名，分号分隔"></textarea><div class="btn-row"><button id="video-fill">选择已有视频</button><button id="video-done">继续填标题</button></div></details></div></section><button id="mini">千川助手</button>`;
+ const QC_EXTRA_CSS=`button,select,textarea,input{font:inherit}button{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;color:#334155;padding:5px 9px;cursor:pointer;margin:0;font-size:12px;font-weight:500;transition:background .15s,border-color .15s}button:hover:not(:disabled){background:#f1f5f9;border-color:#cbd5e1}button.primary{color:#fff;background:linear-gradient(135deg,#ec4899,#f43f5e);border-color:transparent;box-shadow:0 3px 10px rgba(236,72,153,.26)}button.primary:hover:not(:disabled){filter:brightness(1.06);background:linear-gradient(135deg,#ec4899,#f43f5e)}button.stop{color:#dc2626;border-color:#fecaca;background:#fff}button:disabled{opacity:.42;cursor:not-allowed}.btn-row{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0}.btn-row>button{flex:1 1 auto;text-align:center}#status{white-space:pre-wrap;max-height:120px;overflow:auto;background:#f1f5f9;border-left:3px solid #ec4899;border-radius:7px;padding:6px 8px;margin:2px 0;font-size:11.5px;color:#1e293b;word-break:break-word}#row{font-size:12px;font-weight:600;color:#be123c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}small{display:block;color:#64748b;font-size:11px;margin:3px 0}details{border:1px solid #e2e8f0;background:#f8fafc;border-radius:8px;margin-top:4px;padding:5px 8px}details[open]{background:#fff;border-color:#cbd5e1}summary{cursor:pointer;font-size:11.5px;font-weight:600;color:#334155;list-style:none;display:flex;align-items:center;justify-content:space-between}summary::-webkit-details-marker{display:none}summary::after{content:"›";color:#94a3b8;font-size:13px;transition:transform .15s}details[open]>summary::after{transform:rotate(90deg)}select,textarea{width:100%;border:1px solid #e2e8f0;border-radius:7px;margin:4px 0;padding:5px 7px;color:#0f172a;background:#fff;font-size:11.5px}#locate-publish{width:100%;margin-top:4px;background:#f8fafc}label{display:block;font-size:11.5px;color:#334155;margin:3px 0}#ack,#scope-ack{width:auto;vertical-align:middle;margin-right:4px}#cal-note{color:#b45309;font-size:11px}#auto-titles{width:100%;margin:2px 0}#body{display:flex;flex-direction:column;gap:5px}`;
+ const noticeWrap=document.createElement('div');noticeWrap.id='qc-notice-wrap';noticeWrap.style.cssText='display:flex;flex-direction:column;gap:5px';
+ const moreWrap=document.createElement('div');moreWrap.id='body';
+ moreWrap.innerHTML=`<div id="row">未关联计划</div><div id="status">就绪，请从工作台开始</div><div class="btn-row"><button id="entry">使用本页账户</button><button id="skip">跳过</button></div><details id="cal-details"><summary>字段校准</summary><select id="field"></select><div class="btn-row"><button id="pick">点选控件</button><button id="clear">清除校准</button></div><div id="cal-note"></div></details><details><summary>手动确认商品</summary><label><input type="checkbox" id="ack">已核对商品ID一致</label></details><details id="video-details"><summary>补充视频</summary><textarea id="videos" rows="2" placeholder="完整视频ID或文件名，分号分隔"></textarea><div class="btn-row"><button id="video-fill">选择已有视频</button><button id="video-done">继续填标题</button></div></details>`;
+ const dock=globalThis.IKDock.mount({
+   host,
+   shadow,
+   moduleName:'千川乘方',
+   moduleVersion:'1.4.59',
+   storage:globalThis.chrome?.storage?.local,
+   extraCss:QC_EXTRA_CSS,
+   noticeEl:noticeWrap,
+   moreEl:moreWrap,
+   onCopyDiag:async()=>{
+     let row=lastRowData;
+     try{if(lifecycle.check())row=await send('ROW')||row;}catch{}
+     const tagDiag=typeof QCTagVideos!=='undefined'?QCTagVideos.diagnostic(document,visible,row?.videoTag||''):null;
+     return JSON.stringify({version:'1.4.59',url:location.href,row:row?{id:row.id,productId:row.productId,planName:row.planName,status:row.status,videoTag:row.videoTag,message:row.message,videoProof:row.videoProof,diagnostic:row.diagnostic}:null,step:progress?.textContent||'',status:$('status')?.textContent||'',lastFieldDiagnostic,tagDiag},null,2);
+   }
+ });
+ dock.elements.minBtn.id='min';
+ dock.elements.wsBtn.id='manager';
+ dock.elements.continueBtn.id='retry';
+ dock.elements.stopBtn.id='stop';
+ dock.elements.continueBtn.textContent='继续本页';
+ dock.elements.stopBtn.textContent='停止';
  const $=id=>shadow.getElementById(id);for(const [k,v] of Object.entries(fields)){const o=document.createElement('option');o.value=k;o.textContent=v.label;$('field').append(o);}
  const scopeLabel=document.createElement('label');scopeLabel.innerHTML='<input type="checkbox" id="scope-ack"> 已核对当前筛选均属本商品';$('video-details').append(scopeLabel);
  const continueVideos=document.createElement('button');continueVideos.textContent='选关联视频';$('video-fill').replaceWith(continueVideos);continueVideos.id='video-fill';
  const locate=document.createElement('button');locate.textContent='定位发布按钮';locate.id='locate-publish';$('video-details').after(locate);
- const progress=document.createElement('div');progress.style.cssText='color:#64748b;font-size:11px;line-height:1.5;margin:2px 0 4px';$('status').after(progress);
+ const progress=document.createElement('div');progress.style.cssText='color:#64748b;font-size:11px;line-height:1.45;margin:1px 0 2px';$('status').after(progress);
  $('video-done').textContent='已加视频，填标题';
- const uploadReady=document.createElement('button');uploadReady.textContent='视频已添加，继续';uploadReady.id='upload-ready';uploadReady.className='primary';$('retry').before(uploadReady);
+ const uploadReady=document.createElement('button');uploadReady.textContent='视频已添加，继续';uploadReady.id='upload-ready';uploadReady.className='primary';$('entry').before(uploadReady);
+ function applyMutex(){dock.setHidden(globalThis.IKDock.currentOwner()==='cleaner');}
+ window.addEventListener('ik-dock-claim',applyMutex);
+ applyMutex();
  let extensionRetired=false;
  const retiredMessage='助手已重新加载，此页旧助手已停用。\n页面已填内容保留，可继续手动处理。请在新打开的工作台停止旧批次。\n要恢复本页助手，先保存或复制未提交内容，再手动刷新本页；刷新可能清空网页草稿。';
- const say=t=>$('status').textContent=extensionRetired?retiredMessage:t;
+ function syncDock(extra={}){
+   const r=lastRowData;
+   const stepStr=String(extra.step??progress.textContent??'');
+   const stStr=String(extra.status??$('status').textContent??'');
+   const m=stepStr.match(/(\d+)\s*\/\s*(\d+)/);
+   const idx=m?Number(m[1]):(r?.stepIndex||0);
+   const tot=m?Number(m[2]):(r?.stepTotal||8);
+   let mode='idle',fault='',faultTone='error',pct=0,earBadge='',progLabel='就绪';
+   if(extensionRetired){
+     mode='error';fault=retiredMessage;progLabel='旧助手已停用';earBadge='!';
+   }else if(busy&&!stopRequested){
+     mode='running';progLabel=r?.planName?`执行中 · ${r.planName}`:'执行中';
+     pct=tot?Math.min(99,Math.round((Math.max(0,idx)/tot)*100)):10;
+     earBadge=idx>0?`${idx}/${tot}`:'…';
+   }else if(r?.status==='ready'){
+     mode='done';progLabel='填写完成 ✓';pct=100;earBadge='✓';
+   }else if(r?.status==='needs_help'){
+     mode='error';progLabel='需要处理';fault=r.message||stStr||'填写中断，请检查页面';earBadge='!';
+     pct=tot?Math.round((Math.max(0,idx)/tot)*100):0;
+   }else if(['waiting_upload','waiting_titles','interrupted'].includes(r?.status)){
+     mode='paused';faultTone='warn';progLabel=QCCore.statusLabels[r.status]||'已暂停';fault=r.message||stStr||'请处理后继续';earBadge='!';
+     pct=tot?Math.round((Math.max(0,idx)/tot)*100):0;
+   }else if(r){
+     progLabel=QCCore.statusLabels[r.status]||'已关联';
+     pct=tot&&idx?Math.round((idx/tot)*100):0;
+   }
+   dock.setState({
+     mode,
+     progressLabel:progLabel,
+     progressCount:r?.planName?(idx>0?`${idx}/${tot}`:''):'',
+     progressPct:pct,
+     progressText:stepStr||stStr||'就绪，请从工作台开始',
+     earBadge,
+     fault,
+     faultTone,
+     ...extra
+   });
+ }
+ const say=t=>{const txt=extensionRetired?retiredMessage:t;$('status').textContent=txt;syncDock({status:txt});};
  const lifecycle=QCContextGuard.create({api:()=>chrome,onInvalidated:retireExtension,onError:e=>say(e.message)}),safeStorage=lifecycle.storage;
  window.addEventListener('message',e=>{
    if(e.source!==window||!e.data||e.data.__qcBgTimer!=='req')return;
@@ -45,17 +111,16 @@
  function retireExtension(){
    extensionRetired=true;stopRequested=true;activeRow=null;endPick();host.dataset.qcStatus='extension-reloaded';
    window.postMessage({__qcBgTimer:'off'},'*');
-   titleCopy.hide();for(const e of shadow.querySelectorAll('button,input,textarea,select'))if(!['min','mini'].includes(e.id)&&e!==dockLeft)e.disabled=true;
-   progress.textContent='旧助手已停用 · 页面内容保留';say(retiredMessage);layout.collapsed=false;showWidget();
+   titleCopy.hide();for(const e of shadow.querySelectorAll('button,input,textarea,select'))if(e!==dock.elements.minBtn&&e!==dock.elements.ear&&e!==dock.elements.copyDiagBtn)e.disabled=true;
+   progress.textContent='旧助手已停用 · 页面内容保留';say(retiredMessage);dock.expand();
  }
 
  async function copyTitle(text){
    try{await navigator.clipboard.writeText(text);return;}catch{}
    const t=document.createElement('textarea');t.value=text;t.style.cssText='position:fixed;left:5px;top:5px;opacity:0';shadow.append(t);t.focus();t.select();let ok=false;try{ok=document.execCommand('copy');}finally{t.remove();}if(!ok)throw Error('复制未成功，请选中标题文字手动复制');
  }
- const titleCopy=QCTitleCopy.mount($('body'),{storage:safeStorage,copy:copyTitle,onDone:finishManualTitles});
- progress.after(titleCopy.panel);$('body').style.maxHeight='calc(100vh - 175px)';$('body').style.overflowY='auto';
- const autoTitles=document.createElement('button');autoTitles.id='auto-titles';autoTitles.className='primary';autoTitles.textContent='继续自动补齐标题';autoTitles.hidden=true;progress.after(autoTitles);
+ const titleCopy=QCTitleCopy.mount(noticeWrap,{storage:safeStorage,copy:copyTitle,onDone:finishManualTitles});
+ const autoTitles=document.createElement('button');autoTitles.id='auto-titles';autoTitles.className='primary';autoTitles.textContent='继续自动补齐标题';autoTitles.hidden=true;noticeWrap.prepend(autoTitles);
  const tagDetails=document.createElement('details');tagDetails.id='tag-diagnostics';tagDetails.innerHTML='<summary>视频标签</summary><small id="tag-wanted"></small><label><input list="current-video-tags" id="current-video-tag" style="width:100%;font:inherit;padding:5px 7px;border:1px solid #e2e8f0;border-radius:7px;margin-top:4px" placeholder="完整标签名"><datalist id="current-video-tags"></datalist></label><div class="btn-row"><button id="apply-video-tag">应用标签并继续</button><button id="copy-tag-diagnostics">复制诊断</button></div><small id="tag-diag-note"></small>';$('cal-details').before(tagDetails);
  $('copy-tag-diagnostics').onclick=async()=>{try{const r=await send('ROW');const d=QCTagVideos.diagnostic(document,visible,r?.videoTag||'');const previous=lastFieldDiagnostic?.field==='videoTag'?lastFieldDiagnostic:r?.diagnostic?.field?.field==='videoTag'?r.diagnostic.field:null;await copyTitle(JSON.stringify({version:'1.4.59',...d,lastFailure:previous},null,2));$('tag-diag-note').textContent='已复制诊断 JSON';}catch(e){$('tag-diag-note').textContent=e.message;}};
  $('apply-video-tag').onclick=action(async()=>{if(busy)throw Error('当前步骤仍在执行，请等本页停下后修改标签');await send('SET_VIDEO_TAG',{tag:$('current-video-tag').value});delete steps.videos;delete steps.videoProof;activeRow=null;await send('RETRY');await fill();});
@@ -97,7 +162,7 @@
    if(!Number.isInteger(idx)){const m=String(label||'').match(/^(\d+)\s*\/\s*(\d+)/);if(m){idx=Number(m[1]);tot=Number(m[2]);}}
    lifecycle.send({type:'STEP',id:activeRow.id,label:String(label||''),...(Number.isInteger(idx)?{stepIndex:idx,stepTotal:tot}:{})}).catch(()=>{});
  }
- async function step(k,label,fn){if(steps[k])return;await guard({force:true});say(label);progress.textContent=label;reportStep(label);await fn();steps[k]=true;}
+ async function step(k,label,fn){if(steps[k])return;await guard({force:true});progress.textContent=label;say(label);reportStep(label);await fn();steps[k]=true;}
  function popup(){const a=[...document.querySelectorAll('[role=listbox],[role=menu],[class*="select-popup"],[class*="select-dropdown"],[class*="selectDropdown"]')].filter(visible);const small=a.filter(e=>!a.some(x=>x!==e&&e.contains(x)));return small.length===1?small[0]:null;}
  function findConfirmModal(pattern){
    const raw=[...document.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],[class*="modal" i],[class*="dialog" i]')].filter(e=>visible(e)&&pattern.test(e.textContent||'')&&QCProductPicker.confirm(e,visible));
@@ -672,7 +737,7 @@
    say(`本页保留，${ready?'请核对后手动发布。':'视频由你自己添加并核对发布。'}\n${next?`已自动转到下一条：${next.planName}`:'本批基础填写结束，所有页面已保留。'}`);progress.textContent=next?'已继续下一条':'本批结束 · 待核对发布';await refreshRow();
  }
  function rowSig(r){return r?[r.id||'',r.status||'',r.videoTag||'',r.videoProof?.count||0,r.titleHandoff?1:0,r.archived?1:0].join('|'):'';}
- async function refreshRow(){if(!lifecycle.check())return;try{const r=await send('ROW');if(!lifecycle.check())return;if(r){knownRowId=r.id||knownRowId;lastRowSig=rowSig(r);const rTags=QCCore.tagList(r.videoTag);$('tag-wanted').textContent=`本条视频标签（${rTags.length||0}个）：`+(rTags.join('、')||'未设置');tagDetails.hidden=r.videoMode!=='tag_library';if(shadow.activeElement!==$('current-video-tag'))$('current-video-tag').value=rTags.join('，');$('current-video-tags').replaceChildren();for(const tag of QCCore.tagList(r.videoTagOptions||r.videoTag)){const option=document.createElement('option');option.value=tag;$('current-video-tags').append(option);}$('apply-video-tag').disabled=busy||Boolean(r.videoProof)||!['opening','filling','needs_help','interrupted','skipped'].includes(r.status);$('row').textContent=r.planName;if(r.archived){$('retry').disabled=true;$('skip').disabled=true;$('upload-ready').hidden=true;autoTitles.hidden=true;$('video-details').hidden=true;titleCopy.hide();say('这是以前批次保留的页面。新批次已另开页面，本页不会自动重复填写；原有表单供你自行核对。');return;}if(document.activeElement!==host)$('videos').value=r.videos||'';$('retry').disabled=busy||!(['needs_help','interrupted','skipped'].includes(r.status)||r.videoMode==='skip_video'&&r.status==='waiting_upload');$('upload-ready').disabled=busy||r.status!=='waiting_upload';$('skip').disabled=busy||!['needs_help','waiting_upload','waiting_titles'].includes(r.status);const manual=['skip_video','tag_library'].includes(r.videoMode);$('video-details').hidden=manual;$('upload-ready').hidden=manual;autoTitles.hidden=!manual||!(r.status==='waiting_titles'||r.status==='needs_help'&&r.titleHandoff);autoTitles.disabled=busy;if(manual&&['waiting_titles','waiting_video'].includes(r.status))await titleCopy.show(r,!busy&&r.status==='waiting_titles');else titleCopy.hide();}else{$('retry').disabled=true;$('skip').disabled=true;$('upload-ready').disabled=true;autoTitles.hidden=true;titleCopy.hide();}}catch{}}
+ async function refreshRow(){if(!lifecycle.check())return;try{const r=await send('ROW');if(!lifecycle.check())return;lastRowData=r||null;if(r){knownRowId=r.id||knownRowId;lastRowSig=rowSig(r);const rTags=QCCore.tagList(r.videoTag);$('tag-wanted').textContent=`本条视频标签（${rTags.length||0}个）：`+(rTags.join('、')||'未设置');tagDetails.hidden=r.videoMode!=='tag_library';if(shadow.activeElement!==$('current-video-tag'))$('current-video-tag').value=rTags.join('，');$('current-video-tags').replaceChildren();for(const tag of QCCore.tagList(r.videoTagOptions||r.videoTag)){const option=document.createElement('option');option.value=tag;$('current-video-tags').append(option);}$('apply-video-tag').disabled=busy||Boolean(r.videoProof)||!['opening','filling','needs_help','interrupted','skipped'].includes(r.status);$('row').textContent=r.planName;if(r.archived){$('retry').disabled=true;$('skip').disabled=true;$('upload-ready').hidden=true;autoTitles.hidden=true;$('video-details').hidden=true;titleCopy.hide();say('这是以前批次保留的页面。新批次已另开页面，本页不会自动重复填写；原有表单供你自行核对。');syncDock();return;}if(document.activeElement!==host)$('videos').value=r.videos||'';$('retry').disabled=busy||!(['needs_help','interrupted','skipped'].includes(r.status)||r.videoMode==='skip_video'&&r.status==='waiting_upload');$('upload-ready').disabled=busy||r.status!=='waiting_upload';$('skip').disabled=busy||!['needs_help','waiting_upload','waiting_titles'].includes(r.status);const manual=['skip_video','tag_library'].includes(r.videoMode);$('video-details').hidden=manual;$('upload-ready').hidden=manual;autoTitles.hidden=!manual||!(r.status==='waiting_titles'||r.status==='needs_help'&&r.titleHandoff);autoTitles.disabled=busy;if(manual&&['waiting_titles','waiting_video'].includes(r.status))await titleCopy.show(r,!busy&&r.status==='waiting_titles');else titleCopy.hide();syncDock();}else{$('retry').disabled=true;$('skip').disabled=true;$('upload-ready').disabled=true;autoTitles.hidden=true;titleCopy.hide();syncDock();}}catch{}}
  function action(fn){return async()=>{if(!lifecycle.check())return;try{await fn();}catch(e){say(e.message);}};}
  autoTitles.onclick=action(()=>fillOpenedTitles({manualFirst:false}));
  document.addEventListener('click',e=>{if(extensionRetired||e.composedPath().includes(host)||calibration)return;const add=findButton('titleOpen');if(add&&e.composedPath().includes(add))fillOpenedTitles().catch(err=>say(err.message));},true);
@@ -697,59 +762,8 @@
    safeStorage.set({[currentKey()]:profile}).then(()=>{endPick();say(`${fields[k].label}已校准。请完成其余校准后点击“继续本页”。`);}).catch(err=>say(err.message));}
  $('pick').onclick=()=>{if(!lifecycle.check())return;endPick();calibration=$('field').value;$('cal-note').textContent=`请点击网页上的：${fields[calibration].label}（Esc取消）`;document.addEventListener('click',pick,true);document.addEventListener('keydown',escape,true);};
  $('clear').onclick=action(async()=>{profile={};await safeStorage.remove(currentKey());say('本页校准已清除。');});
- // Both the expanded heading and the collapsed bubble can be moved. Keep the
- // whole visible control inside the viewport, including after a resize.
- const layoutKey='qc_widget_layout_v1';
- let layout={collapsed:true,panel:null,mini:null},widgetDrag=null,widgetTouched=false,suppressMiniClickUntil=0;
- const widgetMode=()=>layout.collapsed?'mini':'panel';
- const validPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
- function placeWidget(point){
-   const r=host.getBoundingClientRect(),pad=12;
-   const x=Math.max(pad,Math.min(window.innerWidth-r.width-pad,validPoint(point)?point.x:16));
-   const y=Math.max(pad,Math.min(window.innerHeight-r.height-pad,validPoint(point)?point.y:window.innerHeight-r.height-24));
-   host.style.right='auto';host.style.bottom='auto';host.style.left=x+'px';host.style.top=y+'px';return {x,y};
- }
- function showWidget(){
-   $('panel').hidden=layout.collapsed;$('mini').style.display=layout.collapsed?'block':'none';
-   host.style.width=layout.collapsed?'max-content':Math.max(80,Math.min(296,window.innerWidth-24))+'px';
-   placeWidget(layout[widgetMode()]);
- }
- function rememberWidget(){return safeStorage.set({[layoutKey]:layout}).catch(()=>{});}
- function toggleWidget(collapsed){
-   widgetTouched=true;const r=host.getBoundingClientRect();layout[widgetMode()]={x:r.left,y:r.top};layout.collapsed=collapsed;
-   if(!validPoint(layout[widgetMode()]))layout[widgetMode()]={x:r.left,y:r.top};
-   showWidget();rememberWidget();
- }
- $('mini').title='按住拖动，单击展开';$('mini').style.touchAction='none';$('mini').style.cursor='grab';$('mini').style.userSelect='none';
- $('drag').title='按住标题栏拖动，位置会自动记住';$('drag').style.userSelect='none';
- host.style.pointerEvents='none';$('panel').style.pointerEvents='auto';$('mini').style.pointerEvents='auto';
- $('min').onclick=()=>toggleWidget(true);
- $('mini').onclick=e=>{if(Date.now()<suppressMiniClickUntil){e.preventDefault();e.stopImmediatePropagation();return;}toggleWidget(false);};
- const dockLeft=document.createElement('button');dockLeft.textContent='↙';dockLeft.title='移到左下角';dockLeft.setAttribute('aria-label','移到左下角');$('min').before(dockLeft);
- dockLeft.onclick=()=>{widgetTouched=true;layout.panel=null;layout.mini=null;showWidget();const r=host.getBoundingClientRect();layout[widgetMode()]={x:r.left,y:r.top};rememberWidget();};
- for(const handle of [$('drag'),$('mini')]){
-   handle.addEventListener('pointerdown',e=>{
-     if(e.button!==0||handle===$('drag')&&e.target.closest('button'))return;
-     widgetTouched=true;const r=host.getBoundingClientRect();widgetDrag={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:r.left,y:r.top,moved:false};handle.setPointerCapture(e.pointerId);
-   });
-   handle.addEventListener('pointermove',e=>{
-     const d=widgetDrag;if(!d||d.id!==e.pointerId)return;
-     if(Math.hypot(e.clientX-d.startX,e.clientY-d.startY)>4)d.moved=true;
-     if(!d.moved)return;e.preventDefault();placeWidget({x:d.x+e.clientX-d.startX,y:d.y+e.clientY-d.startY});
-   });
-   const endDrag=e=>{
-     if(!widgetDrag||widgetDrag.id!==e.pointerId)return;
-     const moved=widgetDrag.moved;widgetDrag=null;
-     if(handle.hasPointerCapture(e.pointerId))handle.releasePointerCapture(e.pointerId);
-     if(moved){suppressMiniClickUntil=Date.now()+350;const r=host.getBoundingClientRect();layout[widgetMode()]={x:r.left,y:r.top};rememberWidget();}
-   };
-   handle.addEventListener('pointerup',endDrag);handle.addEventListener('pointercancel',endDrag);
-   handle.addEventListener('lostpointercapture',endDrag);
- }
- window.addEventListener('resize',()=>{if(!widgetDrag)showWidget();});
- if(typeof ResizeObserver==='function')new ResizeObserver(()=>{if(!widgetDrag)placeWidget(layout[widgetMode()]);}).observe(host);
- showWidget();
- safeStorage.get(layoutKey).then(data=>{if(extensionRetired||!lifecycle.check()||widgetTouched)return;const saved=data[layoutKey];if(saved)layout={collapsed:saved.collapsed===true,panel:validPoint(saved.panel)?saved.panel:null,mini:validPoint(saved.mini)?saved.mini:null};showWidget();}).catch(()=>{});
+ // Edge dock handles collapse, hover-expand, vertical drag, and persistence in ik_dock_pos_v1.
+ syncDock();
  lifecycle.listenStorage((changes,area)=>{
    if(area!=='local'||!changes.state?.newValue)return;
    const s=changes.state.newValue;

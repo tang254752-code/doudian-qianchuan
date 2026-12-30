@@ -44,12 +44,12 @@
       "note": "1.0.19 (doudian 0.3.16): never fall back to historical pre-batch records when publish window is present"
     },
     "doudian/manager.js": {
-      "sha256": "edbc456a836f7872132a98dea728aa98fd9c8590d4ba1405f019144ba48908a1",
-      "note": "1.0.70 (doudian 0.3.30): deferred tab close keeps worker window alive until next tab opens; auto-recreate worker window on No window with id; remove prevWin refocus; add Qianchuan-style batchProgress bar + per-row durationMs"
+      "sha256": "88163c22b2725ac4dae5f4d443434f1485f9c34456cf6cd49c3915a4826b11f3",
+      "note": "1.0.77: enrich panelState with mode/progress/fault/elapsedMs/diagJson for unified dock"
     },
     "doudian/floating.js": {
-      "sha256": "46e13c5f4e33c7c98d7d5263685f05ee7b3435afff7040f9a1b60e18bc8469ac",
-      "note": "1.0.5: adaptive status polling"
+      "sha256": "369d998affed757bc696c95119bb100513188a596618da76803dbf659685ca65",
+      "note": "1.0.77: unify doudian + coupon floating widget into single URL/status-routed IKDock"
     },
     "qianchuan/core.js": {
       "sha256": "3c85b03a20e0fbe3f2baeb20a96b5262bbf8c3f13cab9fae237e1c812b893c23",
@@ -60,12 +60,12 @@
       "note": "1.0.71 (qianchuan 1.4.59): bump moduleVersion 1.4.59"
     },
     "cleaner/scanner.js": {
-      "sha256": "f3217b1b3fb54d747b30bcadb910971dc0359fe27d98557d3d1331339490d8ac",
-      "note": "1.0.64 (cleaner 1.5.9): fix allowMissing scroll-stuck loop + skip redundant re-filter when hasFilter active + 1x retry on transient filter error + per-plan failureTrace + cross-plan CSV export + retryFailed button + safe ensureMaxPageSize"
+      "sha256": "381e24dd15df84e916ddfc25fccb08eaba03d823b6d88738645125f81c5f873e",
+      "note": "1.0.77: mount inside IKDock, claim/release ik-dock-claim mutex, and preserve all original IDs in 更多 drawer"
     },
     "qianchuan/content.js": {
-      "sha256": "e9f641016dc0ee1f417bfa72ada99965088dddb8ff3e71e65f3c1e556eb31f3d",
-      "note": "1.0.71 (qianchuan 1.4.59): revert v1.0.67 auto-disable 智能优惠券/智能运费险 switches back to original pre-1.0.67 logic"
+      "sha256": "05ebf23fd9f6e4d78143b5f3721e76c52fb627fd15176d4c7b7e9027fb931e83",
+      "note": "1.0.77: mount inside IKDock with ik-dock-claim cleaner mutex and all original IDs preserved in 更多 drawer"
     },
     "qianchuan/background.js": {
       "sha256": "cbe333f1c18fea5200897ad8664e15629f49574b55ff8607c5f09630fbed1bf1",
@@ -128,8 +128,20 @@
       "note": "1.0.75 (coupon 0.1.3): ignore transient 价格风险校验中 loading modals, auto-click single confirm button on risk modals (max 2 w/ cooldown), tighten fill delays"
     },
     "coupon/manager.js": {
-      "sha256": "7c57e4d72ad5c496ce8c1ae102723575d8bcb2993dca4176b1abe98791bd8703",
-      "note": "1.0.76 (coupon 0.1.4): closeOtherWorkerTabs keeps only the newest tab in the dedicated worker window and clears stale row tabIds"
+      "sha256": "15e1083423b7a4d488a7e14b992a739401cddb388cda992709a8d0956964ce93",
+      "note": "1.0.77: add coupon-manager message listener, couponPanelState, and pre-submit-only safe resume"
+    },
+    "dock-ui.js": {
+      "sha256": "c15fb9c3f0b2a59de7d8e724e66268c5b870fc5e975dc2a3ccfa6779a64f8f25",
+      "note": "1.0.77: unified 4-in-1 Izumi Konata edge dock (hover 200ms open / 350ms close, auto-expand running/error, 2.5s done hold, vertical drag, ik-dock-claim mutex)"
+    },
+    "background.js": {
+      "sha256": "94d497bc60ea543bb3e698694c889eacca37b4b9100a49fdb1caee03400a7393",
+      "note": "1.0.77: inject dock-ui.js before cleaner/scanner.js on suite:clean-start (idempotent)"
+    },
+    "doudian/background.js": {
+      "sha256": "8d58674b1a523a31111ef26209db9a8ba1722ea8eca95138b0f0c85e90eaea42",
+      "note": "1.0.77: add coupon-panel message relay mirroring dd-panel"
     }
   }
 }

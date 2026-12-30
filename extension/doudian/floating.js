@@ -1,31 +1,303 @@
-(()=>{
- 'use strict';
- if(window.top!==window||document.getElementById('dd-similar-floating'))return;
- const host=document.createElement('div');host.id='dd-similar-floating';host.style.cssText='all:initial;position:fixed;right:20px;bottom:24px;z-index:2147483647;display:block';
- const root=host.attachShadow({mode:'open'});
- root.innerHTML=`<style>
- :host{font:13px/1.5 system-ui,"Microsoft YaHei",sans-serif;color:#172640}*{box-sizing:border-box}button{font:inherit;cursor:pointer;border:1px solid #d7e2ef;border-radius:7px;padding:7px 10px;background:white;color:#31567c}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible{outline:2px solid #2464df;outline-offset:2px}.panel{width:min(292px,calc(100vw - 16px));border:1px solid #d8e3f2;border-radius:12px;background:#fff;box-shadow:0 8px 32px #183c6830;overflow:hidden}.head{display:flex;align-items:center;justify-content:space-between;background:#f0f5ff;padding:10px 12px;cursor:grab;touch-action:none;user-select:none;gap:12px}.head strong{font-size:14px}.toggle{padding:0 7px;border:0;background:transparent;font-size:18px}.body{padding:12px}.shop{font-size:12px;color:#617896;margin-bottom:7px}.summary{font-weight:600;line-height:1.7}.current{font-size:12px;margin-top:6px;max-height:54px;overflow:auto;overflow-wrap:anywhere}.message{font-size:12px;line-height:1.6;color:#687991;margin:8px 0;max-height:62px;overflow:auto;overflow-wrap:anywhere}.actions{display:flex;gap:6px;flex-wrap:wrap}.start{background:#2464df;border-color:#2464df;color:white}.stop{color:#b64040}.hint{font-size:11px;color:#7d8a9d;margin-top:8px}.collapsed .body{display:none}.collapsed{width:174px}.collapsed .head strong{font-size:13px}
- </style><section class="panel" aria-label="相似品填写助手"><div class="head"><strong>相似品助手</strong><button class="toggle" aria-label="收起悬浮窗" title="收起">−</button></div><div class="body"><div class="shop"></div><div class="summary" role="status">正在连接工作台…</div><div class="current"></div><div class="message"></div><div class="actions"><button class="start" disabled>填写并发布</button><button class="resume" disabled>继续填充</button><button class="stop" disabled>停止</button><button class="open">打开清单</button></div><div class="hint">拖动顶部可移动 · 核对后自动发布</div></div></section>`;
- const panel=root.querySelector('.panel');panel.style.font='13px/1.5 system-ui,"Microsoft YaHei",sans-serif';panel.style.color='#172640';
- root.querySelector('.stop').textContent='停止本批';
- document.documentElement.append(host);
- const $=s=>root.querySelector(s);let state=null,collapsed=false,position=null,inFlight=false,commandBusy=false,invalid=false,timer;
- function controls(){ $('.resume').textContent=state?.resumeLabel||'继续填充'; $('.resume').disabled=commandBusy||!state?.connected||!state.canResume;$('.resume').title=state?.resumeLabel==='重新打开当前条'?'原商品页已不存在；重新打开未提交的当前条，保留标题和图片':'在当前商品页继续未完成步骤；若正在运行，请先停止本批'; $('.start').disabled=commandBusy||!state?.connected||!state.canStart;$('.stop').disabled=commandBusy||!state?.connected||!state.busy||state.stopping;$('.stop').textContent=state?.stopping?'正在停止…':'停止本批';$('.stop').title=state?.busy?'尚未提交的不再发布，已提交的等待结果':'当前没有正在执行的批次';$('.open').disabled=commandBusy||invalid;}
- function display(next){state=next;$('.shop').textContent=next?.shop||'';$('.summary').textContent=next?.connected?next.summary:'工作台未连接';$('.current').textContent=next?.current||'';$('.message').textContent=next?.connected?(next.message||'新任务默认后台打开，不切走当前页。'):(next?.message||'点击「打开清单」，准备标题和图片。');$('.head strong').textContent=collapsed?(next?.busy?'处理中 · 相似品助手':'相似品助手'):'相似品助手';controls();}
- async function send(action){return await chrome.runtime.sendMessage({type:'dd-panel',action});}
- async function refresh(){if(inFlight||invalid)return;inFlight=true;try{display(await send('status'));}catch(e){if(!chrome.runtime?.id||String(e).includes('Extension context invalidated')){invalid=true;display({connected:false,message:'扩展已更新，请刷新此抖店页面。'});}else display({connected:false});}finally{inFlight=false;}}
- async function command(action){if(commandBusy||invalid)return;commandBusy=true;controls();try{const result=await send(action);if(action!=='open')display(result);else{await refresh();if(!invalid)schedulePoll(state?.connected?nextDelay():1500);}}catch{display({connected:false,message:'连接已断开，请刷新页面后重新打开清单。'});}finally{commandBusy=false;controls();}}
- // Page scripts must not start local-file uploads through synthetic clicks.
- $('.resume').onclick=e=>{if(e.isTrusted)command('resume');};$('.start').onclick=e=>{if(e.isTrusted)command('start');};$('.stop').onclick=e=>{if(e.isTrusted)command('stop');};$('.open').onclick=e=>{if(e.isTrusted)command('open');};
- function place(){if(!position)return;const box=host.getBoundingClientRect();position.x=Math.max(8,Math.min(position.x,innerWidth-box.width-8));position.y=Math.max(8,Math.min(position.y,innerHeight-box.height-8));host.style.left=position.x+'px';host.style.top=position.y+'px';host.style.right='auto';host.style.bottom='auto';}
- function save(){chrome.storage.local.set({ddFloatingUI:{collapsed,position}}).catch(()=>{});}
- function fold(){ $('.panel').classList.toggle('collapsed',collapsed);$('.toggle').textContent=collapsed?'+':'−';$('.toggle').setAttribute('aria-label',collapsed?'展开悬浮窗':'收起悬浮窗');$('.toggle').title=collapsed?'展开':'收起';place();if(state)display(state);}
- $('.toggle').onclick=()=>{collapsed=!collapsed;fold();save();if(!collapsed&&!state?.connected)schedulePoll(0);};
- let drag=null;const head=$('.head');head.onpointerdown=e=>{if(e.button!==0||e.target.closest('button'))return;const box=host.getBoundingClientRect();drag={id:e.pointerId,dx:e.clientX-box.left,dy:e.clientY-box.top};head.setPointerCapture(e.pointerId);e.preventDefault();};head.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;position={x:e.clientX-drag.dx,y:e.clientY-drag.dy};place();};function endDrag(){if(drag){drag=null;save();}}head.onpointerup=endDrag;head.onpointercancel=endDrag;
- addEventListener('resize',place);document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedulePoll(0);});
- chrome.storage.local.get('ddFloatingUI').then(saved=>{const value=saved.ddFloatingUI;if(value){collapsed=value.collapsed===true;const p=value.position;if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))position=p;fold();}}).catch(()=>{});
- function nextDelay(){if(state?.busy)return document.hidden?5000:1500;if(state?.connected)return document.hidden?15000:5000;if(document.hidden)return null;return collapsed?30000:10000;}
- function schedulePoll(delay){clearTimeout(timer);timer=null;if(invalid||delay===null||delay===undefined)return;timer=setTimeout(poll,delay);}
- async function poll(){timer=null;await refresh();if(!invalid)schedulePoll(nextDelay());}
- schedulePoll(0);addEventListener('pagehide',()=>{clearTimeout(timer);timer=null;});addEventListener('pageshow',e=>{if(e.persisted&&!invalid)schedulePoll(0);});
+(() => {
+  'use strict';
+  if (window.top !== window || document.getElementById('dd-similar-floating')) return;
+  if (!globalThis.IKDock) return;
+
+  const EXTRA_CSS = `
+  .dd-meta { font-size: 11px; color: #64748b; line-height: 1.45; }
+  .dd-meta strong { color: #1e293b; font-weight: 600; }
+  .dd-more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .dd-more-btn {
+    font: 500 11.5px/1.3 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    padding: 6px 8px;
+    background: #fff;
+    color: #334155;
+    cursor: pointer;
+    text-align: center;
+  }
+  .dd-more-btn:hover:not(:disabled) { background: #f1f5f9; border-color: #cbd5e1; }
+  .dd-more-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .dd-more-btn.is-accent {
+    background: #fff1f2;
+    border-color: #fecdd3;
+    color: #be123c;
+  }
+  .dd-switch-row {
+    display: flex;
+    gap: 4px;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 8px;
+  }
+  .dd-switch-btn {
+    flex: 1;
+    border: 0;
+    border-radius: 6px;
+    padding: 4px 6px;
+    background: transparent;
+    color: #475569;
+    font: 600 11px/1.3 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+    cursor: pointer;
+  }
+  .dd-switch-btn.is-active {
+    background: #fff;
+    color: #0f172a;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+  }
+  `;
+
+  const host = document.createElement('div');
+  host.id = 'dd-similar-floating';
+  document.documentElement.append(host);
+  const shadow = host.attachShadow({ mode: 'open' });
+
+  const moreWrap = document.createElement('div');
+  moreWrap.style.cssText = 'display:flex;flex-direction:column;gap:7px';
+  moreWrap.innerHTML = `
+    <div class="dd-switch-row" role="tablist" aria-label="切换抖店助手模块">
+      <button type="button" class="dd-switch-btn" data-tool="doudian">抖店相似品</button>
+      <button type="button" class="dd-switch-btn" data-tool="coupon">抖店优惠券</button>
+    </div>
+    <div class="dd-meta dd-shop"></div>
+    <div class="dd-meta dd-current"></div>
+    <div class="dd-more-grid">
+      <button type="button" class="dd-more-btn is-accent dd-start-btn" disabled>填写并发布</button>
+      <button type="button" class="dd-more-btn dd-open-btn">打开工作台</button>
+      <button type="button" class="dd-more-btn dd-open-dd">相似品工作台</button>
+      <button type="button" class="dd-more-btn dd-open-cp">优惠券工作台</button>
+    </div>
+  `;
+
+  let states = { doudian: null, coupon: null };
+  let activeTool = detectUrlTool() || 'doudian';
+  let manualTool = null;
+  let inFlight = false;
+  let commandBusy = false;
+  let invalid = false;
+  let timer = null;
+
+  function detectUrlTool() {
+    const p = location.pathname || '';
+    if (p.startsWith('/ffa/marketing/coupon')) return 'coupon';
+    if (p.startsWith('/ffa/g/create') || p.startsWith('/ffa/g/list')) return 'doudian';
+    return null;
+  }
+
+  function isUrgent(st) {
+    return st && (st.mode === 'running' || st.mode === 'error' || st.mode === 'paused' || st.busy);
+  }
+
+  function pickTool() {
+    if (manualTool) return manualTool;
+    const urlTool = detectUrlTool();
+    const dd = states.doudian;
+    const cp = states.coupon;
+    if (urlTool === 'coupon') {
+      if (isUrgent(cp)) return 'coupon';
+      if (isUrgent(dd) && !cp?.connected) return 'doudian';
+      return 'coupon';
+    }
+    if (urlTool === 'doudian') {
+      if (isUrgent(dd)) return 'doudian';
+      if (isUrgent(cp) && !dd?.connected) return 'coupon';
+      return 'doudian';
+    }
+    if (isUrgent(cp) && !isUrgent(dd)) return 'coupon';
+    if (isUrgent(dd)) return 'doudian';
+    if (cp?.connected && !dd?.connected) return 'coupon';
+    return 'doudian';
+  }
+
+  const dock = globalThis.IKDock.mount({
+    host,
+    shadow,
+    moduleName: '抖店相似品',
+    moduleVersion: '0.3.30',
+    extraCss: EXTRA_CSS,
+    moreEl: moreWrap,
+    onWorkspace: e => { if (e.isTrusted) command(activeTool, 'open'); },
+    onContinue: e => { if (e.isTrusted) command(activeTool, 'resume'); },
+    onStop: e => { if (e.isTrusted) command(activeTool, 'stop'); },
+    onCopyDiag: () => {
+      const st = states[activeTool];
+      if (st?.diagJson) return st.diagJson;
+      return JSON.stringify({ tool: activeTool, url: location.href, state: st || null }, null, 2);
+    }
+  });
+
+  const q = sel => moreWrap.querySelector(sel);
+  const startBtn = q('.dd-start-btn');
+  const openBtn = q('.dd-open-btn');
+  const openDdBtn = q('.dd-open-dd');
+  const openCpBtn = q('.dd-open-cp');
+  const shopEl = q('.dd-shop');
+  const currentEl = q('.dd-current');
+
+  moreWrap.querySelectorAll('.dd-switch-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      manualTool = btn.dataset.tool;
+      render();
+    });
+  });
+
+  // Page scripts must not start local-file uploads or coupon creation through synthetic clicks.
+  startBtn.addEventListener('click', e => { if (e.isTrusted) command(activeTool, 'start'); });
+  openBtn.addEventListener('click', e => { if (e.isTrusted) command(activeTool, 'open'); });
+  openDdBtn.addEventListener('click', e => { if (e.isTrusted) command('doudian', 'open'); });
+  openCpBtn.addEventListener('click', e => { if (e.isTrusted) command('coupon', 'open'); });
+
+  function fmtElapsed(ms) {
+    const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    if (!s) return '';
+    const m = Math.floor(s / 60), sec = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  }
+
+  function render() {
+    activeTool = pickTool();
+    const isCoupon = activeTool === 'coupon';
+    const st = states[activeTool];
+    const modName = isCoupon ? '抖店优惠券' : '抖店相似品';
+    const modVer = isCoupon ? '0.1.4' : '0.3.30';
+
+    moreWrap.querySelectorAll('.dd-switch-btn').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.tool === activeTool);
+    });
+
+    const connected = Boolean(st?.connected);
+    const busy = Boolean(st?.busy);
+    const mode = !connected ? 'idle' : (st.mode || (busy ? 'running' : 'idle'));
+    const total = Number(st?.total) || 0;
+    const done = Number(st?.done) || 0;
+    const pct = Number.isFinite(st?.pct) ? st.pct : (mode === 'done' ? 100 : (total ? Math.round((done / total) * 100) : 0));
+    const elapsed = fmtElapsed(st?.elapsedMs);
+    const countText = total > 0 ? `${done}/${total}${elapsed ? ' · ' + elapsed : ''}` : (elapsed || '');
+    const earBadge = mode === 'running' && total > 0 ? `${done}/${total}` : (mode === 'error' || mode === 'paused' ? '!' : (mode === 'done' ? '✓' : ''));
+    const stepText = invalid
+      ? '扩展已更新，请刷新此抖店页面'
+      : !connected
+        ? (st?.message || '工作台未连接，点右上角「工作台 ↗」打开')
+        : ([st.current, st.step || st.message].filter(Boolean).join(' · ') || st.summary || '就绪');
+    const progLabel = mode === 'running' ? '运行中' : mode === 'error' ? '出错暂停' : mode === 'paused' ? '已暂停' : mode === 'done' ? '全部完成 ✓' : (connected ? '已连接' : '未连接');
+
+    const fault = !connected && invalid
+      ? '扩展已更新，请刷新此抖店页面。'
+      : (connected && (mode === 'error' || mode === 'paused') ? (st.fault || st.message || '需要处理') : '');
+
+    dock.setState({
+      moduleName: modName,
+      moduleVersion: modVer,
+      mode,
+      progressLabel: progLabel,
+      progressCount: countText,
+      progressPct: pct,
+      progressText: stepText,
+      earBadge,
+      fault,
+      faultTone: st?.faultTone || (mode === 'paused' ? 'warn' : 'error'),
+      continueText: st?.resumeLabel || '继续本页',
+      continueDisabled: commandBusy || invalid || !connected || !st?.canResume,
+      stopText: st?.stopping ? '正在停止…' : '停止',
+      stopDisabled: commandBusy || invalid || !connected || !busy || Boolean(st?.stopping),
+      wsDisabled: commandBusy || invalid
+    });
+
+    shopEl.textContent = st?.shop ? `店铺：${st.shop}` : '店铺：未锁定';
+    currentEl.textContent = st?.current ? `当前：${st.current}` : (st?.summary ? `状态：${st.summary}` : '');
+    startBtn.textContent = isCoupon ? '创建并提交' : '填写并发布';
+    startBtn.disabled = commandBusy || invalid || !connected || !st?.canStart;
+    openBtn.disabled = commandBusy || invalid;
+    openDdBtn.disabled = commandBusy || invalid;
+    openCpBtn.disabled = commandBusy || invalid;
+  }
+
+  async function send(tool, action) {
+    const type = tool === 'coupon' ? 'coupon-panel' : 'dd-panel';
+    return await chrome.runtime.sendMessage({ type, action });
+  }
+
+  async function refresh() {
+    if (inFlight || invalid) return;
+    inFlight = true;
+    try {
+      const [ddRes, cpRes] = await Promise.all([
+        send('doudian', 'status').catch(() => ({ connected: false })),
+        send('coupon', 'status').catch(() => ({ connected: false }))
+      ]);
+      states.doudian = ddRes || { connected: false };
+      states.coupon = cpRes || { connected: false };
+      render();
+    } catch (e) {
+      if (!chrome.runtime?.id || String(e).includes('Extension context invalidated')) {
+        invalid = true;
+        states.doudian = { connected: false, message: '扩展已更新，请刷新此抖店页面。' };
+        states.coupon = { connected: false, message: '扩展已更新，请刷新此抖店页面。' };
+        render();
+      }
+    } finally {
+      inFlight = false;
+    }
+  }
+
+  async function command(tool, action) {
+    if (commandBusy || invalid) return;
+    commandBusy = true;
+    render();
+    try {
+      const result = await send(tool, action);
+      if (action !== 'open' && result) {
+        states[tool] = result;
+        render();
+      } else {
+        await refresh();
+        if (!invalid) schedulePoll(1500);
+      }
+    } catch {
+      states[tool] = { connected: false, message: '连接已断开，请刷新页面后重新打开工作台。' };
+      render();
+    } finally {
+      commandBusy = false;
+      render();
+    }
+  }
+
+  function nextDelay() {
+    const anyBusy = isUrgent(states.doudian) || isUrgent(states.coupon);
+    const anyConnected = Boolean(states.doudian?.connected || states.coupon?.connected);
+    if (anyBusy) return document.hidden ? 5000 : 1500;
+    if (anyConnected) return document.hidden ? 15000 : 5000;
+    if (document.hidden) return null;
+    return dock.isExpanded() ? 8000 : 20000;
+  }
+
+  function schedulePoll(delay) {
+    clearTimeout(timer);
+    timer = null;
+    if (invalid || delay === null || delay === undefined) return;
+    timer = setTimeout(poll, delay);
+  }
+
+  async function poll() {
+    timer = null;
+    await refresh();
+    if (!invalid) schedulePoll(nextDelay());
+  }
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) schedulePoll(0); });
+  window.addEventListener('pagehide', () => { clearTimeout(timer); timer = null; });
+  window.addEventListener('pageshow', e => { if (e.persisted && !invalid) schedulePoll(0); });
+  // Re-evaluate URL-based routing if Doudian SPA changes pathname via history API.
+  let lastPath = location.pathname;
+  setInterval(() => {
+    if (location.pathname !== lastPath) {
+      lastPath = location.pathname;
+      manualTool = null;
+      render();
+    }
+  }, 1500);
+
+  render();
+  schedulePoll(0);
 })();

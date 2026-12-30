@@ -573,6 +573,69 @@ async function startBatch(){
  }
 }
 
+function couponPanelState(tabId){
+ const tasks=model.rows;
+ const total=tasks.length;
+ const done=tasks.filter(t=>t.status==='done').length;
+ const errTask=tasks.find(taskNeedsAction)||null;
+ const active=activeTask&&tasks.includes(activeTask)?activeTask:(tasks.find(t=>['opening','filling','submitting'].includes(t.status))||errTask||null);
+ const isRunning=Boolean(busy&&!stopRequested);
+ const isDone=!busy&&total>0&&done===total&&!errTask;
+ const isError=!busy&&Boolean(errTask);
+ const mode=isRunning?'running':isError?(errTask.status==='needs_confirm'?'paused':'error'):isDone?'done':'idle';
+ const partial=active&&active.status!=='done'?({opening:0.2,filling:0.55,submitting:0.88}[active.status]||0):0;
+ const pct=isDone?100:(total?Math.min(100,Math.round(((done+partial)/total)*100)):0);
+ const now=Date.now();
+ const bStart=Number.isFinite(model.batchStartedAt)?model.batchStartedAt:0;
+ const bEnd=isDone&&Number.isFinite(model.batchEndedAt)?model.batchEndedAt:(isError&&Number.isFinite(model.pausedAt)?model.pausedAt:now);
+ const elapsedMs=bStart?Math.max(0,bEnd-bStart):0;
+ const canResume=!busy&&(tasks.some(t=>t.status==='queued'&&t.selected)||Boolean(tabId&&tasks.some(t=>t.tabId===tabId&&taskNeedsAction(t))));
+ const activeIdx=active?tasks.indexOf(active)+1:0;
+ return {
+  connected:true,
+  busy,
+  stopping:busy&&stopRequested,
+  mode,
+  total,
+  done,
+  pct,
+  elapsedMs,
+  elapsedText:bStart?formatDuration(elapsedMs):'',
+  shop:model.shop||'',
+  summary:isDone?`已完成 ${done}/${total}`:isRunning?`创建中 ${done}/${total}`:isError?`已暂停 ${done}/${total}`:`待建 ${tasks.filter(t=>t.status==='queued').length} · 已成 ${done}`,
+  current:active?`第 ${activeIdx} 张（${active.productId||'未填ID'}）`:'',
+  step:active?.message||$('message')?.textContent||'',
+  fault:isError?(errTask.message||'存在待处理优惠券'):'',
+  faultTone:errTask?.status==='needs_confirm'?'warn':'error',
+  canResume,
+  canStart:!$('startBtn').disabled,
+  resumeLabel:'继续本页',
+  diagJson:formatBatchJson()
+ };
+}
+function requestCouponStop(){
+ if(!busy)return;
+ stopRequested=true;
+ if(activeTask?.tabId)callPage(activeTask.tabId,'cancelFill').catch(()=>{});
+ update();
+ message('正在停止… 尚未点击提交的页面将停下并保留原页。');
+}
+function resumeCouponFromPanel(tabId){
+ if(busy||!ownsWorkspace)return;
+ // Only auto-reset pre-submit failures; never blindly recreate a row in needs_confirm (submit may already have succeeded).
+ const tabRow=Number.isInteger(tabId)?model.rows.find(t=>t.tabId===tabId&&['error','interrupted'].includes(t.status)):null;
+ if(tabRow){tabRow.status='queued';tabRow.selected=true;tabRow.message='';void persist();render();}
+ if(!$('startBtn').disabled)run(startBatch)();
+}
+chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
+ if(msg?.type!=='coupon-manager'||sender.id!==chrome.runtime.id||sender.tab||!ownsWorkspace)return;
+ if(!['status','start','stop','resume'].includes(msg.action))return;
+ if(msg.action==='stop')requestCouponStop();
+ if(msg.action==='start'&&!$('startBtn').disabled)run(startBatch)();
+ if(msg.action==='resume')resumeCouponFromPanel(msg.tabId);
+ reply(couponPanelState(msg.tabId));
+});
+
 const run=fn=>async()=>{try{await fn();}catch(e){message(e?.message||String(e),true);}};
 
 function bindEvents(){
@@ -623,13 +686,7 @@ function bindEvents(){
   catch{prompt('请 Ctrl+C 复制运行代码：',txt);}
  };
  $('startBtn').onclick=run(startBatch);
- $('stopBtn').onclick=()=>{
-  if(!busy)return;
-  stopRequested=true;
-  if(activeTask?.tabId)callPage(activeTask.tabId,'cancelFill').catch(()=>{});
-  update();
-  message('正在停止… 尚未点击提交的页面将停下并保留原页。');
- };
+ $('stopBtn').onclick=requestCouponStop;
  window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue='';}});
 }
 

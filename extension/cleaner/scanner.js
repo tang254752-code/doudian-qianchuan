@@ -1165,92 +1165,121 @@ const __qccScope = {};
   document.documentElement.dataset.qccActiveGen = myGen;
   document.querySelectorAll('[data-qcc-host]').forEach(el => { try { el.remove(); } catch {} });
   const host = document.createElement('div'); host.dataset.qccHost = 'oneclick'; host.dataset.qccGen = myGen;
-  host.style.cssText = 'position:fixed;right:16px;top:16px;z-index:2147483646;display:block;';
   const shadow = host.attachShadow({ mode: 'open' });
-  const style = document.createElement('style');
-  style.textContent = `
-  *{box-sizing:border-box}
-  .panel{width:316px;max-width:calc(100vw - 24px);max-height:calc(100vh - 96px);overflow:auto;background:rgba(255,255,255,.97);color:#0f172a;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 42px rgba(15,23,42,.18),0 2px 6px rgba(15,23,42,.06);font:12px/1.45 system-ui,-apple-system,"Microsoft YaHei",sans-serif;backdrop-filter:blur(10px)}
-  .panel::-webkit-scrollbar,.plans-list::-webkit-scrollbar,#groups::-webkit-scrollbar,.logs::-webkit-scrollbar{width:5px;height:5px}
-  .panel::-webkit-scrollbar-thumb,.plans-list::-webkit-scrollbar-thumb,#groups::-webkit-scrollbar-thumb,.logs::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px}
-  .panel::-webkit-scrollbar-track,.plans-list::-webkit-scrollbar-track,#groups::-webkit-scrollbar-track,.logs::-webkit-scrollbar-track{background:transparent}
-  header{position:sticky;top:0;z-index:2;background:#161a24;color:#f8fafc;padding:9px 11px;border-radius:13px 13px 0 0;display:flex;justify-content:space-between;align-items:center;cursor:move;touch-action:none;user-select:none;border-bottom:1px solid rgba(255,255,255,.06)}
-  .hdr-title{display:flex;align-items:center;gap:6px;min-width:0}
-  .hdr-dot{width:7px;height:7px;border-radius:99px;background:linear-gradient(135deg,#ec4899,#f43f5e);box-shadow:0 0 8px rgba(244,63,94,.65);flex-shrink:0}
-  header strong{font-size:13px;font-weight:600;letter-spacing:.2px;white-space:nowrap}
-  .ver-badge{font-size:10px;color:#cbd5e1;background:rgba(255,255,255,.1);padding:1px 5px;border-radius:99px;font-weight:500}
-  .window-actions{display:flex;gap:4px;flex-shrink:0}
-  .window-actions button{background:rgba(255,255,255,.08);color:#e2e8f0;border:1px solid rgba(255,255,255,.12);padding:2px 7px;border-radius:6px;font-size:11px}
-  .window-actions button:hover{background:rgba(255,255,255,.18)}
-  .body{padding:9px 10px 10px}
+  const CLEAN_EXTRA_CSS = `
   button{font:inherit;font-size:11.5px;font-weight:500;padding:5px 7px;border:1px solid #e2e8f0;background:#fff;color:#334155;border-radius:7px;cursor:pointer;transition:background .15s,border-color .15s,transform .08s,opacity .15s}
   button:hover:not(:disabled){background:#f8fafc;border-color:#cbd5e1}
-  button:active:not(:disabled){transform:scale(.98)}
   button:disabled{opacity:.42;cursor:default}
   .primary{background:linear-gradient(135deg,#ec4899,#f43f5e);color:#fff;border-color:transparent;box-shadow:0 3px 10px rgba(236,72,153,.28)}
-  .primary:hover:not(:disabled){filter:brightness(1.06);background:linear-gradient(135deg,#ec4899,#f43f5e);border-color:transparent}
   .danger{background:#ef4444;color:#fff;border-color:transparent}
-  .danger:hover:not(:disabled){background:#dc2626;border-color:transparent}
   .ghost{background:#f8fafc;border-color:#e2e8f0;color:#475569;padding:4px 6px;font-size:11px}
-  .bar{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
-  .bar-main{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:5px;margin:0 0 5px}
-  .bar-sub{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:5px;margin:0 0 7px}
+  .bar{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0}
+  .bar-main{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:5px;margin:0 0 4px}
+  .bar-sub{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:5px;margin:0 0 5px}
   .muted{font-size:11px;color:#64748b;margin:3px 0}
-  #scope{font-size:11px;color:#64748b;padding:4px 7px;background:#f8fafc;border:1px solid #eef2f7;border-radius:7px;margin:0 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .status{white-space:pre-wrap;margin:0 0 6px;padding:6px 8px;background:#f1f5f9;border-radius:7px;font-size:11.5px;color:#1e293b;border-left:3px solid #94a3b8;word-break:break-word;max-height:76px;overflow-y:auto}
+  #scope{font-size:11px;color:#64748b;padding:4px 7px;background:#f8fafc;border:1px solid #eef2f7;border-radius:7px;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .status{white-space:pre-wrap;margin:0 0 4px;padding:6px 8px;background:#f1f5f9;border-radius:7px;font-size:11px;color:#1e293b;border-left:3px solid #94a3b8;word-break:break-word;max-height:76px;overflow-y:auto}
   .status.error{background:#fef2f2;color:#b91c1c;border-left-color:#ef4444}
-  #plans>p{font-size:11px;font-weight:600;color:#475569;margin:6px 0 4px}
-  .plans-hdr{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0 4px}
+  .plans-hdr{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:5px 0 3px}
   .plans-hdr>span{font-size:11px;font-weight:600;color:#475569}
   .plans-hdr>button{padding:2px 7px;font-size:10.5px;border-radius:6px}
-  .plans-list{max-height:152px;overflow-y:auto;padding:4px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;display:flex;flex-direction:column;gap:4px}
-  .plans-list>details{margin:0;padding:5px 8px;border-radius:8px;flex-shrink:0}
-  .plans-list>details>summary{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .plans-list>details>summary::after{margin-left:auto}
-  #groups{max-height:176px;overflow-y:auto;padding-right:2px;margin-top:4px}
-  #groups>p{font-size:10.5px;font-weight:600;color:#64748b;margin:6px 0 3px}
-  #groups>details{margin:4px 0;padding:5px 7px;border-radius:7px}
-  details{margin:4px 0;border:1px solid #e2e8f0;border-radius:8px;background:#fff;padding:6px 8px}
+  .plans-list{max-height:140px;overflow-y:auto;padding:4px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;flex-direction:column;gap:4px}
+  .plans-list>details{margin:0;padding:4px 7px;border-radius:7px;flex-shrink:0}
+  .plans-list>details>summary{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #groups{max-height:160px;overflow-y:auto;padding-right:2px;margin-top:4px}
+  #groups>p{font-size:10.5px;font-weight:600;color:#64748b;margin:5px 0 3px}
+  #groups>details{margin:3px 0;padding:5px 7px;border-radius:7px}
+  details{margin:3px 0;border:1px solid #e2e8f0;border-radius:8px;background:#fff;padding:5px 7px}
   details[open]{border-color:#cbd5e1}
-  summary{font-size:11.5px;font-weight:600;color:#1e293b;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:5px}
+  summary{font-size:11px;font-weight:600;color:#1e293b;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:5px}
   summary::-webkit-details-marker{display:none}
   summary::after{content:"›";font-size:13px;color:#94a3b8;transition:transform .15s;flex-shrink:0}
   details[open]>summary::after{transform:rotate(90deg)}
-  .item{border-top:1px solid #f1f5f9;margin-top:6px;padding-top:6px}
-  .id{font:11px ui-monospace,Consolas,monospace;overflow-wrap:anywhere;color:#334155}
+  .item{border-top:1px solid #f1f5f9;margin-top:5px;padding-top:5px}
+  .id{font:10.5px ui-monospace,Consolas,monospace;overflow-wrap:anywhere;color:#334155}
   label{cursor:pointer}
   .pill{display:inline-block;background:#fff1f2;color:#be123c;border:1px solid #fecdd3;border-radius:99px;padding:1px 6px;font-size:10px;margin:3px 3px 0 0}
   .done{color:#059669}
-  .logs{font:10.5px/1.45 ui-monospace,Consolas,monospace;color:#475569;white-space:pre-wrap;max-height:116px;overflow:auto;margin-top:4px}
-  .review{background:#fffbeb;padding:7px 9px;border:1px solid #fcd34d;border-radius:8px;white-space:pre-wrap;font-size:11.5px;margin:5px 0}
-  .panel.compact{width:296px;max-height:220px}
-  .panel.compact header{display:flex}
-  .panel.compact .body>:not(#status):not(#pendingControls){display:none}
-  .panel.collapsed{width:236px}
-  .panel.collapsed header{padding:8px 10px}
-  .panel.collapsed .ver-badge,.panel.collapsed .body{display:none}
-  #miniStatus{display:none}
-  .panel.collapsed #miniStatus{display:block;padding:5px 10px;max-height:42px;overflow:hidden;font-size:11px;color:#334155;background:#f8fafc}
-  #miniStatus.error{color:#b91c1c;background:#fef2f2}
-  .sec-fold{margin-top:5px;background:#f8fafc}
-  [hidden]{display:none!important}
+  .logs{font:10.5px/1.45 ui-monospace,Consolas,monospace;color:#475569;white-space:pre-wrap;max-height:108px;overflow:auto;margin-top:4px}
+  .review{background:#fffbeb;padding:7px 9px;border:1px solid #fcd34d;border-radius:8px;white-space:pre-wrap;font-size:11px;margin:2px 0}
+  .sec-fold{margin-top:4px;background:#f8fafc}
+  #close{width:100%;margin-top:4px;color:#64748b;background:#f8fafc}
   `;
-  shadow.append(style);
-  const panel = document.createElement('section'); panel.className = 'panel';
-  panel.innerHTML = `<header title="拖动移动"><div class="hdr-title"><span class="hdr-dot"></span><strong>千川自动清理</strong><span class="ver-badge">v1.5.9</span></div><div class="window-actions"><button id="collapse" aria-expanded="true">收起</button><button id="close">关闭</button></div></header><div id="miniStatus" role="status"></div><div class="body">
-  <div class="bar-main"><button id="runQueue" class="primary">按队列清理</button><button id="scanQueue">扫描队列</button><button id="rescan">当前计划</button></div>
+  const noticeWrap = document.createElement('div');
+  noticeWrap.innerHTML = `<div id="pendingControls" hidden><div class="bar"><button id="checkPending" class="primary">继续检查</button><button id="skipPending">保留并结束</button><button id="stopPending">停止</button></div></div><div id="review" class="review" hidden></div>`;
+  const moreWrap = document.createElement('div');
+  moreWrap.className = 'body';
+  moreWrap.innerHTML = `<div class="bar-main"><button id="runQueue" class="primary">按队列清理</button><button id="scanQueue">扫描队列</button><button id="rescan">当前计划</button></div>
   <div class="bar-sub"><button id="discover" class="ghost">扫并清理</button><button id="export" class="ghost" title="导出扫描结果 CSV">导出CSV</button><button id="diagnose" class="ghost" title="导出识别诊断 JSON">导出诊断</button></div>
   <div id="scope" class="muted"></div><div id="status" class="status" role="status"></div><div id="plans"></div>
-  <div class="bar"><button id="prepare" class="danger">删除并下一条</button><button id="resumeConfirmation" class="primary" hidden>继续确认弹窗</button><button id="stop" hidden>停止</button></div>
-  <div id="pendingControls" hidden><div class="bar"><button id="checkPending" class="primary">继续检查</button><button id="skipPending">保留并结束</button><button id="stopPending">停止</button></div></div>
-  <div id="review" class="review" hidden></div>
+  <div class="bar"><button id="prepare" class="danger">删除并下一条</button><button id="resumeConfirmation" class="primary" hidden>继续确认弹窗</button></div>
   <details class="sec-fold"><summary>标签分组明细</summary><div id="groups"></div></details>
-  <details class="sec-fold"><summary>操作记录</summary><div id="logs" class="logs"></div></details></div>`;
-  shadow.append(panel); document.documentElement.append(host);
+  <details class="sec-fold"><summary>操作记录</summary><div id="logs" class="logs"></div></details>
+  <button id="close" title="退出清理浮窗">关闭清理浮窗</button>`;
+  document.documentElement.append(host);
+  const dock = globalThis.IKDock.mount({
+    host,
+    shadow,
+    moduleName: '千川清理',
+    moduleVersion: '1.5.9',
+    storage: globalThis.chrome?.storage?.local,
+    extraCss: CLEAN_EXTRA_CSS,
+    noticeEl: noticeWrap,
+    moreEl: moreWrap,
+    wsHidden: false,
+    onWorkspace: () => { try { globalThis.chrome?.runtime?.sendMessage?.({ type: 'suite:open-tool', tool: 'clean' }); } catch {} },
+    onContinue: e => {
+      if (!e.isTrusted) return;
+      if (!$('pendingControls').hidden) { $('checkPending').click(); return; }
+      if (state.busy) return;
+      if (!$('resumeConfirmation').hidden) { $('resumeConfirmation').click(); return; }
+      if (state.planQueuePage && state.plans.some(p => ['queued', 'stopped'].includes(p.stage))) { discover({ useQueue: true }); return; }
+      if (state.snapshot?.planView && state.planId) { autoCurrent(); return; }
+      discover({ fromCurrent: true });
+    },
+    onStop: () => stop(),
+    onCopyDiag: () => buildDiagJson()
+  });
+  dock.elements.stopBtn.id = 'stop';
+  globalThis.IKDock.claim('cleaner', true);
   const $ = id => shadow.getElementById(id);
   const state = { hidden: false, snapshot: null, planId: '', accountId: '', key: '', receipts: {}, allReceipts: {}, selected: new Set(), label: C.TARGET_LABELS[0], busy: false, stopped: false, queue: [], pending: '', messages: [], storageOk: true, baseline: new Map(), successMessage: '', plans: [], mode: '', mismatch: null, confirmationSent:false, confirmationIssue:'', checkingPending:false,autoRunning:false,autoRemoved:0,autoSkipped:0,readHistory:[] };
   const messageSelector = '[role="alert"],[role="status"],[class*="toast"],[class*="Toast"],[class*="message"],[class*="Message"]';
-  function status(value, error = false) { $('status').textContent = value; $('status').className = 'status' + (error ? ' error' : ''); $('miniStatus').textContent=value; $('miniStatus').className=error?'error':''; }
+  function syncCleanDock(lastMsg, isError = false) {
+    const total = state.plans.length;
+    const done = state.plans.filter(p => ['done', 'error'].includes(p.stage)).length;
+    const failed = state.plans.filter(p => p.error).length;
+    const msg = String(lastMsg ?? $('status')?.textContent ?? '');
+    let mode = 'idle', fault = '', faultTone = 'error', progLabel = '就绪', pct = 0, earBadge = '';
+    if (state.pending) {
+      mode = 'paused'; faultTone = 'warn'; progLabel = '待确认弹窗'; fault = msg || '请核对平台弹窗后继续'; earBadge = '!';
+      pct = total ? Math.round((done / total) * 100) : 50;
+    } else if (state.busy && !state.stopped) {
+      mode = 'running'; progLabel = total ? `清理中 · ${done}/${total}` : '扫描/清理中';
+      pct = total ? Math.min(99, Math.round((done / total) * 100)) : 20;
+      earBadge = total ? `${done}/${total}` : '…';
+    } else if (isError || failed > 0 && !state.busy && total > 0 && done === total) {
+      mode = 'error'; progLabel = failed ? `完成 · 失败 ${failed}` : '需要处理'; fault = msg || `存在 ${failed} 个失败计划`; earBadge = '!';
+      pct = total ? Math.round((done / total) * 100) : 0;
+    } else if (!state.busy && total > 0 && done === total && !state.stopped) {
+      mode = 'done'; progLabel = '全部完成 ✓'; pct = 100; earBadge = '✓';
+    } else if (total > 0) {
+      progLabel = `待清理 ${total - done}/${total}`; pct = Math.round((done / total) * 100);
+    }
+    dock.setState({
+      mode,
+      progressLabel: progLabel,
+      progressCount: total > 0 ? `${done}/${total}` : '',
+      progressPct: pct,
+      progressText: msg || '点击「继续本页」开始扫描并清理',
+      earBadge,
+      fault,
+      faultTone,
+      continueDisabled: state.busy && !state.pending,
+      stopDisabled: !state.busy && !state.pending
+    });
+  }
+  function status(value, error = false) { $('status').textContent = value; $('status').className = 'status' + (error ? ' error' : ''); syncCleanDock(value, error); }
   function displayLog() { $('logs').textContent = state.messages.slice(-70).join('\n'); }
   function log(text) { state.messages.push(new Date().toLocaleTimeString() + ' ' + text); displayLog(); }
   function persist() {
@@ -1271,24 +1300,7 @@ const __qccScope = {};
   function context(snapshot) {
     return D.planContext(snapshot);
   }
-  const panelPosition={left:null,top:16,drag:null};
-  function fitPanel(){
-    const width=window.innerWidth||document.documentElement.clientWidth||1280,height=window.innerHeight||document.documentElement.clientHeight||800;
-    const bottomSpace=Math.min(120,Math.floor(height/4)),maxHeight=Math.max(80,height-bottomSpace-16);
-    panel.style.maxHeight=Math.min(maxHeight,panel.classList.contains('compact')?250:maxHeight)+'px';
-    const rect=panel.getBoundingClientRect?.(),panelWidth=rect?.width||Math.min(panel.classList.contains('collapsed')?236:316,width-24),panelHeight=rect?.height||Math.min(100,maxHeight);
-    const left=Math.max(12,Math.min(panelPosition.left??width-panelWidth-16,width-panelWidth-12)),top=Math.max(8,Math.min(panelPosition.top,height-bottomSpace-panelHeight));
-    panel.style.maxHeight=Math.min(height-bottomSpace-top,panel.classList.contains('compact')?250:maxHeight)+'px';
-    host.style.left=left+'px';host.style.right='auto';host.style.top=top+'px';host.style.bottom='auto';
-  }
-  function collapsePanel(value){panel.classList.toggle('collapsed',value);$('collapse').textContent=value?'展开':'收起';$('collapse').setAttribute('aria-expanded',String(!value));fitPanel();}
-  function compact(value) { panel.classList.toggle('compact', value);if(value)collapsePanel(false);fitPanel(); }
-  $('collapse').addEventListener('click',()=>collapsePanel(!panel.classList.contains('collapsed')));
-  const panelHeader=panel.querySelector('header');
-  panelHeader.addEventListener('pointerdown',event=>{if(event.button!==0||event.target.closest('button'))return;panelPosition.drag={id:event.pointerId,x:event.clientX,y:event.clientY,left:parseFloat(host.style.left),top:parseFloat(host.style.top)};panelHeader.setPointerCapture?.(event.pointerId);event.preventDefault();});
-  panelHeader.addEventListener('pointermove',event=>{const drag=panelPosition.drag;if(!drag||drag.id!==event.pointerId)return;panelPosition.left=drag.left+event.clientX-drag.x;panelPosition.top=drag.top+event.clientY-drag.y;fitPanel();});
-  const endPanelDrag=()=>{panelPosition.drag=null;};panelHeader.addEventListener('pointerup',endPanelDrag);panelHeader.addEventListener('pointercancel',endPanelDrag);panelHeader.addEventListener('lostpointercapture',endPanelDrag);
-  window.addEventListener?.('resize',fitPanel);fitPanel();
+  function compact(value) { if (value) dock.expand(); }
   function snapshotSignature(snapshot){return JSON.stringify([snapshot===state.snapshot?{planId:state.planId,accountId:state.accountId}:context(snapshot),snapshot.planView,snapshot.declaredVideoCount,snapshot.filterState,snapshot.loading,snapshot.empty,snapshot.readError,snapshot.rows.map(row=>[row.id,row.labels])]);}
   function scopeText(){const snapshot=state.snapshot,matches=snapshot.rows.filter(row=>row.labels.length);$('scope').textContent=snapshot.planView?`当前筛选：已加载 ${snapshot.rows.length} 行视频；命中八类标签的不同视频 ${new Set(matches.map(row=>row.id)).size} 条。计划 ID：${state.planId}`:'当前是计划列表；下方保留本次已扫描计划的结果。';}
   function usable(row) { return row.removable && state.snapshot.planView && Boolean(state.planId) && !state.receipts[row.id]; }
@@ -1326,8 +1338,9 @@ const __qccScope = {};
     }
     $('prepare').disabled = state.busy || !state.planId || !state.snapshot.planView || !state.snapshot.rows.some(row=>row.labels.length);
     $('rescan').disabled = state.busy; $('discover').disabled = state.busy; $('scanQueue').disabled=state.busy;
-    $('runQueue').disabled=state.busy||!state.planQueuePage||!state.plans.some(plan=>['queued','stopped'].includes(plan.stage));$('stop').hidden = !state.busy;
+    $('runQueue').disabled=state.busy||!state.planQueuePage||!state.plans.some(plan=>['queued','stopped'].includes(plan.stage));
     $('resumeConfirmation').hidden=state.busy||!Object.values(state.receipts).some(record=>record.result==='待确认')||!D.dialogs().length;
+    syncCleanDock();
   }
   function capture(snapshot=D.scan()){
     const info=context(snapshot),key=info.planId?`qcc-oneclick-v1:${location.origin}:${info.accountId}:${info.planId}`:'';
@@ -1343,6 +1356,7 @@ const __qccScope = {};
     state.stopped=true;state.hidden=true;state.busy=false;
     try{observer.disconnect();}catch{}
     if(refreshTimer){clearTimeout(refreshTimer);refreshTimer=null;}
+    globalThis.IKDock.claim('cleaner',false);
     try{host.remove();}catch{}
     return true;
   }
@@ -1754,9 +1768,9 @@ const __qccScope = {};
   $('scanQueue').addEventListener('click',event=>{if(event.isTrusted)discover({scanOnly:true});});
   $('runQueue').addEventListener('click',event=>{if(event.isTrusted)discover({useQueue:true});});
   $('rescan').addEventListener('click',event=>{if(event.isTrusted)autoCurrent();});
-  $('close').addEventListener('click', () => { if (state.busy) { status('请先停止后续处理。', true); return; } state.hidden = true; host.style.display = 'none'; });
-  function stop() { state.stopped = true;state.continuation=null; if (state.pending) finish('后续处理已停止，请核对当前平台弹窗。待确认记录已保留。'); }
-  $('stop').addEventListener('click', stop); $('stopPending').addEventListener('click', stop);
+  $('close').addEventListener('click', () => { if (state.busy) { status('请先停止后续处理。', true); return; } state.hidden = true; dock.setHidden(true); globalThis.IKDock.claim('cleaner', false); });
+  function stop() { state.stopped = true;state.continuation=null; if (state.pending) finish('后续处理已停止，请核对当前平台弹窗。待确认记录已保留。'); else syncCleanDock('正在停止…'); }
+  $('stopPending').addEventListener('click', stop);
   $('checkPending').addEventListener('click', async event => {
     if (!event.isTrusted || !state.pending||state.checkingPending) return;
     state.checkingPending=true;$('checkPending').disabled=true;
@@ -1797,7 +1811,8 @@ const __qccScope = {};
     const url = URL.createObjectURL(new Blob([C.csv(rows)], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = '千川一键扫描结果.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
     status(`已导出 ${rows.length - 1} 条汇总记录到 CSV。`);
   });
-  $('diagnose').addEventListener('click',()=>{const data={version:'1.5.9',at:new Date().toISOString(),expected:{planId:state.planId,accountId:state.accountId},lastMismatch:state.mismatch,page:D.diagnosis(),filterControls:D.filterDiagnosis(),plans:state.plans,receipts:state.receipts,allReceiptsCount:Object.keys(state.allReceipts).length,logs:state.messages,readHistory:state.readHistory,displayedSnapshot:state.snapshot&&{...context(state.snapshot),rowCount:state.snapshot.rows.length,matched:state.snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:state.snapshot.declaredVideoCount,empty:state.snapshot.empty,emptyEvidence:state.snapshot.emptyEvidence,filterState:state.snapshot.filterState}};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='千川识别诊断.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
+  function buildDiagJson(){const data={version:'1.5.9',at:new Date().toISOString(),expected:{planId:state.planId,accountId:state.accountId},lastMismatch:state.mismatch,page:D.diagnosis(),filterControls:D.filterDiagnosis(),plans:state.plans,receipts:state.receipts,allReceiptsCount:Object.keys(state.allReceipts).length,logs:state.messages,readHistory:state.readHistory,displayedSnapshot:state.snapshot&&{...context(state.snapshot),rowCount:state.snapshot.rows.length,matched:state.snapshot.rows.filter(row=>row.labels.length).length,declaredVideoCount:state.snapshot.declaredVideoCount,empty:state.snapshot.empty,emptyEvidence:state.snapshot.emptyEvidence,filterState:state.snapshot.filterState}};return JSON.stringify(data,null,2);}
+  $('diagnose').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([buildDiagJson()],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='千川识别诊断.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
   let refreshTimer,refreshScheduled=false;
   const runIdleScan=()=>{
     refreshScheduled=false;
@@ -1821,7 +1836,7 @@ const __qccScope = {};
       else runIdleScan();
     },2500);
   }); observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes:true, attributeFilter:['hidden','aria-busy','aria-selected'] });
-  function start(){if(retireIfStale())return;state.hidden=false;scan();if(state.busy)return;if((state.snapshot.planView&&state.planId)||D.planRows().length)discover({scanOnly:true});}
+  function start(){if(retireIfStale())return;state.hidden=false;dock.setHidden(false);globalThis.IKDock.claim('cleaner',true);scan();if(state.busy)return;if((state.snapshot.planView&&state.planId)||D.planRows().length)discover({scanOnly:true});}
   window[singleton] = { scan,start,version:'1.5.9' };
   start();
 })();

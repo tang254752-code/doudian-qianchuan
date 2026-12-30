@@ -20,7 +20,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
     if(message.origin&&new URL(tab.url).origin!==message.origin)throw Error('网页地址已变化，请重新选择');
     await chrome.tabs.update(tab.id,{active:true});
     await chrome.windows.update(tab.windowId,{focused:true});
-    await chrome.scripting.executeScript({target:{tabId:tab.id},files:['cleaner/scanner.js']});
+    await chrome.scripting.executeScript({target:{tabId:tab.id},files:['dock-ui.js','cleaner/scanner.js']});
     return {started:true};
   })().then(value=>reply({ok:true,value}),error=>reply({ok:false,error:error?.message||String(error)}));
   return true;
