@@ -1,11 +1,11 @@
 (() => {
   'use strict';
-  if (globalThis.IKDock && globalThis.IKDock.version === '1.1.0') return;
+  if (globalThis.IKDock && globalThis.IKDock.version === '1.1.1') return;
 
   const POS_KEY = 'ik_dock_pos_v1';
   const LONG_PRESS_MS = 250;
   const DONE_HOLD_MS = 2500;
-  const TAP_SLOP_PX = 8;
+  const FAST_DRAG_PX = 6;
   const DRAG_THRESHOLD = 4;
 
   const CSS = `
@@ -742,9 +742,10 @@
       const dx = e.clientX - earPress.startX;
       const dy = e.clientY - earPress.startY;
       if (!earPress.armed) {
-        // Cancel hold if finger/cursor slips far before 250ms so normal sweeps never hijack drag
-        if (Math.hypot(dx, dy) > TAP_SLOP_PX * 1.5) cancelEarTimer();
-        return;
+        // Enter drag immediately once moved past 6px (works for both fast drag and 250ms long-press hold).
+        if (Math.hypot(dx, dy) <= FAST_DRAG_PX) return;
+        cancelEarTimer();
+        armEarDrag();
       }
       e.preventDefault();
       earPress.curLeft = clampLeft(earPress.origLeft + dx, earPress.width);
@@ -1030,10 +1031,11 @@
   }
 
   globalThis.IKDock = {
-    version: '1.1.0',
+    version: '1.1.1',
     CSS,
     POS_KEY,
     LONG_PRESS_MS,
+    FAST_DRAG_PX,
     DONE_HOLD_MS,
     mount,
     claim,

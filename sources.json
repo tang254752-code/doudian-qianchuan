@@ -132,8 +132,8 @@
       "note": "1.0.77: add coupon-manager message listener, couponPanelState, and pre-submit-only safe resume"
     },
     "dock-ui.js": {
-      "sha256": "445a4423c7b5de032b2f5d786c24e73b063fa9caa31cd0a1b6e122968dcc932d",
-      "note": "1.0.78 (dock 1.1.0): click-to-expand (no hover open/close), 250ms long-press drag with left/right midline auto-snap, mirrored left-edge styles, cross-tab storage sync"
+      "sha256": "f1dee769264b2c41088bfc87c7b6ad2f0769539bc26ca5fe7d57d60469b08da0",
+      "note": "1.0.79 (dock 1.1.1): arm ear drag immediately on >6px move OR 250ms long-press so fast press-and-drag never gets cancelled"
     },
     "background.js": {
       "sha256": "94d497bc60ea543bb3e698694c889eacca37b4b9100a49fdb1caee03400a7393",
