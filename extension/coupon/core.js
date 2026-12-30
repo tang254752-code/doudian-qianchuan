@@ -21,7 +21,7 @@
   return n;
  }
  function normalizeConfig(raw={}){
-  const scope=raw.scope==='product'?'product':'shop';
+  const scope=raw.scope==='shop'?'shop':'product';
   const credit=validateCredit(raw.credit??20);
   const useTimeMode=raw.useTimeMode==='same_as_claim'?'same_as_claim':'valid_days';
   const validDays=Number(raw.validDays??2);

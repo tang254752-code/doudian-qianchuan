@@ -14,7 +14,7 @@
     },
     "coupon": {
       "name": "抖店优惠券助手",
-      "version": "0.1.0"
+      "version": "0.1.1"
     }
   },
   "unchangedCore": {
@@ -120,16 +120,16 @@
       "note": "1.0.72 (coupon 0.1.0): map coupon tool to coupon/manager.html"
     },
     "coupon/core.js": {
-      "sha256": "d27eb71cec170af96ac0f81693469627dcc7d00f697364ad75f8a15912a2c3d0",
-      "note": "1.0.72 (coupon 0.1.0): coupon config validation (1-1000 integer credit, per-user options, <=25-char name builder, productId parser)"
+      "sha256": "cfd3535bef5d77e8b9bfae5841447c0e922d31c204158544de483d9406dbec81",
+      "note": "1.0.73 (coupon 0.1.1): default scope changed to product (independent coupon per product ID)"
     },
     "coupon/page.js": {
       "sha256": "495786d109bbf92c201cc3f1f68b7a6afc05e242582bc90f41b674e178a51121",
       "note": "1.0.72 (coupon 0.1.0): Doudian coupon create page adapter (near-3m Arco picker, scope-first order, single-product drawer selector, idempotent commit)"
     },
     "coupon/manager.js": {
-      "sha256": "c5e270167cb746fbf14f41118564dd9e72f83348bf453ccb7f21f103189c3f52",
-      "note": "1.0.72 (coupon 0.1.0): coupon workbench controller with per-shop profiles, deferred-close worker window, and live progress bar"
+      "sha256": "d3d09d57134aa5ddf0bffcb0147813303b5c3f76d3626ce51bec468dfae961ad",
+      "note": "1.0.73 (coupon 0.1.1): inline product ID textarea with direct-start auto-flush, legacy v1->v2 scope migration, and confirm prompt before shop-wide coupon submit"
     }
   }
 }
