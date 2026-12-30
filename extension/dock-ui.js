@@ -1,11 +1,11 @@
 (() => {
   'use strict';
-  if (globalThis.IKDock && globalThis.IKDock.version === '1.0.0') return;
+  if (globalThis.IKDock && globalThis.IKDock.version === '1.1.0') return;
 
   const POS_KEY = 'ik_dock_pos_v1';
-  const HOVER_OPEN_MS = 200;
-  const HOVER_CLOSE_MS = 350;
+  const LONG_PRESS_MS = 250;
   const DONE_HOLD_MS = 2500;
+  const TAP_SLOP_PX = 8;
   const DRAG_THRESHOLD = 4;
 
   const CSS = `
@@ -29,6 +29,9 @@
     align-items: flex-end;
     pointer-events: none;
   }
+  .ik-wrap[data-side="left"] {
+    align-items: flex-start;
+  }
 
   /* Collapsed translucent edge ear */
   .ik-ear {
@@ -47,19 +50,35 @@
     box-shadow: -3px 6px 18px rgba(15, 23, 42, 0.22);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    cursor: grab;
+    cursor: pointer;
     touch-action: none;
     user-select: none;
-    opacity: 0.72;
-    transition: opacity 180ms ease, background 180ms ease, transform 180ms ease, padding 180ms ease;
+    opacity: 0.74;
+    transition: opacity 160ms ease, background 160ms ease, transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
     font: 600 11px/1 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
   }
-  .ik-ear:hover {
-    opacity: 1;
-    background: rgba(22, 26, 36, 0.94);
-    padding-left: 11px;
+  .ik-wrap[data-side="left"] .ik-ear {
+    padding: 9px 9px 9px 7px;
+    border-right: 1px solid rgba(255, 255, 255, 0.14);
+    border-left: 0;
+    border-radius: 0 12px 12px 0;
+    box-shadow: 3px 6px 18px rgba(15, 23, 42, 0.22);
+    flex-direction: row-reverse;
   }
-  .ik-ear:active { cursor: grabbing; }
+  .ik-ear:hover {
+    opacity: 0.96;
+    background: rgba(22, 26, 36, 0.92);
+  }
+  .ik-ear.is-armed {
+    opacity: 1 !important;
+    cursor: grabbing !important;
+    background: rgba(22, 26, 36, 0.96);
+    border: 1px solid #ec4899 !important;
+    border-radius: 99px !important;
+    padding: 9px 11px !important;
+    transform: scale(1.08);
+    box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.35), 0 10px 26px rgba(15, 23, 42, 0.34) !important;
+  }
   .ik-ear-dot {
     width: 8px;
     height: 8px;
@@ -113,13 +132,10 @@
   }
 
   /* Expanded unified panel */
-  .ik-wrap.is-expanded {
-    padding-right: 10px;
-    pointer-events: auto;
-  }
   .ik-panel {
     pointer-events: auto;
-    width: min(296px, calc(100vw - 16px));
+    width: min(296px, calc(100vw - 20px));
+    margin-right: 10px;
     border: 1px solid rgba(226, 232, 240, 0.95);
     border-radius: 14px;
     background: rgba(255, 255, 255, 0.97);
@@ -130,6 +146,17 @@
     display: none;
     flex-direction: column;
     max-height: calc(100vh - 24px);
+    transition: box-shadow 140ms ease, border-color 140ms ease;
+  }
+  .ik-wrap[data-side="left"] .ik-panel {
+    margin-right: 0;
+    margin-left: 10px;
+  }
+  .ik-wrap.is-dragging .ik-panel {
+    margin-left: 0;
+    margin-right: 0;
+    border-color: rgba(236, 72, 153, 0.7);
+    box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.22), 0 20px 48px rgba(15, 23, 42, 0.28);
   }
   .ik-wrap.is-expanded .ik-panel { display: flex; }
 
@@ -430,10 +457,19 @@
   }
   `;
 
+  function viewW() {
+    return Number(window.innerWidth || document.documentElement.clientWidth || 1280);
+  }
+  function viewH() {
+    return Number(window.innerHeight || document.documentElement.clientHeight || 800);
+  }
   function clampTop(top, height) {
-    const h = Number(window.innerHeight || document.documentElement.clientHeight || 800);
     const elH = Math.max(36, Number(height) || 40);
-    return Math.max(12, Math.min(Math.round(Number(top) || 180), Math.max(12, h - elH - 12)));
+    return Math.max(12, Math.min(Math.round(Number(top) || 180), Math.max(12, viewH() - elH - 12)));
+  }
+  function clampLeft(left, width) {
+    const elW = Math.max(24, Number(width) || 36);
+    return Math.max(6, Math.min(Math.round(Number(left) || 0), Math.max(6, viewW() - elW - 6)));
   }
 
   function claim(owner, active) {
@@ -489,13 +525,14 @@
     const wrap = document.createElement('div');
     wrap.className = 'ik-wrap';
     wrap.dataset.mode = 'idle';
+    wrap.dataset.side = 'right';
     wrap.innerHTML = `
-      <button type="button" class="ik-ear" part="ear" title="悬停展开 · 按住上下拖动位置" aria-label="展开 Izumi Konata 助手">
+      <button type="button" class="ik-ear" part="ear" title="点击展开 · 长按拖动并吸附左右边缘" aria-label="展开 Izumi Konata 助手">
         <span class="ik-ear-dot" aria-hidden="true"></span>
         <span class="ik-ear-badge"></span>
       </button>
       <section class="ik-panel" part="panel" aria-label="Izumi Konata 助手">
-        <header class="ik-header" title="按住上下拖动位置">
+        <header class="ik-header" title="拖动可调整位置并吸附左右边缘">
           <div class="ik-brand">
             <span class="ik-hdr-dot" aria-hidden="true"></span>
             <div class="ik-title-group">
@@ -573,20 +610,17 @@
     let mode = 'idle';
     let expanded = false;
     let userCollapsed = false;
-    let hovered = false;
     let hasSeenState = false;
     let lastFault = '';
     let diagSource = '';
+    let side = 'right';
     let topPos = 180;
-    let enterTimer = null;
-    let leaveTimer = null;
     let doneHoldTimer = null;
-    let drag = null;
-    let suppressClickUntil = 0;
     let destroyed = false;
     let copyResetTimer = null;
-
-    const isStickyMode = m => m === 'running' || m === 'error' || m === 'paused';
+    let earPress = null;
+    let headerDrag = null;
+    let suppressEarClickUntil = 0;
 
     function isInteracting() {
       if (els.moreDetails.open) return true;
@@ -598,22 +632,24 @@
       return false;
     }
 
-    function applyTop(nextTop) {
+    function applyDocked() {
+      wrap.dataset.side = side;
+      wrap.classList.remove('is-dragging');
       const boxH = expanded ? (els.panel.offsetHeight || 160) : (els.ear.offsetHeight || 40);
-      topPos = clampTop(nextTop, boxH);
+      topPos = clampTop(topPos, boxH);
       host.style.top = topPos + 'px';
-      host.style.right = '0';
-      host.style.left = 'auto';
       host.style.bottom = 'auto';
+      if (side === 'left') {
+        host.style.left = '0';
+        host.style.right = 'auto';
+      } else {
+        host.style.right = '0';
+        host.style.left = 'auto';
+      }
     }
 
-    function saveTop() {
-      try { storage?.set?.({ [POS_KEY]: { top: topPos } })?.catch?.(() => {}); } catch {}
-    }
-
-    function clearTimers() {
-      if (enterTimer) { clearTimeout(enterTimer); enterTimer = null; }
-      if (leaveTimer) { clearTimeout(leaveTimer); leaveTimer = null; }
+    function savePos() {
+      try { storage?.set?.({ [POS_KEY]: { side, top: topPos } })?.catch?.(() => {}); } catch {}
     }
 
     function clearDoneHold() {
@@ -623,71 +659,174 @@
     function renderExpanded(next) {
       expanded = Boolean(next);
       wrap.classList.toggle('is-expanded', expanded);
-      applyTop(topPos);
+      applyDocked();
       if (typeof options.onExpandChange === 'function') {
         try { options.onExpandChange(expanded); } catch {}
       }
     }
 
     function expand() {
-      clearTimers();
       if (!expanded) renderExpanded(true);
     }
 
     function collapse({ manual = false } = {}) {
-      clearTimers();
       clearDoneHold();
       if (manual) userCollapsed = true;
       if (expanded) renderExpanded(false);
     }
 
-    function scheduleAutoCollapseIfAllowed() {
-      if (leaveTimer) clearTimeout(leaveTimer);
-      leaveTimer = setTimeout(() => {
-        leaveTimer = null;
-        if (destroyed || hovered) return;
-        if (doneHoldTimer) return;
-        if (isInteracting()) return;
-        if (isStickyMode(mode) && !userCollapsed) return;
-        renderExpanded(false);
-      }, HOVER_CLOSE_MS);
+    function setSide(nextSide, { save = false } = {}) {
+      side = nextSide === 'left' ? 'left' : 'right';
+      applyDocked();
+      if (save) savePos();
     }
-
-    function onEnter() {
-      if (destroyed) return;
-      hovered = true;
-      if (leaveTimer) { clearTimeout(leaveTimer); leaveTimer = null; }
-      if (!expanded && !enterTimer) {
-        enterTimer = setTimeout(() => {
-          enterTimer = null;
-          if (!destroyed && hovered) renderExpanded(true);
-        }, HOVER_OPEN_MS);
-      }
-    }
-
-    function onLeave() {
-      if (destroyed) return;
-      hovered = false;
-      if (enterTimer) { clearTimeout(enterTimer); enterTimer = null; }
-      if (expanded) scheduleAutoCollapseIfAllowed();
-    }
-
-    wrap.addEventListener('mouseenter', onEnter);
-    wrap.addEventListener('mouseleave', onLeave);
 
     els.minBtn.addEventListener('click', e => {
       e.stopPropagation();
       collapse({ manual: true });
     });
 
+    // Click ear to expand (suppressed right after a long-press drag completes)
     els.ear.addEventListener('click', e => {
-      if (Date.now() < suppressClickUntil) {
+      if (Date.now() < suppressEarClickUntil) {
         e.preventDefault();
         e.stopImmediatePropagation();
         return;
       }
       expand();
     });
+
+    // Ear: long-press 250ms arms free drag + midline auto-snap to left/right edge
+    function cancelEarTimer() {
+      if (earPress?.timer) {
+        clearTimeout(earPress.timer);
+        earPress.timer = null;
+      }
+    }
+    function armEarDrag() {
+      if (!earPress || earPress.armed) return;
+      earPress.armed = true;
+      els.ear.classList.add('is-armed');
+      wrap.classList.add('is-dragging');
+      const rect = els.ear.getBoundingClientRect?.() || { left: side === 'left' ? 0 : viewW() - 28, top: topPos, width: 28, height: 36 };
+      earPress.origLeft = rect.left;
+      earPress.origTop = rect.top;
+      earPress.width = rect.width || 28;
+      earPress.height = rect.height || 36;
+      earPress.curLeft = rect.left;
+      earPress.curTop = rect.top;
+      host.style.left = clampLeft(rect.left, earPress.width) + 'px';
+      host.style.right = 'auto';
+      host.style.top = clampTop(rect.top, earPress.height) + 'px';
+    }
+    els.ear.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      cancelEarTimer();
+      earPress = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        armed: false,
+        timer: setTimeout(armEarDrag, LONG_PRESS_MS),
+        origLeft: 0,
+        origTop: topPos,
+        curLeft: 0,
+        curTop: topPos,
+        width: 28,
+        height: 36
+      };
+      els.ear.setPointerCapture?.(e.pointerId);
+    });
+    els.ear.addEventListener('pointermove', e => {
+      if (!earPress || earPress.id !== e.pointerId) return;
+      const dx = e.clientX - earPress.startX;
+      const dy = e.clientY - earPress.startY;
+      if (!earPress.armed) {
+        // Cancel hold if finger/cursor slips far before 250ms so normal sweeps never hijack drag
+        if (Math.hypot(dx, dy) > TAP_SLOP_PX * 1.5) cancelEarTimer();
+        return;
+      }
+      e.preventDefault();
+      earPress.curLeft = clampLeft(earPress.origLeft + dx, earPress.width);
+      earPress.curTop = clampTop(earPress.origTop + dy, earPress.height);
+      host.style.left = earPress.curLeft + 'px';
+      host.style.right = 'auto';
+      host.style.top = earPress.curTop + 'px';
+    });
+    const endEarPress = e => {
+      if (!earPress || earPress.id !== e.pointerId) return;
+      const st = earPress;
+      earPress = null;
+      cancelEarTimer();
+      els.ear.classList.remove('is-armed');
+      wrap.classList.remove('is-dragging');
+      try { if (els.ear.hasPointerCapture?.(e.pointerId)) els.ear.releasePointerCapture(e.pointerId); } catch {}
+      if (st.armed) {
+        suppressEarClickUntil = Date.now() + 350;
+        const centerX = st.curLeft + st.width / 2;
+        side = centerX < viewW() / 2 ? 'left' : 'right';
+        topPos = st.curTop;
+        applyDocked();
+        savePos();
+      } else {
+        // Pointerup after a non-armed tap expands via the click handler (or synthetic pointerup in tests)
+      }
+    };
+    els.ear.addEventListener('pointerup', endEarPress);
+    els.ear.addEventListener('pointercancel', endEarPress);
+    els.ear.addEventListener('lostpointercapture', endEarPress);
+
+    // Expanded panel header: direct drag with left/right edge auto-snap on release
+    els.header.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('button')) return;
+      const rect = els.panel.getBoundingClientRect?.() || { left: side === 'left' ? 10 : viewW() - 306, top: topPos, width: 296, height: 180 };
+      headerDrag = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        origLeft: rect.left,
+        origTop: rect.top,
+        curLeft: rect.left,
+        curTop: rect.top,
+        width: rect.width || 296,
+        height: rect.height || 180,
+        moved: false
+      };
+      els.header.setPointerCapture?.(e.pointerId);
+    });
+    els.header.addEventListener('pointermove', e => {
+      if (!headerDrag || headerDrag.id !== e.pointerId) return;
+      const dx = e.clientX - headerDrag.startX;
+      const dy = e.clientY - headerDrag.startY;
+      if (!headerDrag.moved && Math.hypot(dx, dy) > DRAG_THRESHOLD) {
+        headerDrag.moved = true;
+        wrap.classList.add('is-dragging');
+      }
+      if (!headerDrag.moved) return;
+      e.preventDefault();
+      headerDrag.curLeft = clampLeft(headerDrag.origLeft + dx, headerDrag.width);
+      headerDrag.curTop = clampTop(headerDrag.origTop + dy, headerDrag.height);
+      host.style.left = headerDrag.curLeft + 'px';
+      host.style.right = 'auto';
+      host.style.top = headerDrag.curTop + 'px';
+    });
+    const endHeaderDrag = e => {
+      if (!headerDrag || headerDrag.id !== e.pointerId) return;
+      const st = headerDrag;
+      headerDrag = null;
+      wrap.classList.remove('is-dragging');
+      try { if (els.header.hasPointerCapture?.(e.pointerId)) els.header.releasePointerCapture(e.pointerId); } catch {}
+      if (st.moved) {
+        const centerX = st.curLeft + st.width / 2;
+        side = centerX < viewW() / 2 ? 'left' : 'right';
+        topPos = st.curTop;
+        applyDocked();
+        savePos();
+      }
+    };
+    els.header.addEventListener('pointerup', endHeaderDrag);
+    els.header.addEventListener('pointercancel', endHeaderDrag);
+    els.header.addEventListener('lostpointercapture', endHeaderDrag);
 
     if (typeof options.onWorkspace === 'function') {
       els.wsBtn.addEventListener('click', e => options.onWorkspace(e));
@@ -724,57 +863,30 @@
     });
 
     els.moreDetails.addEventListener('toggle', () => {
-      applyTop(topPos);
-      if (!els.moreDetails.open && !hovered && expanded) {
-        scheduleAutoCollapseIfAllowed();
-      }
+      applyDocked();
     });
 
-    // Vertical dragging on both collapsed ear and expanded header
-    for (const handle of [els.ear, els.header]) {
-      handle.addEventListener('pointerdown', e => {
-        if (e.button !== 0) return;
-        if (handle === els.header && e.target.closest('button')) return;
-        drag = { id: e.pointerId, startY: e.clientY, startX: e.clientX, originTop: topPos, moved: false };
-        handle.setPointerCapture?.(e.pointerId);
-      });
-      handle.addEventListener('pointermove', e => {
-        if (!drag || drag.id !== e.pointerId) return;
-        const dy = e.clientY - drag.startY;
-        const dx = e.clientX - drag.startX;
-        if (!drag.moved && Math.hypot(dx, dy) > DRAG_THRESHOLD) drag.moved = true;
-        if (!drag.moved) return;
-        e.preventDefault();
-        applyTop(drag.originTop + dy);
-      });
-      const finishDrag = e => {
-        if (!drag || drag.id !== e.pointerId) return;
-        const moved = drag.moved;
-        drag = null;
-        try { if (handle.hasPointerCapture?.(e.pointerId)) handle.releasePointerCapture(e.pointerId); } catch {}
-        if (moved) {
-          suppressClickUntil = Date.now() + 300;
-          saveTop();
-        }
-      };
-      handle.addEventListener('pointerup', finishDrag);
-      handle.addEventListener('pointercancel', finishDrag);
-      handle.addEventListener('lostpointercapture', finishDrag);
-    }
-
-    const onResize = () => applyTop(topPos);
+    const onResize = () => applyDocked();
     window.addEventListener('resize', onResize);
 
-    // Load shared vertical dock position
+    // Load shared dock side + vertical height across all pages
+    function applySavedPos(saved) {
+      if (!saved || typeof saved !== 'object' || destroyed) return;
+      if (saved.side === 'left' || saved.side === 'right') side = saved.side;
+      if (Number.isFinite(saved.top)) topPos = saved.top;
+      if (!earPress?.armed && !headerDrag?.moved) applyDocked();
+    }
     try {
       const p = storage?.get?.(POS_KEY);
       if (p && typeof p.then === 'function') {
-        p.then(data => {
-          const saved = data?.[POS_KEY];
-          if (saved && Number.isFinite(saved.top) && !destroyed) applyTop(saved.top);
-        }).catch(() => {});
+        p.then(data => applySavedPos(data?.[POS_KEY])).catch(() => {});
       }
     } catch {}
+    const onStorageChange = (changes, area) => {
+      if (area !== 'local' || !changes?.[POS_KEY]?.newValue) return;
+      applySavedPos(changes[POS_KEY].newValue);
+    };
+    try { globalThis.chrome?.storage?.onChanged?.addListener?.(onStorageChange); } catch {}
 
     function setState(patch = {}) {
       if (destroyed) return;
@@ -835,7 +947,7 @@
       if (patch.mode !== undefined) {
         if (!hasSeenState) {
           hasSeenState = true;
-          if (isStickyMode(nextMode)) {
+          if (nextMode === 'running' || nextMode === 'error' || nextMode === 'paused') {
             userCollapsed = false;
             expand();
           } else {
@@ -855,13 +967,13 @@
           expand();
           doneHoldTimer = setTimeout(() => {
             doneHoldTimer = null;
-            if (!destroyed && !hovered && !isInteracting() && mode === 'done') {
+            if (!destroyed && !isInteracting() && mode === 'done') {
               renderExpanded(false);
             }
           }, DONE_HOLD_MS);
         } else if (nextMode === 'idle' && prevMode !== 'idle') {
           clearDoneHold();
-          if (!hovered && !isInteracting()) scheduleAutoCollapseIfAllowed();
+          // Click-to-expand mode: never auto-collapse idle panels on mouseleave; only user clicking − collapses.
         }
       } else if (faultChanged && (nextMode === 'error' || nextMode === 'paused')) {
         clearDoneHold();
@@ -869,7 +981,7 @@
         expand();
       }
       lastFault = nextFault;
-      applyTop(topPos);
+      if (!earPress?.armed && !headerDrag?.moved) applyDocked();
     }
 
     function setHidden(hidden) {
@@ -878,16 +990,14 @@
 
     function destroy() {
       destroyed = true;
-      clearTimers();
+      cancelEarTimer();
       clearDoneHold();
       clearTimeout(copyResetTimer);
       window.removeEventListener('resize', onResize);
-      wrap.removeEventListener('mouseenter', onEnter);
-      wrap.removeEventListener('mouseleave', onLeave);
+      try { globalThis.chrome?.storage?.onChanged?.removeListener?.(onStorageChange); } catch {}
       if (ownHost) host.remove();
     }
 
-    // Apply initial options
     setState({
       moduleName: options.moduleName || 'Izumi Konata',
       moduleVersion: options.moduleVersion || '',
@@ -908,21 +1018,22 @@
       shadow,
       elements: els,
       setState,
+      setSide,
       expand,
       collapse,
       setHidden,
       destroy,
       isExpanded: () => expanded,
-      getMode: () => mode
+      getMode: () => mode,
+      getSide: () => side
     };
   }
 
   globalThis.IKDock = {
-    version: '1.0.0',
+    version: '1.1.0',
     CSS,
     POS_KEY,
-    HOVER_OPEN_MS,
-    HOVER_CLOSE_MS,
+    LONG_PRESS_MS,
     DONE_HOLD_MS,
     mount,
     claim,

@@ -132,8 +132,8 @@
       "note": "1.0.77: add coupon-manager message listener, couponPanelState, and pre-submit-only safe resume"
     },
     "dock-ui.js": {
-      "sha256": "c15fb9c3f0b2a59de7d8e724e66268c5b870fc5e975dc2a3ccfa6779a64f8f25",
-      "note": "1.0.77: unified 4-in-1 Izumi Konata edge dock (hover 200ms open / 350ms close, auto-expand running/error, 2.5s done hold, vertical drag, ik-dock-claim mutex)"
+      "sha256": "445a4423c7b5de032b2f5d786c24e73b063fa9caa31cd0a1b6e122968dcc932d",
+      "note": "1.0.78 (dock 1.1.0): click-to-expand (no hover open/close), 250ms long-press drag with left/right midline auto-snap, mirrored left-edge styles, cross-tab storage sync"
     },
     "background.js": {
       "sha256": "94d497bc60ea543bb3e698694c889eacca37b4b9100a49fdb1caee03400a7393",
