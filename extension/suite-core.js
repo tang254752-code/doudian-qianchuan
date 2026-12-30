@@ -1,6 +1,6 @@
 (function(root){
   'use strict';
-  const toolIds=['clean','qianchuan','doudian'];
+  const toolIds=['clean','qianchuan','doudian','coupon'];
   function isPage(url,expected){
     try{const actual=new URL(url);actual.search='';actual.hash='';return actual.href===expected;}catch{return false;}
   }

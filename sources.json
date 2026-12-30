@@ -11,6 +11,10 @@
     "cleaner": {
       "name": "千川一键清理扩展 1.4.9",
       "version": "1.5.9"
+    },
+    "coupon": {
+      "name": "抖店优惠券助手",
+      "version": "0.1.0"
     }
   },
   "unchangedCore": {
@@ -106,6 +110,26 @@
     "doudian/audit.js": {
       "sha256": "edd61cc4d319042474f2120ea0e8f07cfbb03cc8700dc2982e27224a8da67e08",
       "note": "1.0.69 (doudian 0.3.29): use DDCore.shopName(document,{strict:true}) in identity()"
+    },
+    "suite-core.js": {
+      "sha256": "7d761d9386a5321456d0eb1848b9fc5635a06d0dbdc3d10c6763bb06d23b8c12",
+      "note": "1.0.72 (coupon 0.1.0): register 4th tool id coupon"
+    },
+    "manager.js": {
+      "sha256": "812c6d4520cb9c247713d691267d71c9e341c2681811949c322449b5d6add55e",
+      "note": "1.0.72 (coupon 0.1.0): map coupon tool to coupon/manager.html"
+    },
+    "coupon/core.js": {
+      "sha256": "d27eb71cec170af96ac0f81693469627dcc7d00f697364ad75f8a15912a2c3d0",
+      "note": "1.0.72 (coupon 0.1.0): coupon config validation (1-1000 integer credit, per-user options, <=25-char name builder, productId parser)"
+    },
+    "coupon/page.js": {
+      "sha256": "495786d109bbf92c201cc3f1f68b7a6afc05e242582bc90f41b674e178a51121",
+      "note": "1.0.72 (coupon 0.1.0): Doudian coupon create page adapter (near-3m Arco picker, scope-first order, single-product drawer selector, idempotent commit)"
+    },
+    "coupon/manager.js": {
+      "sha256": "c5e270167cb746fbf14f41118564dd9e72f83348bf453ccb7f21f103189c3f52",
+      "note": "1.0.72 (coupon 0.1.0): coupon workbench controller with per-shop profiles, deferred-close worker window, and live progress bar"
     }
   }
 }

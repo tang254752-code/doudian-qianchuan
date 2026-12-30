@@ -1,6 +1,6 @@
 'use strict';
 const frames=new Map(),buttons=[...document.querySelectorAll('[data-tool]')];
-const pages={clean:'clean.html',qianchuan:'qianchuan/manager.html',doudian:'doudian/manager.html'};
+const pages={clean:'clean.html',qianchuan:'qianchuan/manager.html',doudian:'doudian/manager.html',coupon:'coupon/manager.html'};
 function show(){
   let saved='clean';try{saved=localStorage.getItem('suite.selectedTool')||saved;}catch{}
   const requested=location.hash.slice(1)||saved,id=SuiteCore.toolIds.includes(requested)?requested:'clean';
