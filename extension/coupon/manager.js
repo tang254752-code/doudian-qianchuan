@@ -160,7 +160,45 @@ async function waitTabReady(tabId,expectedPathPrefix=''){
  }
  throw Error('抖店页面加载超时，请打开原页检查登录状态');
 }
+async function installLimitsalesFiberBridge(tabId){
+ try{
+  await chrome.scripting.executeScript({
+   target:{tabId},
+   world:'MAIN',
+   func:()=>{
+    if(window.__ddLimitsalesFiberBridgeInstalled)return;
+    window.__ddLimitsalesFiberBridgeInstalled=true;
+    const stamp=()=>{
+     for(const tr of document.querySelectorAll('tr[data-row-key]')){
+      delete tr.dataset.ddCampaignId;
+      delete tr.dataset.ddMerchantId;
+      delete tr.dataset.ddProductIds;
+      delete tr.dataset.ddProductsComplete;
+      const fk=Object.keys(tr).find(k=>k.startsWith('__reactFiber'));
+      let f=fk?tr[fk]:null;
+      for(let i=0;i<15&&f;i++,f=f.return){
+       const rec=f.memoizedProps?.record||f.memoizedProps?.data||f.memoizedProps?.row;
+       if(rec&&typeof rec==='object'&&(rec.campaign_id||rec.merchant_activity_id)){
+        if(rec.campaign_id)tr.dataset.ddCampaignId=String(rec.campaign_id);
+        if(rec.merchant_activity_id)tr.dataset.ddMerchantId=String(rec.merchant_activity_id);
+        if(Array.isArray(rec.products)){
+         const pids=rec.products.map(p=>String(p?.product_id||'').trim()).filter(Boolean);
+         tr.dataset.ddProductIds=pids.join(',');
+         tr.dataset.ddProductsComplete=Number(rec.product_total)===pids.length&&pids.length>0?'1':'0';
+        }
+        break;
+       }
+      }
+     }
+    };
+    document.addEventListener('__dd_stamp_limitsales_fiber',stamp);
+    stamp();
+   }
+  });
+ }catch{}
+}
 async function callPromoClean(tabId,method,args){
+ if(method==='invalidateDiscountsByProduct')await installLimitsalesFiberBridge(tabId);
  await chrome.scripting.executeScript({target:{tabId},files:['doudian/core.js','coupon/core.js','coupon/promo-clean.js']});
  const res=await chrome.scripting.executeScript({
   target:{tabId},
@@ -291,7 +329,7 @@ function formatBatchJson(){
  return JSON.stringify({
   tool:'doudian_coupon',
   version:ver,
-  moduleVersion:'0.1.5',
+  moduleVersion:'0.1.6',
   exportedAt:new Date().toISOString(),
   shop:model.shop||null,
   batchStartedAt:model.batchStartedAt?new Date(model.batchStartedAt).toISOString():null,
@@ -563,48 +601,45 @@ async function runPromoInvalidationPhase(targets,cfg,{onlyInvalidate=false}={}){
    }
   }
 
-  // Step 3: Invalidate 单品直降 by 商品ID (auto-skips already invalidated batch activities!)
-  if(stopRequested)throw Error('已停止，当前页已保留');
-  workTab=await ensureWorkerPage(workTab,CouponCore.DISCOUNT_HOME_URL);
-  for(let i=0;i<targets.length;i++){
+  // Step 3: Invalidate 单品直降 ONLY for products that explicitly had discountIds in 价格风控 -> 叠加详情 (1A strict rule: never open limitsales if no discountIds!)
+  const discountTasks=targets.filter(t=>(overlays.get(t.productId)?.discountIds||[]).length>0);
+  if(discountTasks.length>0){
    if(stopRequested)throw Error('已停止，当前页已保留');
-   const task=targets[i];
-   activeTask=task;
-   task.tabId=workTab.id;
-   task.status='cleaning';
-   currentPhaseTitle=`阶段 1 · 作废单品直降 (${i+1}/${targets.length})…`;
-   const ov=overlays.get(task.productId);
-   // Fast deduplication skip if every discovered discount ID on this product was already confirmed invalidated
-   if(ov&&ov.found&&ov.discountIds.length>0&&ov.discountIds.every(id=>invalidatedDiscountIds.has(id))){
-    task.message='同批单品直降已随前序商品作废，自动跳过';
-    await persist();render();
-    continue;
-   }
-   task.message=`正在查询并作废商品 ${task.productId} 的单品直降…`;
-   await persist();render();
-
-   const dRes=await callPromoClean(workTab.id,'invalidateDiscountsByProduct',{
-    productId:task.productId,
-    expectedShop:model.shop||''
-   });
-   lockShopIfEmpty(dRes?.shop,cfg);
-   if(dRes.invalidatedCount>0){
-    totalDiscountsInvalidated+=dRes.invalidatedCount;
-    hadActivePromo.add(task.productId);
-    if(task.promoClean)task.promoClean.discountInvalidated=dRes.invalidatedCount;
-    for(const id of (ov?.discountIds||[]))if(id)invalidatedDiscountIds.add(id);
-    for(const rk of (dRes.invalidatedKeys||[])){
-     for(const o2 of overlays.values()){
-      for(const did of (o2.discountIds||[])){
-       if(did&&(rk===did||rk.startsWith(did)||rk.includes(did)))invalidatedDiscountIds.add(did);
-      }
-     }
+   workTab=await ensureWorkerPage(workTab,CouponCore.DISCOUNT_HOME_URL);
+   for(let i=0;i<discountTasks.length;i++){
+    if(stopRequested)throw Error('已停止，当前页已保留');
+    const task=discountTasks[i];
+    activeTask=task;
+    task.tabId=workTab.id;
+    task.status='cleaning';
+    currentPhaseTitle=`阶段 1 · 作废单品直降 (${i+1}/${discountTasks.length})…`;
+    const ov=overlays.get(task.productId);
+    const pendingDiscountIds=(ov?.discountIds||[]).filter(id=>!invalidatedDiscountIds.has(id));
+    if(!pendingDiscountIds.length){
+     task.message='同批单品直降已随前序商品作废，自动跳过';
+     await persist();render();
+     continue;
     }
-    task.message=`已作废单品直降 ${dRes.invalidatedCount} 个`;
-   }else{
-    task.message=ov?.giftIds?.length?'新人礼金已作废，无进行中单品直降':'无进行中直降与礼金，自动跳过';
+    task.message=`正在精确作废单品直降（活动ID:${pendingDiscountIds.join('、')}）…`;
+    await persist();render();
+
+    const dRes=await callPromoClean(workTab.id,'invalidateDiscountsByProduct',{
+     productId:task.productId,
+     expectedActivityIds:pendingDiscountIds,
+     expectedShop:model.shop||''
+    });
+    lockShopIfEmpty(dRes?.shop,cfg);
+    for(const id of (dRes?.invalidatedIds||[]))if(id)invalidatedDiscountIds.add(id);
+    if(dRes.invalidatedCount>0){
+     totalDiscountsInvalidated+=dRes.invalidatedCount;
+     hadActivePromo.add(task.productId);
+     if(task.promoClean)task.promoClean.discountInvalidated=dRes.invalidatedCount;
+     task.message=`已精确作废单品直降 ${dRes.invalidatedCount} 个（ID:${pendingDiscountIds.join('、')}）`;
+    }else{
+     task.message=`单品直降（ID:${pendingDiscountIds.join('、')}）此前已失效，自动跳过`;
+    }
+    await persist();render();
    }
-   await persist();render();
   }
 
   // Step 4: Pre-coupon fail-closed 价格风控 verification (all targets when onlyInvalidate, else any product that had active promos)

@@ -1,3 +1,11 @@
+Izumi Konata 1.0.83（抖店优惠券 0.1.6 · 修复单品直降首屏查询未生效误关其他活动的高危 Bug，加三重行级 ID 硬锁）
+
+1. **「无直降不进页」硬锁**（`coupon/manager.js`、`coupon/promo-clean.js`）：仅当第 1 步「价格风控 → 叠加详情」明确提取到有效的数字单品直降 `活动ID` 时才打开 `/ffa/marketing/tools/limitsales`；无直降的商品直接跳过，绝不打开或点击单品直降页；若缺少 `expectedActivityIds` 调用作废函数将直接报错拒绝执行。
+2. **「行级活动 ID + React 商品列表」双重身份硬锁**（`coupon/promo-clean.js`、`coupon/manager.js`）：彻底废除盲点 `rows[0]` 与 10 次循环！通过 `MAIN` 世界同步桥接实时读取每一行 React `campaign_id`、`merchant_activity_id` 与 `products` 商品数组，仅允许点击 `data-row-key / campaign_id / merchant_activity_id` 精确命中目标活动 ID 且归属该商品的行；若查询后列表仍出现其他商品的活动行，立即判定过滤未生效并停机保护，0 误点。
+3. **修复首屏加载与后台埋点假响应竞态**（`coupon/promo-clean.js`）：所有列表页（价格风控、新人礼金、单品直降）均先执行 `waitInitialTableSettled` 等首屏默认列表彻底静止后再写入搜索框（同步重置 React `_valueTracker`）并点击查询；`apiXhrCount()` 剔除 `zijieapi.com / snssdk.com` 等后台埋点心跳请求，杜绝把埋点或首屏请求误判为查询完成。
+
+------ 以下为 1.0.82 说明 ------
+
 Izumi Konata 1.0.82（抖店优惠券 0.1.5 · 建券前自动整批作废单品直降与新人礼金 + 价格风控前后双核对）
 
 1. **新增前置清理流水线「建券前先作废直降与礼金」**（默认开启，并配底部**「仅作废直降与礼金」**独立按钮；`coupon/core.js`、`coupon/promo-clean.js`、`coupon/manager.html`、`coupon/manager.js`）：

@@ -14,7 +14,7 @@
     },
     "coupon": {
       "name": "抖店优惠券助手",
-      "version": "0.1.5"
+      "version": "0.1.6"
     }
   },
   "unchangedCore": {
@@ -48,8 +48,8 @@
       "note": "1.0.81 (doudian 0.3.31): bump moduleVersion 0.3.31"
     },
     "doudian/floating.js": {
-      "sha256": "f13022c6f085759d12ad4b68d772bd6e19e24612726f6ebd77a1ab0fac195ae7",
-      "note": "1.0.82 (coupon 0.1.5): bump displayed coupon moduleVersion 0.1.5"
+      "sha256": "16203a4859b8c816dacd2f9f827dce448725d6cc22b1530b1e56ab11c2c61905",
+      "note": "1.0.83 (coupon 0.1.6): bump displayed coupon moduleVersion 0.1.6"
     },
     "qianchuan/core.js": {
       "sha256": "3c85b03a20e0fbe3f2baeb20a96b5262bbf8c3f13cab9fae237e1c812b893c23",
@@ -128,8 +128,8 @@
       "note": "1.0.75 (coupon 0.1.3): ignore transient 价格风险校验中 loading modals, auto-click single confirm button on risk modals (max 2 w/ cooldown), tighten fill delays"
     },
     "coupon/manager.js": {
-      "sha256": "6450d05485d01e43ce57023d98d25ecf4fd949d8c7478e560594d13f468bbbd1",
-      "note": "1.0.82 (coupon 0.1.5): orchestrate pre-coupon batch promo invalidation (deduped IDs + fail-closed pre-verify) + post-coupon final price-risk verify + invalidateOnly button"
+      "sha256": "03c84375300e2c2aeaa978a2d1b63b97c20bd2337bc4a4e0a2cba6d1d11bc8ba",
+      "note": "1.0.83 (coupon 0.1.6): install MAIN-world limitsales fiber bridge, skip limitsales completely when overlay has 0 discountIds, pass expectedActivityIds"
     },
     "dock-ui.js": {
       "sha256": "f1dee769264b2c41088bfc87c7b6ad2f0769539bc26ca5fe7d57d60469b08da0",
@@ -144,8 +144,8 @@
       "note": "1.0.77: add coupon-panel message relay mirroring dd-panel"
     },
     "coupon/promo-clean.js": {
-      "sha256": "9cb764818a5a1256cbff2b4264c84eb306592519d0932edd060f5bc7845e1416",
-      "note": "1.0.82 (coupon 0.1.5): inspect price-risk overlay drawer and invalidate gift/discount promos with modal & spin verification"
+      "sha256": "7c31843e3cc346cd1adc7b7c3b9905798d8e834377f1946abb7819abad87c538",
+      "note": "1.0.83 (coupon 0.1.6): require expectedActivityIds + row-level ID & MAIN-world fiber product locks on limitsales, waitInitialTableSettled on all 3 pages, filter out telemetry XHRs"
     }
   }
 }
