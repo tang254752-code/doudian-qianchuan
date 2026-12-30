@@ -11,6 +11,19 @@
   const images=snapshot();if(!images.main.length||!title.value.trim())throw Error('来源商品信息尚未加载完成');
   return {...entry,shop,title:title.value,imageCount:images.main.length,portraitCount:images.portrait.length};
  }
+ function fieldMeta(e){
+  const heading=e.closest?.('.goods-publish-highlight-group')?.innerText?.split('\n').find(v=>v.trim())?.replace(/\s+/g,' ').trim().slice(0,24)||'';
+  const box=e.closest?.('[class*="form-item"],[class*="FormItem"],[class*="card"],[class*="sku"],[class*="spec"],tr,li')||e.parentElement?.parentElement;
+  const parent=String(box?.innerText||'').replace(/\s+/g,' ').trim().slice(0,60);
+  const cls=String(e.className||'').replace(/\s+/g,' ').trim().slice(0,48);
+  const vis=Boolean(e.getClientRects?.().length>0&&getComputedStyle(e).visibility!=='hidden');
+  return{heading,tag:e.tagName||'',type:e.type||'',cls,visible:vis,parent};
+ }
+ function formatMeta(m){
+  if(!m)return '';
+  const parts=[m.heading?`区块:${m.heading}`:'',m.tag?`${m.tag}${m.type?`[${m.type}]`:''}`:'',`可见:${m.visible?'是':'否'}`,m.cls?`cls:${m.cls}`:'',m.parent?`父级:${m.parent}`:''].filter(Boolean);
+  return parts.length?` [${parts.join(' | ')}]`:'';
+ }
  function formValues(){
   const seen=new Map();return [...document.querySelectorAll('input,textarea,select')].filter(e=>{
    if(e.id==='pg-title-input'||['file','hidden'].includes(e.type))return false;
@@ -19,10 +32,12 @@
    return !['主图','主图3:4'].includes(heading);
   }).map(e=>{
    const label=e.getAttribute?.('aria-label')||e.name||e.id||e.placeholder||'未命名商品字段',base=label+'|'+e.type,index=seen.get(base)||0;seen.set(base,index+1);
-   return{key:base+'|'+index,label,type:e.type,value:e.value,checked:['radio','checkbox'].includes(e.type)?e.checked:undefined};
+   const item={key:base+'|'+index,label,type:e.type,value:e.value,checked:['radio','checkbox'].includes(e.type)?e.checked:undefined};
+   Object.defineProperty(item,'_meta',{value:fieldMeta(e),enumerable:false});
+   return item;
   }).sort((a,b)=>a.key.localeCompare(b.key));
  }
- function checkFields(before,after){if(JSON.stringify(before)===JSON.stringify(after))return;const old=new Map(before.map(e=>[e.key,e])),now=new Map(after.map(e=>[e.key,e]));const keys=[...new Set([...old.keys(),...now.keys()])],key=keys.find(k=>JSON.stringify(old.get(k))!==JSON.stringify(now.get(k))),a=old.get(key),b=now.get(key);throw Error('商品字段变化：'+(b?.label||a?.label||'未知字段')+(a&&b?'（'+String(a.checked??a.value).slice(0,40)+' → '+String(b.checked??b.value).slice(0,40)+'）':a?'（控件消失）':'（新增控件）')+'，未自动发布');}
+ function checkFields(before,after){if(JSON.stringify(before)===JSON.stringify(after))return;const old=new Map(before.map(e=>[e.key,e])),now=new Map(after.map(e=>[e.key,e]));const keys=[...new Set([...old.keys(),...now.keys()])],key=keys.find(k=>JSON.stringify(old.get(k))!==JSON.stringify(now.get(k))),a=old.get(key),b=now.get(key),meta=b?._meta||a?._meta||null;root.__ddLastFieldDiff={at:new Date().toISOString(),key,before:a||null,after:b||null,meta};throw Error('商品字段变化：'+(b?.label||a?.label||'未知字段')+(a&&b?'（'+String(a.checked??a.value).slice(0,40)+' → '+String(b.checked??b.value).slice(0,40)+'）':a?'（控件消失）':'（新增控件）')+formatMeta(meta)+'，未自动发布');}
  function categoryBusy(){return /正在[^。\n]{0,30}(?:匹配|校验|识别)[^。\n]{0,20}类目|正在[^。\n]{0,15}类目[^。\n]{0,15}(?:匹配|校验|识别)/.test(document.body?.innerText||'');}
  async function stableFields(){const deadline=Date.now()+30000;let prior='',stable=0,current,busy=false;for(let i=0;i<100&&Date.now()<deadline;i++){checkCancelled();busy=categoryBusy();current=formValues();const sig=JSON.stringify(current);stable=!busy&&sig===prior?stable+1:0;prior=busy?'':sig;if(stable>=4)return current;await sleep(300);}throw Error(busy?'等待商品类目校验超时，尚未发布；请待校验结束后继续当前条':'商品字段仍在加载，请等待页面稳定后重试');}
  async function fill(data){

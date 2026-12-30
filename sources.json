@@ -28,8 +28,8 @@
   },
   "patched": {
     "doudian/adapter.js": {
-      "sha256": "d1a4101f9340198c32cca012790bab9bbabd29cb414939af21da9a7779d3a1ee",
-      "note": "1.0.69 (doudian 0.3.29): use DDCore.shopName(document,{strict:true}) in inspect() and recoveryState()"
+      "sha256": "a7e6b4e03024dbb136dd71df4b725bd4bdda5a88336f4148857aa1c650328dea",
+      "note": "1.0.80: attach non-enumerable _meta to formValues() items and include block/tag/visibility/class/parent summary in checkFields() error without loosening any check"
     },
     "doudian/workflow.js": {
       "sha256": "b637471e459f767716e0dff4c6fe22a65d373598d667e4907a7a6dddbad099a8",
