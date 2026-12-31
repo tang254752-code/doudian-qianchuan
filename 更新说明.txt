@@ -1,3 +1,13 @@
+Izumi Konata 1.0.85（抖店相似品 0.3.32 · 基于真实 DOM 加固新人礼金商品查询标签识别 + 附带超时诊断）
+
+1. **按真实 DOM 精确适配 `rc-overflow` 折叠芯片**（`extension/doudian/marketing.js`）：
+   - 经 `ego-browser` 实测抓包新人礼金 `添加商品` 抽屉确认真实结构：外层 `.ecom-mcenter-input-tag-overflow-rest` 显示 `+8...`，右下角 `.ecom-mcenter-input-tag-footer-limit` 显示 `10/100`，所有 10 个 `.ecom-mcenter-input-tag-tag-content` 节点保留在 `rc-overflow` 内（其中 8 个设为 `opacity: 0`）。
+   - `inspectQueryTags()` 改为优先读取 `title` 属性兜底防截断、精确识别 `.ecom-mcenter-input-tag-overflow-rest` 与 `.ecom-mcenter-input-tag-footer-limit`，且全量 ID 精确匹配时直接放行。
+2. **超时报错自带现场诊断摘要**（`extension/doudian/marketing.js`）：若 `queryTagsReady()` 仍超时，不再只吐出盲报「本批全部商品ID查询条件未就绪」，而是直接附上 `可见/预期、折叠数、计数徽标、标签节点数、包裹状态、输入框残留与首项样本`（及任何捕获到的内部异常），一次即可定位根因。
+3. 同步 `doudian/manager.html` 顶部版本徽章至 `v0.3.32`（此前停留在 `v0.3.30`）。
+
+------ 以下为 1.0.84 说明 ------
+
 Izumi Konata 1.0.84（抖店优惠券 0.1.7 · 改为千川同款逐行表格填写商品 ID + 清空所有输入框示例文字）
 
 1. **改为千川同款逐行表格填写商品 ID**（`coupon/manager.html`、`coupon/manager.css`、`coupon/manager.js`）：
