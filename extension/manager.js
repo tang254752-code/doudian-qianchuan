@@ -5,7 +5,7 @@ function show(){
   let saved='clean';try{saved=localStorage.getItem('suite.selectedTool')||saved;}catch{}
   const requested=location.hash.slice(1)||saved,id=SuiteCore.toolIds.includes(requested)?requested:'clean';
   SuiteCore.selectTool({id,frames,create:key=>{
-    const frame=document.createElement('iframe');frame.id='panel-'+key;frame.className='tool-frame';frame.src=pages[key];frame.title=document.getElementById('tab-'+key).textContent;
+    const frame=document.createElement('iframe');frame.id='panel-'+key;frame.className='tool-frame';frame.src=pages[key];    const tab=document.getElementById('tab-'+key);frame.title=tab?.querySelector('.tab-label')?.textContent?.trim()||tab?.textContent?.trim()||key;
     frame.setAttribute('role','tabpanel');frame.setAttribute('aria-labelledby','tab-'+key);frame.setAttribute('allow','clipboard-read; clipboard-write');
     document.getElementById('panels').append(frame);return frame;
   }});
@@ -22,3 +22,21 @@ for(const button of buttons){
   });
 }
 window.addEventListener('hashchange',show);show();
+function refreshRunningDots(){
+  for(const button of buttons){
+    const id=button.dataset.tool,frame=frames.get(id);
+    let running=false;
+    try{
+      const doc=frame?.contentDocument;
+      if(doc){
+        running=Boolean(
+          doc.querySelector('#batchProgress.is-running')||
+          (doc.getElementById('stop')&&!doc.getElementById('stop').disabled)||
+          (doc.getElementById('stopBtn')&&!doc.getElementById('stopBtn').hidden&&!doc.getElementById('stopBtn').disabled)
+        );
+      }
+    }catch{}
+    button.classList.toggle('is-running',running);
+  }
+}
+setInterval(refreshRunningDots,1500);

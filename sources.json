@@ -116,8 +116,8 @@
       "note": "1.0.72 (coupon 0.1.0): register 4th tool id coupon"
     },
     "manager.js": {
-      "sha256": "812c6d4520cb9c247713d691267d71c9e341c2681811949c322449b5d6add55e",
-      "note": "1.0.72 (coupon 0.1.0): map coupon tool to coupon/manager.html"
+      "sha256": "0435820dbe42f30bba57dfdc0cda8a0e4b81065800e60b1199004f12e5012cf7",
+      "note": "1.0.87: read .tab-label for iframe title and poll running state for sidebar pulse dots"
     },
     "coupon/core.js": {
       "sha256": "569550308fa951ed5eebdf8033441552b3efcb15ccb8104b9df5898e286db0f7",
@@ -146,6 +146,10 @@
     "coupon/promo-clean.js": {
       "sha256": "7c31843e3cc346cd1adc7b7c3b9905798d8e834377f1946abb7819abad87c538",
       "note": "1.0.83 (coupon 0.1.6): require expectedActivityIds + row-level ID & MAIN-world fiber product locks on limitsales, waitInitialTableSettled on all 3 pages, filter out telemetry XHRs"
+    },
+    "theme.js": {
+      "sha256": "baf69c668c00ef4bd75a9fc9470b3411bba274bc4e82b4733b2eb746d86f60a4",
+      "note": "1.0.87: linear SVG sun/moon icons for theme toggle button"
     }
   }
 }

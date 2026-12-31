@@ -18,14 +18,30 @@
       </div>
     </div>
     <nav class="tool-tabs" role="tablist" aria-orientation="vertical" aria-label="工具切换">
-      <button type="button" id="tab-clean" class="tool-tab" role="tab" aria-controls="panel-clean" aria-selected="false" data-tool="clean">千川一键清理</button>
-      <button type="button" id="tab-qianchuan" class="tool-tab" role="tab" aria-controls="panel-qianchuan" aria-selected="false" data-tool="qianchuan">千川批量计划</button>
-      <button type="button" id="tab-doudian" class="tool-tab" role="tab" aria-controls="panel-doudian" aria-selected="false" data-tool="doudian">抖店相似品</button>
-      <button type="button" id="tab-coupon" class="tool-tab" role="tab" aria-controls="panel-coupon" aria-selected="false" data-tool="coupon">抖店优惠券</button>
+      <button type="button" id="tab-clean" class="tool-tab" role="tab" aria-controls="panel-clean" aria-selected="false" data-tool="clean">
+        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+        <span class="tab-label">千川一键清理</span>
+        <span class="tab-dot" aria-hidden="true"></span>
+      </button>
+      <button type="button" id="tab-qianchuan" class="tool-tab" role="tab" aria-controls="panel-qianchuan" aria-selected="false" data-tool="qianchuan">
+        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+        <span class="tab-label">千川批量计划</span>
+        <span class="tab-dot" aria-hidden="true"></span>
+      </button>
+      <button type="button" id="tab-doudian" class="tool-tab" role="tab" aria-controls="panel-doudian" aria-selected="false" data-tool="doudian">
+        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="tab-label">抖店相似品</span>
+        <span class="tab-dot" aria-hidden="true"></span>
+      </button>
+      <button type="button" id="tab-coupon" class="tool-tab" role="tab" aria-controls="panel-coupon" aria-selected="false" data-tool="coupon">
+        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+        <span class="tab-label">抖店优惠券</span>
+        <span class="tab-dot" aria-hidden="true"></span>
+      </button>
     </nav>
     <div class="sidebar-footer">
       <span class="theme-label">明暗外观</span>
-      <button type="button" class="icon-btn theme-toggle" data-theme-toggle title="切换深色/浅色模式" aria-label="切换深色/浅色模式">☀</button>
+      <button type="button" class="icon-btn theme-toggle" data-theme-toggle title="切换深色/浅色模式" aria-label="切换深色/浅色模式"></button>
     </div>
   </aside>
   <main id="panels" class="panels"></main>

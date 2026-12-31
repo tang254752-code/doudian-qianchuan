@@ -164,3 +164,4 @@ body::before{
 }
 
 html.in-iframe [data-theme-toggle]{display:none!important}
+[data-theme-toggle] svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}

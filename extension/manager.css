@@ -1,3 +1,6 @@
+/* Global Theme Toggle SVG Alignment */
+[data-theme-toggle] svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+
 /* Outer Suite Shell — Left Sidebar Layout */
 .shell{
   height:100vh;
@@ -42,7 +45,8 @@
 .tool-tab{
   height:42px;
   width:100%;
-  padding:0 14px;
+  padding:0 12px;
+  gap:10px;
   border:1px solid transparent;
   border-radius:10px;
   background:transparent;
@@ -54,15 +58,64 @@
   align-items:center;
   transition:background .15s,color .15s,border-color .15s,box-shadow .15s;
 }
+.tab-icon{
+  width:18px;
+  height:18px;
+  flex:none;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.75;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  opacity:.82;
+  transition:opacity .15s,color .15s;
+}
+.tab-label{
+  flex:1;
+  min-width:0;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.tab-dot{
+  width:10px;
+  height:4px;
+  border-radius:999px;
+  flex:none;
+  background:currentColor;
+  opacity:.35;
+  transition:background .2s,opacity .2s,box-shadow .2s,transform .2s;
+}
 .tool-tab:hover{color:var(--text);background:var(--surface-hover);border-color:var(--border)}
+.tool-tab:hover .tab-icon{opacity:1}
+.tool-tab:hover .tab-dot{opacity:.65}
 .tool-tab[aria-selected="true"],
 .tool-tab.is-active{
-  background:var(--accent-grad);
-  color:#fff;
+  background:var(--accent-soft-bg);
+  color:var(--accent-soft-text);
   font-weight:600;
-  border-color:transparent;
-  box-shadow:var(--accent-shadow);
+  border-color:var(--accent-soft-border);
+  box-shadow:none;
 }
+.tool-tab[aria-selected="true"] .tab-icon,
+.tool-tab.is-active .tab-icon{
+  color:var(--accent-solid);
+  opacity:1;
+}
+.tool-tab[aria-selected="true"] .tab-dot,
+.tool-tab.is-active .tab-dot{
+  background:var(--accent-solid);
+  opacity:1;
+}
+.tool-tab.is-running .tab-dot{
+  width:8px;
+  height:8px;
+  background:#22c55e;
+  opacity:1;
+  box-shadow:0 0 0 3px rgba(34,197,94,.24);
+  animation:tab-pulse 1.6s ease-in-out infinite;
+}
+@keyframes tab-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.85);opacity:.65}}
 
 .sidebar-footer{
   display:flex;align-items:center;justify-content:space-between;gap:8px;
@@ -78,6 +131,7 @@
   border:1px solid var(--border);font-size:15px;font-weight:600;cursor:pointer;
   transition:background .15s,border-color .15s,color .15s;
 }
+.icon-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .icon-btn:hover{background:var(--surface-hover);border-color:var(--border-strong);color:var(--text)}
 
 .panels{flex:1;min-width:0;height:100vh;position:relative}
@@ -170,7 +224,8 @@ dialog::backdrop{background:rgba(5, 7, 12, 0.65);backdrop-filter:blur(4px)}
   .brand{padding:0;margin:0;border:0}
   .brand-text span,.theme-label{display:none}
   .tool-tabs{flex-direction:row;justify-content:center}
-  .tool-tab{width:auto;height:34px;padding:0 12px;font-size:13px}
+  .tool-tab{width:auto;height:34px;padding:0 11px;gap:6px;font-size:13px}
+  .tab-dot{display:none}
   .sidebar-footer{padding:0;margin:0;border:0}
   .panels{height:calc(100vh - 58px)}
 }
