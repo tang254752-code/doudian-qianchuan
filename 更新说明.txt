@@ -1,3 +1,12 @@
+Izumi Konata 1.0.86（抖店优惠券 0.1.8 · 修复商品明细行未加载完成抢跑提交导致「表单项有误」）
+
+1. **强等主表单已选商品明细行加载完成**（`extension/coupon/page.js`）：
+   - 选品关闭抽屉后，不再只等「`已选数量1个`」就抢跑提交；新增 `mainFormHasProductRow(productId)` 严格核验**抽屉外主表单表格**中已渲染出包含该商品 ID 且带价格/删除操作的真实行、且无 loading 旋转图标，再等待 `400ms` 等表单状态落稳后才放行。
+   - `verifyFilled()` 同步移除可能误匹配隐藏抽屉文本的 `document.body.innerText.includes(productId)`，改为复用 `mainFormHasProductRow(productId)`。
+2. **报错优先展示字段级红字原因**（`extension/coupon/page.js`）：`explainErrors()` 改为将 `[class*="form-item-explain-error"]` / `[role="alert"]`（自动附带字段名称）排在通用 toast（如「表单项有误」）之前，并聚合最多 3 条报错，避免真正失败字段被通用提示吞掉。
+
+------ 以下为 1.0.85 说明 ------
+
 Izumi Konata 1.0.85（抖店相似品 0.3.32 · 基于真实 DOM 加固新人礼金商品查询标签识别 + 附带超时诊断）
 
 1. **按真实 DOM 精确适配 `rc-overflow` 折叠芯片**（`extension/doudian/marketing.js`）：

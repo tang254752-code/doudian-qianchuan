@@ -142,7 +142,27 @@
   const m=(document.body?.innerText||'').match(/已选数量\s*(\d+)\s*个/);
   return m?Number(m[1]):0;
  }
- async function chooseSingleProduct(productId,shop){
+ function mainFormProductRows(){
+ return all('tr').filter(r=>visible(r)&&!r.closest('.ecom-mcenter-drawer-content,.ecom-mcenter-modal-content,[role="dialog"]'));
+}
+function mainFormHasProductRow(productId){
+ if(!productId)return false;
+ const rows=mainFormProductRows();
+ return rows.some(r=>{
+  const rk=String(r.getAttribute('data-row-key')||'').split('_')[0];
+  const txt=String(r.innerText||r.textContent||'');
+  const idMatch=rk===productId||txt.includes(productId);
+  if(!idMatch)return false;
+  // Require price/action cell to be rendered (not a bare placeholder or skeleton row)
+  const hasPrice=/[¥￥]\s*\d/.test(txt);
+  const hasDelete=/删除|移除/.test(txt);
+  return hasPrice||hasDelete;
+ });
+}
+function mainFormTableSpinning(){
+ return all('.ecom-mcenter-spin-spinning').some(e=>visible(e)&&!e.closest('.ecom-mcenter-drawer-content,.ecom-mcenter-modal-content,[role="dialog"]'));
+}
+async function chooseSingleProduct(productId,shop){
   if(!/^\d{5,40}$/.test(String(productId||'')))throw Error('商品ID格式无效');
   if(selectedProductCount()>0)throw Error('当前新建优惠券页已有已选商品，未覆盖');
   const addBtns=all('button').filter(b=>visible(b)&&(b.textContent||'').trim()==='添加商品');
@@ -201,17 +221,31 @@
    if(confirmBtns.length!==1||confirmBtns[0].disabled)throw Error('商品选择窗右下角「选择」按钮不可用');
    confirmBtns[0].click();
    await wait(()=>!visible(drawer),'关闭商品选择窗',10000);
-   await wait(()=>selectedProductCount()===1,'已选商品数量更新为 1 个',10000);
+   await wait(()=>selectedProductCount()===1&&!mainFormTableSpinning()&&mainFormHasProductRow(productId),'已选商品明细行加载完成',12000);
+   await sleep(400);
   }catch(e){
    if(visible(drawer))await closeDrawer();
    throw e;
   }
  }
  function explainErrors(){
-  return all('[role="alert"], [class*="form-item-explain-error"], .ecom-mcenter-message-error, .auxo-message-error, .byted-message-error')
-   .filter(visible)
-   .map(e=>(e.innerText||'').replace(/\s+/g,' ').trim())
-   .filter(Boolean);
+  const fieldErrs=[],toastErrs=[],seen=new Set();
+  const pushUnique=(arr,raw)=>{
+   const t=String(raw||'').replace(/\s+/g,' ').trim();
+   if(!t||seen.has(t))return;
+   seen.add(t);arr.push(t);
+  };
+  for(const e of all('[role="alert"], [class*="form-item-explain-error"]').filter(visible)){
+   const txt=(e.innerText||e.textContent||'').replace(/\s+/g,' ').trim();
+   if(!txt)continue;
+   const item=e.closest('.ecom-mcenter-form-item,[class*="form-item"]');
+   const lbl=item?.querySelector('label,.ecom-mcenter-form-item-label')?.textContent?.replace(/[\s*:：]+/g,' ').trim()||'';
+   pushUnique(fieldErrs,lbl&&!txt.includes(lbl)?`${lbl}：${txt}`:txt);
+  }
+  for(const e of all('.ecom-mcenter-message-error, .auxo-message-error, .byted-message-error').filter(visible)){
+   pushUnique(toastErrs,e.innerText||e.textContent||'');
+  }
+  return [...fieldErrs,...toastErrs];
  }
  function verifyFilled(cfg,expectedShop,productId){
   const u=new URL(location.href);
@@ -242,10 +276,10 @@
   if(perUserActual!==perUserExpected)throw Error(`每人限领不一致（期望 ${perUserExpected}，实际 ${perUserActual}）`);
   if(!checkRadioInGroup(t=>t.startsWith('指定商品'),t=>t.startsWith('指定商品')))throw Error('商品范围未选中「指定商品（商品券）」');
   if(selectedProductCount()!==1)throw Error(`已选商品数量异常（期望 1 个，当前 ${selectedProductCount()} 个）`);
-  if(productId&&!(document.body?.innerText||'').includes(productId)){
-   const hasKey=all('tr[data-row-key]').some(r=>String(r.getAttribute('data-row-key')||'').split('_')[0]===productId);
-   if(!hasKey)throw Error(`页面已选商品列表中未核实到商品ID ${productId}`);
+  if(productId&&!mainFormHasProductRow(productId)){
+   throw Error(`主表单已选商品列表中未核实到已加载完成的商品ID ${productId}`);
   }
+  if(mainFormTableSpinning())throw Error('已选商品列表仍在加载中，暂未提交');
   const defaultName=one('#coupon_name',document,'优惠券名称').value.trim();
   if(!defaultName)throw Error('抖店默认优惠券名称为空，请检查页面加载');
   const errs=explainErrors();
@@ -424,7 +458,7 @@
      return {state:'checking',message:'正在等待确认弹窗关闭…'};
     }
     const errs=explainErrors();
-    if(errs.length)return {state:'failed',message:`提交未通过：${errs[0]}`};
+    if(errs.length)return {state:'failed',message:`提交未通过：${errs.slice(0,3).join('；')}`};
    }
    return {state:'pending'};
   }

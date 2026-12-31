@@ -14,7 +14,7 @@
     },
     "coupon": {
       "name": "抖店优惠券助手",
-      "version": "0.1.7"
+      "version": "0.1.8"
     }
   },
   "unchangedCore": {
@@ -48,8 +48,8 @@
       "note": "1.0.85 (doudian 0.3.32): bump exported moduleVersion 0.3.32"
     },
     "doudian/floating.js": {
-      "sha256": "5bfb4f1507aba9c460acdf5596b1a03f28024a8ad66fd24709aa39afc0c39a15",
-      "note": "1.0.85 (doudian 0.3.32): bump displayed doudian moduleVersion 0.3.32"
+      "sha256": "3d135294bcac5b24cfbf309d8864afad9af60ce106995448d547949cfec64a03",
+      "note": "1.0.86 (coupon 0.1.8): bump displayed coupon moduleVersion 0.1.8"
     },
     "qianchuan/core.js": {
       "sha256": "3c85b03a20e0fbe3f2baeb20a96b5262bbf8c3f13cab9fae237e1c812b893c23",
@@ -124,12 +124,12 @@
       "note": "1.0.82 (coupon 0.1.5): add PRICE_RISK/GIFT/DISCOUNT URLs, default invalidateFirst=true, and classifyOverlayRow()"
     },
     "coupon/page.js": {
-      "sha256": "a9a89d36f556c94164fa7a87e97bb24ece73dd31f0e8af06081ace0e5e4a33d3",
-      "note": "1.0.75 (coupon 0.1.3): ignore transient 价格风险校验中 loading modals, auto-click single confirm button on risk modals (max 2 w/ cooldown), tighten fill delays"
+      "sha256": "0d55c5246c8adbe9132a4e31b1428961cb7623658a94ded1d97e6f3b4a4c9d49",
+      "note": "1.0.86 (coupon 0.1.8): wait for main-form selected product row (outside drawer, with price/delete) before submit + prioritize field-level explainErrors before generic toasts"
     },
     "coupon/manager.js": {
-      "sha256": "f4262b2e7a3f7159b16ee18a1b2698831be64c061ff82811d7b6519e318fc1eb",
-      "note": "1.0.84 (coupon 0.1.7): Qianchuan-style row-by-row product ID table, empty placeholder cells, multi-ID cell paste split, Enter-to-add-row, Doudian import & blank paste dialog"
+      "sha256": "423e5b74b90ea484719e3a4e1a09f2a15064b565c0c4667269fd6290f99dda0a",
+      "note": "1.0.86 (coupon 0.1.8): bump exported coupon moduleVersion 0.1.8"
     },
     "dock-ui.js": {
       "sha256": "f1dee769264b2c41088bfc87c7b6ad2f0769539bc26ca5fe7d57d60469b08da0",

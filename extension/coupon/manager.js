@@ -343,12 +343,12 @@ function nonBlankTasks(){
  return model.rows.filter(t=>String(t.productId||'').trim()!==''||t.status!=='queued');
 }
 function formatBatchJson(){
- const ver=chrome.runtime?.getManifest?.().version||'1.0.84';
+ const ver=chrome.runtime?.getManifest?.().version||'1.0.86';
  const tasks=nonBlankTasks();
  return JSON.stringify({
   tool:'doudian_coupon',
   version:ver,
-  moduleVersion:'0.1.7',
+  moduleVersion:'0.1.8',
   exportedAt:new Date().toISOString(),
   shop:model.shop||null,
   batchStartedAt:model.batchStartedAt?new Date(model.batchStartedAt).toISOString():null,
