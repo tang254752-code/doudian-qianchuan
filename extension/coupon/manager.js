@@ -65,41 +65,49 @@ function syncUIFromConfig(){
  $('perUserSelect').value=c.perUser;
  if($('invalidateFirstInput'))$('invalidateFirstInput').checked=c.invalidateFirst!==false;
  $('followPages').checked=c.followPages===true;
- if($('inlineIdsInput'))$('inlineIdsInput').value=model.inlineDraft||'';
- updateInlineCounter();
 }
-function peekInlineIds(){
- const raw=String($('inlineIdsInput')?.value??model.inlineDraft??'').trim();
- if(!raw)return {ids:[],invalid:false,error:''};
- try{return {ids:CouponCore.parseProductIds(raw),invalid:false,error:''};}
- catch(e){return {ids:[],invalid:true,error:e.message};}
+function ensureAtLeastOneRow(){
+ if(!model.rows.length)addProductRow('');
 }
-function updateInlineCounter(){
- const el=$('inlineIdsCount');if(!el)return;
- const p=peekInlineIds();
- if(p.invalid){el.textContent='含无效 ID';el.style.color='var(--danger)';}
- else{el.textContent=`${p.ids.length} 个 ID`;el.style.color='';}
-}
-function flushInlineIdsToRows({announce=true}={}){
- const raw=String($('inlineIdsInput')?.value||'').trim();
- if(!raw)return 0;
- const ids=CouponCore.parseProductIds(raw);
- if(!ids.length)return 0;
- const existingQueued=new Set(model.rows.filter(r=>isEligibleStatus(r.status)).map(r=>r.productId).filter(Boolean));
- const emptyRows=model.rows.filter(r=>isEligibleStatus(r.status)&&!r.productId);
+function insertProductIds(ids,{anchorRowId=null,replaceAnchor=true,announce=true,sourceLabel='粘贴'}={}){
+ if(!Array.isArray(ids)||!ids.length)return 0;
+ const effectiveAnchor=replaceAnchor?anchorRowId:null;
+ const existing=new Set(model.rows.filter(r=>r.id!==effectiveAnchor&&isEligibleStatus(r.status)&&String(r.productId||'').trim()).map(r=>r.productId.trim()));
+ const doneRecent=new Set(model.rows.filter(r=>r.status==='done'&&String(r.productId||'').trim()).map(r=>r.productId.trim()));
+ const startIdx=anchorRowId?Math.max(0,model.rows.findIndex(r=>r.id===anchorRowId)):0;
+ const orderedEmpty=[
+  ...model.rows.slice(startIdx).filter(r=>isEligibleStatus(r.status)&&(!String(r.productId||'').trim()||r.id===effectiveAnchor)),
+  ...model.rows.slice(0,startIdx).filter(r=>isEligibleStatus(r.status)&&!String(r.productId||'').trim())
+ ];
  let filled=0,added=0,skippedDup=0;
- for(const id of ids){
-  if(existingQueued.has(id)){skippedDup++;continue;}
-  existingQueued.add(id);
-  if(filled<emptyRows.length){emptyRows[filled].productId=id;emptyRows[filled].selected=true;filled++;}
-  else{addProductRow(id);added++;}
+ let insertPos=anchorRowId?startIdx+1:model.rows.length;
+ for(const rawId of ids){
+  const id=String(rawId||'').trim();
+  if(!id)continue;
+  if(existing.has(id)||(sourceLabel==='抖店导入'&&doneRecent.has(id))){skippedDup++;continue;}
+  existing.add(id);
+  if(filled<orderedEmpty.length){
+   const targetRow=orderedEmpty[filled];
+   targetRow.productId=id;
+   targetRow.selected=true;
+   const tIdx=model.rows.indexOf(targetRow);
+   if(tIdx>=0)insertPos=Math.max(insertPos,tIdx+1);
+   filled++;
+  }else if(anchorRowId&&insertPos<=model.rows.length){
+   addProductRow(id,insertPos);
+   insertPos++;
+   added++;
+  }else{
+   addProductRow(id);
+   added++;
+  }
  }
- $('inlineIdsInput').value='';
  model.inlineDraft='';
- updateInlineCounter();
  const totalAdded=filled+added;
  if(announce){
-  message(totalAdded>0?`已加入 ${totalAdded} 条商品优惠券`+(skippedDup?`（跳过重复 ${skippedDup} 条）`:'')+'。':`输入的 ${skippedDup} 个 ID 已在待建清单中。`);
+  message(totalAdded>0
+   ?`已${sourceLabel==='抖店导入'?'从抖店带入':'加入'} ${totalAdded} 个商品 ID`+(skippedDup?`（跳过重复/已建 ${skippedDup} 个）`:'')+'。'
+   :`这 ${skippedDup} 个商品 ID 已在列表中，无需重复添加。`);
  }
  return totalAdded;
 }
@@ -233,6 +241,12 @@ async function callPage(tabId,method,args){
 async function detectShop({silent=false}={}){
  if(busy)return;
  const pill=$('shopPill');
+ if(!globalThis.chrome?.tabs?.query){
+  pill.textContent=model.shop?`上次：${model.shop}`:'未检测到抖店页（提交时自动识别）';
+  pill.title=pill.textContent;
+  pill.className='source-pill';
+  return;
+ }
  try{
   const tabs=await chrome.tabs.query({url:'https://fxg.jinritemai.com/*'});
   for(const tab of tabs){
@@ -268,7 +282,7 @@ async function detectShop({silent=false}={}){
 
 function renderBatchProgress(){
  const box=$('batchProgress');if(!box)return;
- const tasks=model.rows;
+ const tasks=nonBlankTasks();
  const hasActivity=Boolean(busy||model.batchStartedAt||tasks.some(t=>t.status&&t.status!=='queued'));
  if(!hasActivity||!tasks.length){box.hidden=true;if(bpTimerId){clearInterval(bpTimerId);bpTimerId=null;}return;}
  box.hidden=false;
@@ -280,16 +294,18 @@ function renderBatchProgress(){
  const isRunning=Boolean(busy&&!stopRequested);
  const isDone=!busy&&(doneTasks.length===total||cleanedOnlyDone)&&!tasks.some(taskNeedsAction);
  const isPaused=!busy&&tasks.some(taskNeedsAction);
- const isStopped=!busy&&!isDone&&!isPaused;
+ const isQueuedAfterDone=!busy&&!isDone&&!isPaused&&Number.isFinite(model.batchEndedAt)&&doneCount>0;
+ const isStopped=!busy&&!isDone&&!isPaused&&!isQueuedAfterDone;
  let partial=0;
  if(active&&active.status!=='done'&&active.status!=='cleaned'){
   partial={cleaning:0.15,verifying_risk:0.25,opening:0.35,filling:0.65,submitting:0.9}[active.status]||0;
  }
  const pct=total?Math.min(100,Math.round(((doneCount+partial)/total)*100)):0;
  const completedPct=total?Math.round((doneCount/total)*100):0;
- box.className='batch-progress '+(isDone?'is-done':isPaused||isStopped?'is-paused':'is-running');
+ box.className='batch-progress '+(isDone||isQueuedAfterDone?'is-done':isPaused||isStopped?'is-paused':'is-running');
  const titleEl=$('bpTitle'),pctEl=$('bpPercent'),fillEl=$('bpFill'),elapsedEl=$('bpElapsed'),rowTimerEl=$('bpRowTimer'),etaEl=$('bpEta'),stepEl=$('bpStep'),focusBtn=$('bpFocusBtn');
  if(isDone)titleEl.textContent=cleanedOnlyDone?`已作废直降与礼金 ${doneCount} / ${total} 条`:`已完成 ${doneCount} / ${total} 张`;
+ else if(isQueuedAfterDone)titleEl.textContent=`已完成 ${doneCount} 张 · 新增待建 ${total-doneCount} 条`;
  else if(isPaused){const idx=active?tasks.indexOf(active)+1:0;titleEl.textContent=`已暂停 · ${idx?`第 ${idx} / ${total} 条`:''}${active?STATUS_LABELS[active.status]||'需处理':'需处理'}`;}
  else if(isStopped)titleEl.textContent=`已停止 · 完成 ${doneCount} / ${total}`;
  else titleEl.textContent=currentPhaseTitle||`正在创建 · 完成 ${doneCount} / ${total} 张`;
@@ -323,13 +339,16 @@ function renderBatchProgress(){
  else if(!needTick&&bpTimerId){clearInterval(bpTimerId);bpTimerId=null;}
 }
 
+function nonBlankTasks(){
+ return model.rows.filter(t=>String(t.productId||'').trim()!==''||t.status!=='queued');
+}
 function formatBatchJson(){
- const ver=chrome.runtime?.getManifest?.().version||'1.0.74';
- const tasks=model.rows;
+ const ver=chrome.runtime?.getManifest?.().version||'1.0.84';
+ const tasks=nonBlankTasks();
  return JSON.stringify({
   tool:'doudian_coupon',
   version:ver,
-  moduleVersion:'0.1.6',
+  moduleVersion:'0.1.7',
   exportedAt:new Date().toISOString(),
   shop:model.shop||null,
   batchStartedAt:model.batchStartedAt?new Date(model.batchStartedAt).toISOString():null,
@@ -357,15 +376,15 @@ function formatBatchJson(){
 }
 function rIsQueuedOnly(t){return t?.status==='queued';}
 function renderLogs(force=false){
- const drawer=$('logsDrawer'),box=$('logs'),tasks=model.rows;
+ const drawer=$('logsDrawer'),box=$('logs'),tasks=nonBlankTasks();
  if($('logsTitle'))$('logsTitle').textContent=`本批运行代码 (${tasks.length})`;
  if(!box||(!force&&drawer&&!drawer.open))return;
- box.textContent=formatBatchJson();
+ box.textContent=tasks.length?formatBatchJson():'暂无运行数据。';
 }
 
-function addProductRow(productId=''){
+function addProductRow(productId='',insertIndex=null){
  const pid=String(productId||'').trim();
- model.rows.push({
+ const item={
   id:crypto.randomUUID(),
   productId:pid,
   customCredit:'',
@@ -377,10 +396,13 @@ function addProductRow(productId=''){
   startedAt:null,
   finishedAt:null,
   durationMs:null
- });
+ };
+ if(Number.isInteger(insertIndex)&&insertIndex>=0&&insertIndex<=model.rows.length)model.rows.splice(insertIndex,0,item);
+ else model.rows.push(item);
 }
 
-function render(){
+function render(focusRowIdx=null){
+ ensureAtLeastOneRow();
  const tbody=$('rows');if(!tbody)return;
  tbody.replaceChildren();
  for(const [i,row] of model.rows.entries()){
@@ -389,14 +411,59 @@ function render(){
 
   const tdCheck=node('td'),cb=node('input');
   cb.type='checkbox';cb.checked=Boolean(row.selected);cb.disabled=busy||row.status==='done';
-  cb.onchange=()=>{row.selected=cb.checked;if(cb.checked&&row.status!=='queued'&&row.status!=='done'){row.status='queued';row.message='';row.tabId=null;}persist();update();};
+  cb.onchange=()=>{row.selected=cb.checked;if(cb.checked&&row.status!=='queued'&&row.status!=='cleaned'&&row.status!=='done'){row.status='queued';row.message='';row.tabId=null;}persist();update();};
   tdCheck.append(cb);
 
   const tdIdx=node('td',String(i+1),'col-idx');
 
   const tdPid=node('td'),inpPid=node('input');
-  inpPid.type='text';inpPid.inputMode='numeric';inpPid.value=row.productId||'';inpPid.placeholder='输入商品ID（纯数字）';inpPid.disabled=!editable;
-  inpPid.oninput=()=>{row.productId=inpPid.value.trim();persist();update();};
+  inpPid.type='text';inpPid.inputMode='numeric';inpPid.value=row.productId||'';inpPid.placeholder='';inpPid.disabled=!editable;
+  inpPid.dataset.pidInput='1';
+  const rawTrim=String(row.productId||'').trim();
+  if(rawTrim&&!/^\d{5,40}$/.test(rawTrim))inpPid.classList.add('is-invalid');
+  inpPid.oninput=()=>{
+   const v=inpPid.value.trim();
+   row.productId=v;
+   inpPid.classList.toggle('is-invalid',Boolean(v&&!/^\d{5,40}$/.test(v)));
+   persist();update();
+  };
+  inpPid.addEventListener('paste',e=>{
+   if(!editable)return;
+   const text=e.clipboardData?.getData('text')||'';
+   const tokens=text.split(/[\r\n,，;；\s]+/).map(s=>s.trim()).filter(Boolean);
+   if(tokens.length>1){
+    e.preventDefault();
+    try{
+     const parsed=CouponCore.parseProductIds(text);
+     const curVal=inpPid.value;
+     const replaceAnchor=!String(curVal||'').trim()||(inpPid.selectionStart===0&&inpPid.selectionEnd===curVal.length);
+     insertProductIds(parsed,{anchorRowId:row.id,replaceAnchor,announce:true,sourceLabel:'粘贴'});
+     persist();render();
+    }catch(err){message(err.message,true);}
+   }else if(tokens.length===1&&/[\r\n\s]/.test(text)){
+    e.preventDefault();
+    const curVal=inpPid.value;
+    const s=Number.isInteger(inpPid.selectionStart)?inpPid.selectionStart:curVal.length;
+    const ed=Number.isInteger(inpPid.selectionEnd)?inpPid.selectionEnd:curVal.length;
+    const nextVal=(curVal.slice(0,s)+tokens[0]+curVal.slice(ed)).trim();
+    inpPid.value=nextVal;
+    row.productId=nextVal;
+    inpPid.classList.toggle('is-invalid',Boolean(nextVal&&!/^\d{5,40}$/.test(nextVal)));
+    persist();update();
+   }
+  });
+  inpPid.addEventListener('keydown',e=>{
+   if(e.key==='Enter'&&editable){
+    e.preventDefault();
+    if(i===model.rows.length-1){
+     addProductRow('');
+     persist();render(i+1);
+    }else{
+     const nextInp=tbody.querySelectorAll('input[data-pid-input="1"]')[i+1];
+     nextInp?.focus();
+    }
+   }
+  });
   tdPid.append(inpPid);
 
   const tdCredit=node('td'),inpCredit=node('input');
@@ -434,36 +501,48 @@ function render(){
 
   const tdRm=node('td'),rmBtn=node('button','×','row-remove-btn');
   rmBtn.type='button';rmBtn.disabled=busy;rmBtn.title='移除此行';
-  rmBtn.onclick=()=>{if(busy)return;model.rows=model.rows.filter(r=>r.id!==row.id);persist();render();};
+  rmBtn.onclick=()=>{
+   if(busy)return;
+   model.rows=model.rows.filter(r=>r.id!==row.id);
+   ensureAtLeastOneRow();
+   persist();render();
+  };
   tdRm.append(rmBtn);
 
   tr.append(tdCheck,tdIdx,tdPid,tdCredit,tdStatus,tdRm);
   tbody.append(tr);
+ }
+ if(Number.isInteger(focusRowIdx)){
+  const targetInp=tbody.querySelectorAll('input[data-pid-input="1"]')[focusRowIdx];
+  targetInp?.focus();
  }
  update();
 }
 
 function update(){
  for(const el of document.querySelectorAll('[data-edit]'))el.disabled=busy||!ownsWorkspace;
- updateInlineCounter();
- const q=model.rows.filter(r=>isEligibleStatus(r.status)),sel=q.filter(r=>r.selected),done=model.rows.filter(r=>r.status==='done').length,err=model.rows.filter(taskNeedsAction).length;
- const inlinePeek=peekInlineIds();
- const existingSelIds=new Set(sel.map(r=>r.productId).filter(Boolean));
- const extraInlineCount=inlinePeek.ids.filter(id=>!existingSelIds.has(id)).length;
- const effectiveReady=sel.length+extraInlineCount;
- $('countPill').textContent=`${model.rows.length} 条`+(extraInlineCount?` + 待加 ${extraInlineCount}`:'');
- $('tableWrap').hidden=model.rows.length===0;
- $('tableControls').hidden=model.rows.length===0;
+ const nonEmpty=model.rows.filter(r=>String(r.productId||'').trim()!=='');
+ const q=model.rows.filter(r=>isEligibleStatus(r.status));
+ const qFilled=q.filter(r=>String(r.productId||'').trim()!=='');
+ const sel=q.filter(r=>r.selected);
+ const selFilled=sel.filter(r=>String(r.productId||'').trim()!=='');
+ const hasInvalidSel=selFilled.some(r=>!/^\d{5,40}$/.test(String(r.productId||'').trim()));
+ const done=model.rows.filter(r=>r.status==='done').length,err=model.rows.filter(taskNeedsAction).length;
+ const effectiveReady=selFilled.length;
+ $('countPill').textContent=`${nonEmpty.length} 条`;
+ $('tableWrap').hidden=false;
+ $('tableControls').hidden=false;
  $('selectAll').checked=q.length>0&&sel.length===q.length;
  $('selectAll').indeterminate=sel.length>0&&sel.length<q.length;
- $('summaryStat').textContent=`已选 ${sel.length} / 待建 ${q.length}（已成 ${done}）`;
- $('startBtn').disabled=busy||!ownsWorkspace||inlinePeek.invalid||effectiveReady===0;
+ $('summaryStat').textContent=`已选 ${selFilled.length} / 待建 ${qFilled.length}（已成 ${done}）`;
+ $('startBtn').disabled=busy||!ownsWorkspace||hasInvalidSel||effectiveReady===0;
  $('startBtn').textContent=effectiveReady>0?`创建并提交 (${effectiveReady})`:'创建并提交';
  if($('invalidateOnlyBtn')){
-  $('invalidateOnlyBtn').disabled=busy||!ownsWorkspace||inlinePeek.invalid||effectiveReady===0;
+  $('invalidateOnlyBtn').disabled=busy||!ownsWorkspace||hasInvalidSel||effectiveReady===0;
   $('invalidateOnlyBtn').textContent=effectiveReady>0?`仅作废直降与礼金 (${effectiveReady})`:'仅作废直降与礼金';
  }
- $('runSummary').textContent=busy?(currentPhaseTitle||'正在逐条创建优惠券…'):`待建 ${q.length+extraInlineCount} · 已成 ${done}`+(err?` · 需查 ${err}`:'');
+ if($('clearRowsBtn'))$('clearRowsBtn').disabled=busy||!ownsWorkspace||(!nonEmpty.length&&model.rows.length<=1);
+ $('runSummary').textContent=busy?(currentPhaseTitle||'正在逐条创建优惠券…'):`待建 ${qFilled.length} · 已成 ${done}`+(err?` · 需查 ${err}`:'');
  $('stopBtn').hidden=!busy;
  $('stopBtn').disabled=!busy||stopRequested;
  $('stopBtn').textContent=stopRequested?'停止中…':'停止';
@@ -759,12 +838,11 @@ async function startBatch({onlyInvalidate=false}={}){
  model.config=cfg;
  if(model.shop)await saveShopProfile(model.shop,cfg);
 
- if(String($('inlineIdsInput')?.value||'').trim()){
-  flushInlineIdsToRows({announce:false});
-  render();
- }
+ // Prune empty placeholder rows before validating targets
+ const selectedFilled=model.rows.filter(r=>isEligibleStatus(r.status)&&r.selected&&String(r.productId||'').trim()!=='');
+ if(!selectedFilled.length)throw Error('请先在列表中填写要处理的商品 ID');
+ model.rows=model.rows.filter(r=>String(r.productId||'').trim()!==''||!isEligibleStatus(r.status));
  const targets=model.rows.filter(r=>isEligibleStatus(r.status)&&r.selected);
- if(!targets.length)throw Error('请先填写或勾选要处理的商品 ID');
  const seenIds=new Set();
  for(const [idx,row] of targets.entries()){
   const pid=String(row.productId||'').trim();
@@ -967,7 +1045,7 @@ async function startBatch({onlyInvalidate=false}={}){
 }
 
 function couponPanelState(tabId){
- const tasks=model.rows;
+ const tasks=nonBlankTasks();
  const total=tasks.length;
  const done=tasks.filter(t=>t.status==='done').length;
  const cleanedOnly=!busy&&total>0&&tasks.every(t=>t.status==='cleaned')&&done===0;
@@ -984,7 +1062,7 @@ function couponPanelState(tabId){
  const bStart=Number.isFinite(model.batchStartedAt)?model.batchStartedAt:0;
  const bEnd=isDone&&Number.isFinite(model.batchEndedAt)?model.batchEndedAt:(isError&&Number.isFinite(model.pausedAt)?model.pausedAt:now);
  const elapsedMs=bStart?Math.max(0,bEnd-bStart):0;
- const canResume=!busy&&(tasks.some(t=>isEligibleStatus(t.status)&&t.selected)||Boolean(tabId&&tasks.some(t=>t.tabId===tabId&&taskNeedsAction(t))));
+ const canResume=!busy&&(tasks.some(t=>isEligibleStatus(t.status)&&t.selected&&String(t.productId||'').trim()!=='')||Boolean(tabId&&tasks.some(t=>t.tabId===tabId&&taskNeedsAction(t))));
  const activeIdx=active?tasks.indexOf(active)+1:0;
  return {
   connected:true,
@@ -1026,7 +1104,7 @@ function resumeCouponFromPanel(tabId){
  if(tabRow){tabRow.status='queued';tabRow.selected=true;tabRow.message='';void persist();render();}
  if(!$('startBtn').disabled)run(()=>startBatch({onlyInvalidate:false}))();
 }
-chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
+globalThis.chrome?.runtime?.onMessage?.addListener((msg,sender,reply)=>{
  if(msg?.type!=='coupon-manager'||sender.id!==chrome.runtime.id||sender.tab||!ownsWorkspace)return;
  if(!['status','start','stop','resume'].includes(msg.action))return;
  if(msg.action==='stop')requestCouponStop();
@@ -1051,22 +1129,46 @@ function bindEvents(){
  for(const id of ['creditInput','useTimeMode','validDaysInput','quantityMode','totalAmountInput','perUserSelect','autoRenewInput','invalidateFirstInput','followPages']){
   if($(id))$(id).addEventListener('change',onCfgChange);
  }
- $('inlineIdsInput').addEventListener('input',()=>{
-  model.inlineDraft=$('inlineIdsInput').value;
-  persist();
-  update();
- });
- $('applyInlineIdsBtn').onclick=run(async()=>{
-  if(busy)return;
-  if(!String($('inlineIdsInput').value||'').trim()){message('上方输入框还是空的，直接粘贴商品 ID 后再点「加入清单 ↓」即可。');return;}
-  flushInlineIdsToRows({announce:true});
-  await persist();render();
- });
- $('addRowBtn').onclick=()=>{if(busy)return;addProductRow('');persist();render();};
+ if($('pullDoudianBtn')){
+  $('pullDoudianBtn').onclick=run(async()=>{
+   if(busy)return;
+   const saved=(await chrome.storage?.local?.get('suite_dd_published'))?.suite_dd_published;
+   const ids=(Array.isArray(saved?.items)?saved.items:[]).map(x=>String(x?.productId||'').trim()).filter(id=>/^\d{5,40}$/.test(id));
+   if(!ids.length)throw Error('暂未找到「抖店相似品」已发布的商品 ID；请先发布商品或补录商品 ID');
+   insertProductIds(ids,{announce:true,sourceLabel:'抖店导入'});
+   await persist();render();
+  });
+ }
+ if($('pasteBtn')){
+  $('pasteBtn').onclick=()=>{
+   if(busy)return;
+   $('pasteIdsInput').value='';
+   $('pasteError').textContent='';
+   $('pasteDialog').showModal();
+   $('pasteIdsInput').focus();
+  };
+  $('pasteCloseBtn').onclick=()=>$('pasteDialog').close();
+  $('pasteCancelBtn').onclick=()=>$('pasteDialog').close();
+  $('pasteDialog').addEventListener('click',e=>{if(e.target===$('pasteDialog'))$('pasteDialog').close();});
+  $('pasteApplyBtn').onclick=()=>{
+   if(busy)return;
+   try{
+    const raw=String($('pasteIdsInput').value||'').trim();
+    if(!raw)throw Error('请粘贴至少 1 个商品 ID');
+    const ids=CouponCore.parseProductIds(raw);
+    insertProductIds(ids,{announce:true,sourceLabel:'粘贴'});
+    $('pasteDialog').close();
+    persist();render();
+   }catch(e){$('pasteError').textContent=e.message;}
+  };
+ }
+ $('addRowBtn').onclick=()=>{if(busy)return;addProductRow('');persist();render(model.rows.length-1);};
  $('clearRowsBtn').onclick=()=>{
-  if(busy||(!model.rows.length&&!String($('inlineIdsInput').value||'').trim()))return;
-  if(!confirm('清空当前输入的商品 ID 与清单？（已在线上创建的优惠券不受影响）'))return;
-  model.rows=[];model.inlineDraft='';$('inlineIdsInput').value='';
+  const hasFilled=model.rows.some(r=>String(r.productId||'').trim()!==''||r.status!=='queued');
+  if(busy||!hasFilled)return;
+  if(!confirm('清空当前商品 ID 清单？（已在线上创建的优惠券不受影响）'))return;
+  model.rows=[];model.inlineDraft='';
+  ensureAtLeastOneRow();
   delete model.batchStartedAt;delete model.batchEndedAt;delete model.pausedAt;
   persist();render();message('已清空商品优惠券清单。');
  };
@@ -1074,6 +1176,13 @@ function bindEvents(){
   for(const r of model.rows)if(isEligibleStatus(r.status))r.selected=$('selectAll').checked;
   persist();render();
  };
+ if($('invertSelectBtn')){
+  $('invertSelectBtn').onclick=()=>{
+   if(busy)return;
+   for(const r of model.rows)if(isEligibleStatus(r.status))r.selected=!r.selected;
+   persist();render();
+  };
+ }
  $('helpBtn').onclick=()=>$('helpDialog').showModal();
  $('helpCloseBtn').onclick=()=>$('helpDialog').close();
  $('helpDialog').addEventListener('click',e=>{if(e.target===$('helpDialog'))$('helpDialog').close();});
@@ -1108,8 +1217,17 @@ async function init(){
      return next;
     });
    }
+   if(model.inlineDraft.trim()){
+    try{
+     const migratedIds=CouponCore.parseProductIds(model.inlineDraft);
+     insertProductIds(migratedIds,{announce:false});
+     model.inlineDraft='';
+     void persist();
+    }catch{}
+   }
   }
  }catch{}
+ ensureAtLeastOneRow();
  syncUIFromConfig();
  bindEvents();
  render();

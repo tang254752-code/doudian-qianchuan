@@ -14,7 +14,7 @@
     },
     "coupon": {
       "name": "抖店优惠券助手",
-      "version": "0.1.6"
+      "version": "0.1.7"
     }
   },
   "unchangedCore": {
@@ -48,8 +48,8 @@
       "note": "1.0.81 (doudian 0.3.31): bump moduleVersion 0.3.31"
     },
     "doudian/floating.js": {
-      "sha256": "16203a4859b8c816dacd2f9f827dce448725d6cc22b1530b1e56ab11c2c61905",
-      "note": "1.0.83 (coupon 0.1.6): bump displayed coupon moduleVersion 0.1.6"
+      "sha256": "d4a9f04dd210000facb644fcc8d1d7ff8016926ca26fd72deda0e6181831b3c8",
+      "note": "1.0.84 (coupon 0.1.7): bump displayed coupon moduleVersion 0.1.7"
     },
     "qianchuan/core.js": {
       "sha256": "3c85b03a20e0fbe3f2baeb20a96b5262bbf8c3f13cab9fae237e1c812b893c23",
@@ -128,8 +128,8 @@
       "note": "1.0.75 (coupon 0.1.3): ignore transient 价格风险校验中 loading modals, auto-click single confirm button on risk modals (max 2 w/ cooldown), tighten fill delays"
     },
     "coupon/manager.js": {
-      "sha256": "03c84375300e2c2aeaa978a2d1b63b97c20bd2337bc4a4e0a2cba6d1d11bc8ba",
-      "note": "1.0.83 (coupon 0.1.6): install MAIN-world limitsales fiber bridge, skip limitsales completely when overlay has 0 discountIds, pass expectedActivityIds"
+      "sha256": "f4262b2e7a3f7159b16ee18a1b2698831be64c061ff82811d7b6519e318fc1eb",
+      "note": "1.0.84 (coupon 0.1.7): Qianchuan-style row-by-row product ID table, empty placeholder cells, multi-ID cell paste split, Enter-to-add-row, Doudian import & blank paste dialog"
     },
     "dock-ui.js": {
       "sha256": "f1dee769264b2c41088bfc87c7b6ad2f0769539bc26ca5fe7d57d60469b08da0",

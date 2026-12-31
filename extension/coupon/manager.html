@@ -12,7 +12,7 @@
   <header class="topbar">
     <div class="topbar-left">
       <span class="topbar-title">抖店优惠券</span>
-      <span class="badge">v0.1.6</span>
+      <span class="badge">v0.1.7</span>
     </div>
     <div class="topbar-right">
       <a class="text-link" href="https://fxg.jinritemai.com/ffa/marketing/price-risk" target="_blank" rel="noreferrer">价格风控 ↗</a>
@@ -32,12 +32,12 @@
             <span id="countPill" class="count-pill">0 条</span>
           </div>
           <div class="toolbar-actions">
-            <button id="addRowBtn" type="button" class="btn-ghost" data-edit>＋ 添加空行</button>
+            <button id="pullDoudianBtn" type="button" class="btn-secondary" data-edit title="一键带入「抖店相似品」最近发布的商品 ID">导入抖店商品</button>
+            <button id="pasteBtn" type="button" class="btn-secondary" data-edit>批量粘贴</button>
+            <button id="addRowBtn" type="button" class="btn-secondary" data-edit>＋ 添加</button>
             <button id="clearRowsBtn" type="button" class="btn-danger-outline" data-edit>清空</button>
           </div>
         </div>
-
-        <p class="card-subline">全网公开推广 · 领取近 3 月 · 沿用抖店默认券名 · 每个商品 ID 独立开页创建并自动提交</p>
 
         <div id="batchProgress" class="batch-progress" hidden role="status" aria-live="polite">
           <div class="bp-top">
@@ -61,23 +61,15 @@
           </div>
         </div>
 
-        <div class="inline-id-box">
-          <div class="inline-id-head">
-            <label for="inlineIdsInput">填写已创建商品 ID <small>（每行/逗号/空格分隔）</small></label>
-            <div class="inline-id-actions">
-              <span id="inlineIdsCount" class="char-counter">0 个 ID</span>
-              <button id="applyInlineIdsBtn" type="button" class="btn-secondary btn-xs" data-edit>加入清单 ↓</button>
-            </div>
+        <div id="tableControls" class="table-controls">
+          <div class="select-bar-left">
+            <label class="select-all-label"><input id="selectAll" type="checkbox" data-edit> <span>全选</span></label>
+            <button id="invertSelectBtn" type="button" class="btn-ghost btn-xs" data-edit>反选</button>
           </div>
-          <textarea id="inlineIdsInput" rows="4" placeholder="直接粘贴已创建商品 ID，填好即可直接点右下角「创建并提交」，例如：&#10;3862302066030543103&#10;3862316396188926660" data-edit></textarea>
-        </div>
-
-        <div id="tableControls" class="table-controls" hidden>
-          <label class="select-all-label"><input id="selectAll" type="checkbox" data-edit> <span>全选待创建</span></label>
           <span id="summaryStat" class="summary-stat"></span>
         </div>
 
-        <div id="tableWrap" class="table-wrap" hidden>
+        <div id="tableWrap" class="table-wrap">
           <table class="cp-table">
             <thead>
               <tr>
@@ -209,10 +201,25 @@
     </div>
     <div class="footer-actions">
       <button id="stopBtn" type="button" class="btn-danger-outline" disabled hidden>停止</button>
-      <button id="invalidateOnlyBtn" type="button" class="btn-secondary" data-edit title="仅对所选商品执行价格风控查询、作废新人礼金与单品直降并回价格风控复核，不创建优惠券">仅作废直降与礼金</button>
-      <button id="startBtn" type="button" class="primary" data-edit>创建并提交</button>
+      <button id="invalidateOnlyBtn" type="button" class="btn-secondary" disabled data-edit title="仅对所选商品执行价格风控查询、作废新人礼金与单品直降并回价格风控复核，不创建优惠券">仅作废直降与礼金</button>
+      <button id="startBtn" type="button" class="primary" disabled data-edit>创建并提交</button>
     </div>
   </footer>
+
+  <dialog id="pasteDialog" aria-labelledby="pasteHeading">
+    <div class="dialog-head">
+      <h2 id="pasteHeading">批量粘贴商品 ID</h2>
+      <button id="pasteCloseBtn" type="button" class="icon-btn" aria-label="关闭">×</button>
+    </div>
+    <div class="paste-dialog-body">
+      <textarea id="pasteIdsInput" rows="7"></textarea>
+      <div id="pasteError" class="paste-error" role="alert"></div>
+      <div class="dialog-actions">
+        <button id="pasteCancelBtn" type="button" class="btn-secondary">取消</button>
+        <button id="pasteApplyBtn" type="button" class="primary">加入列表</button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="helpDialog" aria-labelledby="helpHeading">
     <div class="dialog-head">
@@ -220,7 +227,7 @@
       <button id="helpCloseBtn" type="button" class="icon-btn" aria-label="关闭">×</button>
     </div>
     <ol class="help-list">
-      <li>直接在左侧输入框粘贴或输入已创建商品的 ID（每行一个），点击右下角「创建并提交」即可；如需单独修改某个商品的面额，可先点「加入清单 ↓」在表格中调整。</li>
+      <li>直接在列表的「商品 ID」格子里逐行填写（按回车自动新增下一行；也可直接在任意行粘贴多行商品 ID 自动拆分成多行，或点顶部「导入抖店商品 / 批量粘贴」）。</li>
       <li>每个商品 ID 会独立打开一个新建优惠券页面（选中「指定商品（商品券）」），自动设置：<b>全网公开推广</b>、领取时间<b>近 3 月</b>、<b>立减</b>面额、使用时间（默认 2 天）、自动续期（默认开启）、发放张数（默认 999999）与每人限领（默认 10 张），<b>保留抖店自带默认名称</b>。</li>
       <li>开启右侧<b>「建券前先作废直降与礼金」</b>（默认开启）时，会先在「价格风控 → 叠加详情」提取新人礼金活动 ID，自动去新人礼金与单品直降列表整批作废（同活动 ID 自动去重跳过，绝不动旧优惠券），复核无残留后再逐条建券，并在整批建完后回「价格风控」终检一次；也可点右下角<b>「仅作废直降与礼金」</b>单独执行清理。</li>
       <li>全部字段核对通过后自动点击「提交」，成功自动关闭后台标签页；若作废未生效、遇价格红线弹窗或校验报错则立即暂停并保留原页。</li>
