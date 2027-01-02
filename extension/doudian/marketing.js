@@ -36,6 +36,19 @@
    collect();if(grid){const height=grid.getBoundingClientRect().height;for(let offset=0;offset<=height;offset+=Math.max(200,innerHeight/2)){window.scrollBy(0,grid.getBoundingClientRect().top+offset-150);await sleep(80);collect();}grid.scrollIntoView({block:'end'});await sleep(100);collect();}
   });return [...seen];
  }
+ function findAllowanceSyncCheckbox(){
+  const av=all('#allowance_value').filter(visible);
+  if(av.length===1){
+   const cb=av[0].closest('form')?.querySelector('input[type="checkbox"]');
+   if(cb)return cb;
+  }
+  const matches=all('input[type="checkbox"]').filter(cb=>{
+   const wrap=cb.closest('form,label,.ecom-mcenter-checkbox-wrapper');
+   const txt=(wrap?.innerText||wrap?.textContent||'').replace(/\s+/g,'');
+   return /同步创建全店商品参与的?新人礼金/.test(txt);
+  });
+  return matches.length===1?matches[0]:null;
+ }
  function checkSettings(data){
   identity(data);const schedule=dates(data.kind),ids=productIds(data),cfg=DDCore.promotionConfig(data.config);
   if(selectedCount()!==ids.length)throw Error('优惠商品数量与本批不一致，已停止');
@@ -46,7 +59,7 @@
   }else{
    if(!one('.market-activity-radio-card-item.active').innerText.startsWith('限量抢购')||!checked('user_limit_type','1')||!checked('renew_switch_on','true')||!checked('config_scope','0'))throw Error('单品直降基础规则不一致');
    if(one('#title').value!==data.name||!one('table[class*="index-headerTable--"] .ecom-mcenter-select-selection-item').textContent.includes('直降'))throw Error('优惠类型不是直降');
-   const sync=one('#allowance_value').closest('form').querySelector('input[type="checkbox"]');if(!sync||sync.checked)throw Error('全店新人礼金同步选项未关闭');
+   const sync=findAllowanceSyncCheckbox();if(!sync||sync.checked)throw Error('全店新人礼金同步选项未关闭');
   }
   return {schedule,ids,cfg};
  }
@@ -154,7 +167,7 @@
    if(data.kind==='discount'){
     const card=all('.market-activity-radio-card-item').find(e=>e.innerText.startsWith('限量抢购'));if(!card)throw Error('无法识别限量抢购');if(!card.classList.contains('active')){card.click();await sleep(400);}
     await radio('user_limit_type','1');await radio('renew_switch_on','true');await radio('config_scope','0');
-    const sync=one('#allowance_value').closest('form').querySelector('input[type="checkbox"]');if(!sync)throw Error('无法核对同步新人礼金选项');if(sync.checked){sync.click();await sleep(150);}
+    const sync=await wait(findAllowanceSyncCheckbox,'全店新人礼金同步选项',15000);if(sync.checked){sync.click();await sleep(150);}
     await setInput(one('#title'),data.name);
    }else{await radio('auto_renewal','true');await radio('participate_type','1');await radio('deduction_discount_type','0');await setInput(one('#activity_name'),data.name);}
    dates(data.kind);

@@ -1,3 +1,11 @@
+Izumi Konata 1.0.88（抖店相似品 0.3.33 · 修复单品直降新建页 `#allowance_value` 异步加载竞态）
+
+1. **等待并双通道识别「同步创建全店新人礼金」选项**（`extension/doudian/marketing.js`）：
+   - 经 `ego-browser` 实测确认 `#allowance_value` 依然存在（`1` 个可见、同表单内 `1` 个复选框），报错系底部栏异步加载晚于 `#title` 渲染，原代码直接调用 `one('#allowance_value')` 未等待所致。
+   - 新增 `findAllowanceSyncCheckbox()`（优先走唯一可见 `#allowance_value` 所在 `<form>` 的复选框，其次按文本「`同步创建全店商品参与的新人礼金`」唯一兜底），在 `fill()` 中使用 `wait(..., 15000)` 稳健等待渲染完成并确保关闭，`checkSettings()` 同步复用同一校验函数。
+
+------ 以下为 1.0.87 说明 ------
+
 Izumi Konata 1.0.87（工作台左侧栏 NapCat 风格极简线性图标 + 柔和选中态 + 运行呼吸点）
 
 1. **左侧栏新增极简线性 SVG 图标**（`extension/manager.html`、`extension/manager.css`、`extension/theme.js`）：

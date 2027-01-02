@@ -2,7 +2,7 @@
   "sources": {
     "doudian": {
       "name": "抖店相似品填写助手",
-      "version": "0.3.32"
+      "version": "0.3.33"
     },
     "qianchuan": {
       "name": "千川批量计划助手",
@@ -44,12 +44,12 @@
       "note": "1.0.19 (doudian 0.3.16): never fall back to historical pre-batch records when publish window is present"
     },
     "doudian/manager.js": {
-      "sha256": "66368682935266f7281de64796a701616a9531c4649e6dbc264ee84b387bdc78",
-      "note": "1.0.85 (doudian 0.3.32): bump exported moduleVersion 0.3.32"
+      "sha256": "ff91dcd2844bdba220c6ed1503d28b51038cebde9765eae5146272fcba41c04d",
+      "note": "1.0.88 (doudian 0.3.33): bump exported moduleVersion 0.3.33"
     },
     "doudian/floating.js": {
-      "sha256": "3d135294bcac5b24cfbf309d8864afad9af60ce106995448d547949cfec64a03",
-      "note": "1.0.86 (coupon 0.1.8): bump displayed coupon moduleVersion 0.1.8"
+      "sha256": "0287ab25134db0a13f051cfd4171c0378734f10a7ad6db107948637a93860b6d",
+      "note": "1.0.88 (doudian 0.3.33): bump displayed doudian moduleVersion 0.3.33"
     },
     "qianchuan/core.js": {
       "sha256": "3c85b03a20e0fbe3f2baeb20a96b5262bbf8c3f13cab9fae237e1c812b893c23",
@@ -88,8 +88,8 @@
       "note": "1.0.69 (doudian 0.3.29): add shared DDCore.shopName() supporting old/new Doudian header CSS modules and #fxg-pc-header fallback"
     },
     "doudian/marketing.js": {
-      "sha256": "bc216f3e394e79b701c979945370299eaf78274b461162d5d979141ac89220fc",
-      "note": "1.0.85 (doudian 0.3.32): real-DOM rc-overflow/footer-limit queryTagsReady + title fallback + timeout diagnostics"
+      "sha256": "7018e163ea498710dcfbbcac7bf83facff829a70d009b91bb32b8531e5e8afeb",
+      "note": "1.0.88 (doudian 0.3.33): wait for async bottom bar & findAllowanceSyncCheckbox helper (#allowance_value + text fallback)"
     },
     "doudian/campaigns.js": {
       "sha256": "218012bd7e2262aae58d6b435fa0473955a001effa87762716119743d056b456",
