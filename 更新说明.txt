@@ -1,3 +1,14 @@
+Izumi Konata 1.0.89（抖店相似品 0.3.34 · 紧急修复主图未替换却静默误发错图的高危 Bug）
+
+1. **彻底移除 `calmTicks >= 18` 静默跳过逻辑**（`extension/doudian/adapter.js`）：
+   - 之前上传大图（`2MB+`）若 ~9 秒内首图 `src` 未变化，代码误判为「图片与原图重复」并强行设 `effectiveKeepMain = true`，导致直接保留来源商品主图并自动发布错图。
+   - 现改为 fail-closed 硬锁：必须检测到首图 `src` 真的变为新图地址（`src !== currentMain`），且收尾双校验 `!effectiveKeepMain && after.main[0] === before.main[0]` 直接拦截，**绝不误发来源错图**。
+2. **重复提示须经像素核验 + 12 秒自动补传 1 次**（`extension/doudian/adapter.js`）：
+   - 若抖店弹出「图片重复」提示，必须通过 `DDImages.matchesRemote(file, currentMain)` 像素级比对确实一致才允许跳过，否则立即停机拦截；
+   - 若上传 12 秒后首图仍未变化且非上传中状态，自动补触发 1 次上传（总等待上限 `35s`），仍未成功替换则停机保留原页。
+
+------ 以下为 1.0.88 说明 ------
+
 Izumi Konata 1.0.88（抖店相似品 0.3.33 · 修复单品直降新建页 `#allowance_value` 异步加载竞态）
 
 1. **等待并双通道识别「同步创建全店新人礼金」选项**（`extension/doudian/marketing.js`）：

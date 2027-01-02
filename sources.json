@@ -2,7 +2,7 @@
   "sources": {
     "doudian": {
       "name": "抖店相似品填写助手",
-      "version": "0.3.33"
+      "version": "0.3.34"
     },
     "qianchuan": {
       "name": "千川批量计划助手",
@@ -28,8 +28,8 @@
   },
   "patched": {
     "doudian/adapter.js": {
-      "sha256": "a7e6b4e03024dbb136dd71df4b725bd4bdda5a88336f4148857aa1c650328dea",
-      "note": "1.0.80: attach non-enumerable _meta to formValues() items and include block/tag/visibility/class/parent summary in checkFields() error without loosening any check"
+      "sha256": "ba8e4d5f58a426ae199c5a323f3ba1a00ba375fdda2e23de51a1822a438a3d4f",
+      "note": "1.0.89 (doudian 0.3.34): remove calmTicks silent image-skip bug; require real src change or pixel-verified dup toast + 12s retry + fail-closed double lock"
     },
     "doudian/workflow.js": {
       "sha256": "b637471e459f767716e0dff4c6fe22a65d373598d667e4907a7a6dddbad099a8",
@@ -44,12 +44,12 @@
       "note": "1.0.19 (doudian 0.3.16): never fall back to historical pre-batch records when publish window is present"
     },
     "doudian/manager.js": {
-      "sha256": "ff91dcd2844bdba220c6ed1503d28b51038cebde9765eae5146272fcba41c04d",
-      "note": "1.0.88 (doudian 0.3.33): bump exported moduleVersion 0.3.33"
+      "sha256": "5f05710f1f56367f6c802429477bc5c7c43f2649c8af85c885bc1b377a7bf039",
+      "note": "1.0.89 (doudian 0.3.34): bump exported moduleVersion 0.3.34"
     },
     "doudian/floating.js": {
-      "sha256": "0287ab25134db0a13f051cfd4171c0378734f10a7ad6db107948637a93860b6d",
-      "note": "1.0.88 (doudian 0.3.33): bump displayed doudian moduleVersion 0.3.33"
+      "sha256": "3228efc66913152c324de1673f2c5ca8564bddbd9fc0fa1fc76d24d515f292cb",
+      "note": "1.0.89 (doudian 0.3.34): bump displayed doudian moduleVersion 0.3.34"
     },
     "qianchuan/core.js": {
       "sha256": "3c85b03a20e0fbe3f2baeb20a96b5262bbf8c3f13cab9fae237e1c812b893c23",
